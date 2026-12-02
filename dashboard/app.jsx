@@ -184,6 +184,40 @@ function InicioMonitoramento({estudo,caminho}) {
   </section>;
 }
 
+function PaginasRelatorio({estudo,pagina}) {
+  const [aberto,setAberto]=useState(false),botao=useRef(null);
+  useEffect(()=>{
+    if(!aberto)return;
+    const fecharTeclado=e=>{if(e.key==='Escape'){setAberto(false);botao.current?.focus();}};
+    const overflow=document.body.style.overflow;
+    document.body.style.overflow='hidden';
+    document.addEventListener('keydown',fecharTeclado);
+    return()=>{document.body.style.overflow=overflow;document.removeEventListener('keydown',fecharTeclado);};
+  },[aberto]);
+  const atual=pagina==='painel'?'Painel':pagina==='financeiro'?'Financiamento MAC':pagina==='hospitalar'?'Produção hospitalar':pagina==='regional'?'Regionalização e acesso':pagina==='aps'?'Atenção Primária':pagina==='aps_procedimentos'?'Procedimentos da APS':'Produção ambulatorial';
+  return <>
+    <button ref={botao} className="bi-page-grid-button" type="button" aria-label="Abrir páginas do relatório" title="Páginas do relatório" aria-expanded={aberto}
+      onClick={()=>setAberto(true)}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="9.5" y="3" width="5" height="5" rx="1"/><rect x="16" y="3" width="5" height="5" rx="1"/><rect x="3" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><rect x="16" y="9.5" width="5" height="5" rx="1"/><rect x="3" y="16" width="5" height="5" rx="1"/><rect x="9.5" y="16" width="5" height="5" rx="1"/><rect x="16" y="16" width="5" height="5" rx="1"/></svg>
+    </button>
+    {aberto&&<div className="bi-page-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setAberto(false);}}>
+      <section className="bi-page-modal" role="dialog" aria-modal="true" aria-labelledby="bi-page-modal-title">
+        <div className="bi-page-modal-head"><h2 id="bi-page-modal-title">Páginas do relatório</h2>
+          <button type="button" className="bi-page-modal-close" aria-label="Fechar páginas do relatório" onClick={()=>{setAberto(false);botao.current?.focus();}}>×</button></div>
+        <nav className="bi-page-modal-grid" aria-label="Páginas do monitoramento">
+          {ordemInicio.map(nome=>{
+            const item=paginas.find(p=>p[0]===nome);if(!item)return null;
+            const [_,id]=item,nativa=Object.hasOwn(rotasNativas,nome);
+            const href=nativa?'#/mon/'+estudo.id+rotasNativas[nome]:estudo.link?(()=>{const url=new URL(estudo.link);url.searchParams.set('pageName',id);return url.href;})():null;
+            const props={className:'bi-inicio-tile bi-page-modal-tile'+(nome===atual?' atual':''),key:id,'aria-current':nome===atual?'page':undefined,onClick:()=>setAberto(false)};
+            return href?<a {...props} href={href} target={nativa?undefined:'_blank'} rel={nativa?undefined:'noopener'}>{nome}</a>:<span {...props} aria-disabled="true">{nome}</span>;
+          })}
+        </nav>
+      </section>
+    </div>}
+  </>;
+}
+
 function Painel({estudo,caminho,pagina}){
   const inicio = pagina === 'inicio';
   const monitoramento = pagina === 'painel';
@@ -227,7 +261,6 @@ function Painel({estudo,caminho,pagina}){
   const nivel=filtros.subgrupo.length?'procedimento':filtros.grupo.length?'subgrupo':'grupo';
   const subir=()=>setFiltros(f=>({...f,...(f.subgrupo.length?{}:{grupo:[]}),subgrupo:[],procedimento:[]}));
   const ativos=Object.entries(filtros).flatMap(([key,lista])=>lista.map(id=>({key,id,titulo:(key === 'meses' ? aps ? fonte?.opcoes.aps : financeiro ? fonte?.opcoes.financas : fonte?.opcoes.meses : hospitalar ? fonte?.opcoes.hospital?.[key] : fonte?.opcoes[key])?.find(x=>x[0]===id)?.[1]||id})));
-  function linkPagina(id){const url=new URL(estudo.link);url.searchParams.set('pageName',id);return url.href;}
   const e=resultado;
   const referencia = fonte && (filtros.meses.length ? [...filtros.meses].sort() : aps || apsProcedimentos || financeiro
     ? [(apsProcedimentos ? fonte.opcoes.apsProcedimentos : aps ? fonte.opcoes.aps : fonte.opcoes.financas)[0][0],
@@ -238,11 +271,7 @@ function Painel({estudo,caminho,pagina}){
     <div className="bi-heading">
       <div><div className="eyebrow">Monitoramento · {monitoramento ? 'SIA/SIH · CNES · SIAPS · SISAB' : apsProcedimentos ? 'APS · SIAPS · SIGTAP' : aps ? 'APS · SIAPS · SISAB' : financeiro ? 'SISMAC · SIA/SIH · FNS' : regional ? 'SIH/SUS e SIA/SUS' : hospitalar ? 'SIH/SUS' : 'SIA/SUS'}</div><h1>{monitoramento ? 'Painel de monitoramento' : apsProcedimentos ? 'Procedimentos da Atenção Primária (SIGTAP)' : aps ? 'Atenção Primária à Saúde' : financeiro ? 'Financiamento e teto MAC' : regional ? 'Regionalização e acesso' : 'Produção ' + (hospitalar ? 'hospitalar' : 'ambulatorial')}</h1>
         <p>{estudo.titulo} · {estudo.uf}{fonte && '　|　' + referencia}</p></div>
-      {estudo.link && <div className="bi-links"><Menu titulo="Páginas do relatório">{paginas.map(([nome,id]) => nome === (monitoramento ? 'Painel' : apsProcedimentos ? 'Procedimentos da APS' : aps ? 'Atenção Primária' : financeiro ? 'Financiamento MAC' : regional ? 'Regionalização e acesso' : hospitalar ? 'Produção hospitalar' : 'Produção ambulatorial')
-        ? <span key={id} aria-current="page">{nome}</span>
-        : Object.hasOwn(rotasNativas,nome)
-          ? <a key={id} href={'#/mon/' + estudo.id + rotasNativas[nome]}>{nome}</a>
-        : <a key={id} href={linkPagina(id)} target="_blank" rel="noopener">{nome}</a>)}</Menu>
+      {estudo.link && <div className="bi-links"><PaginasRelatorio estudo={estudo} pagina={pagina}/>
         <a className="btn" href={estudo.link} target="_blank" rel="noopener">Relatório completo no Power BI</a></div>}
     </div>
     {fonte && !monitoramento && <div className="bi-controles" ref={controles}>

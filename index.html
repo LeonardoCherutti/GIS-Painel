@@ -275,7 +275,7 @@ async function abrirNativo(estudo, tipoEstudo){
   $('#app').replaceChildren(alvo);
   alvo.textContent = 'Abrindo o painel…';
   try {
-    const { montar } = await import('./bi/app-b051eb7550e5ac9f.js');
+    const { montar } = await import('./bi/app-b856ba8939e7447a.js');
     if (alvo.isConnected) desmontarPainel = montar(alvo, estudo, nativos[estudo.id]);
   } catch {
     if (!alvo.isConnected) return;
