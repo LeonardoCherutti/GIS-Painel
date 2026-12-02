@@ -163,11 +163,11 @@ function Painel({estudo,caminho,pagina}){
   }, [filtrosAbertos]);
 
   useEffect(()=>{const ctrl=new AbortController();let dados;
-    abrirDados(caminho,estudo.id,ctrl.signal,status).then(d=>{dados=d;if(ctrl.signal.aborted)d.fechar();else setFonte(d);}).catch(e=>{if(!ctrl.signal.aborted)setErro(e.message);});
+    abrirDados(caminho,estudo.id,ctrl.signal,status).then(d=>{dados=d;if(ctrl.signal.aborted)d.fechar();else setFonte(d);}).catch(e=>{console.error('Falha ao abrir fonte do painel',e);if(!ctrl.signal.aborted)setErro(e?.message||String(e));});
     return ()=>{ctrl.abort();dados?.fechar();};
   },[vez,caminho,estudo.id]);
   useEffect(()=>{if(!fonte)return;let ativo=true;ocupadoEm(true);
-    analisar(fonte.con,filtros,pagina).then(r=>{if(ativo){setResultado(r);ocupadoEm(false);}}).catch(e=>{if(ativo)setErro(e.message);});
+    analisar(fonte.con,filtros,pagina).then(r=>{if(ativo){setResultado(r);ocupadoEm(false);}}).catch(e=>{console.error('Falha ao consultar dados do painel',e);if(ativo)setErro(e?.message||String(e));});
     return ()=>{ativo=false;};
   },[fonte,filtros,pagina]);
   const mudar=(key,id)=>setFiltros(f=>({...f,[key]:alternar(f[key],id)}));
