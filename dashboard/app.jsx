@@ -7,6 +7,7 @@ import { paginas } from './paginas.js';
 import './style.css';
 
 const chaves = {meses:'Mês',unidades:'Estabelecimento',financiamento:'Financiamento',instrumento:'Instrumento de registro'};
+const chavesHospital = {meses:'Mês',unidades:'Hospital',financiamento:'Financiamento',especialidade:'Especialidade',carater:'Caráter da internação'};
 const alternar=(itens,id)=>itens.includes(id)?itens.filter(x=>x!==id):[...itens,id];
 const mes = competencia => competencia.slice(4) + '/' + competencia.slice(0, 4);
 
@@ -36,7 +37,9 @@ function Menu({ titulo, resumo, children }) {
   </details>;
 }
 const kpis=[['qtd','Procedimentos ambulatoriais MAC aprovados'],['valor','Valor aprovado da produção ambulatorial MAC','moeda'],['taxa','Taxa de aprovação da produção ambulatorial','taxa'],['glosa','Valor ambulatorial não aprovado (glosa)','moeda'],['oci','Procedimentos de Ofertas de Cuidados Integrados (OCI) aprovados']];
-function Painel({estudo,caminho}){
+const kpisHospital=[['qtd','Internações MAC aprovadas (AIH)'],['valor','Valor aprovado da produção hospitalar MAC','moeda'],['permanencia','Permanência média','dias'],['mortalidade','Taxa de mortalidade hospitalar','taxa'],['eletivas','Cirurgias eletivas realizadas'],['rejeicao','Taxa de rejeição de AIH','taxa']];
+function Painel({estudo,caminho,pagina}){
+  const hospitalar = pagina === 'hospitalar';
   const [fonte,setFonte]=useState(null),[resultado,setResultado]=useState(null),[erro,setErro]=useState(''),[progresso,status]=useState('Lendo o manifesto…'),[vez,repetir]=useState(0);
   const [filtros,setFiltros]=useState(inicial),[ocupado,ocupadoEm]=useState(false),[filtrosAbertos,abrirFiltros]=useState(false);
   const controles = useRef(null);
@@ -62,23 +65,25 @@ function Painel({estudo,caminho}){
     return ()=>{ctrl.abort();dados?.fechar();};
   },[vez,caminho,estudo.id]);
   useEffect(()=>{if(!fonte)return;let ativo=true;ocupadoEm(true);
-    analisar(fonte.con,filtros).then(r=>{if(ativo){setResultado(r);ocupadoEm(false);}}).catch(e=>{if(ativo)setErro(e.message);});
+    analisar(fonte.con,filtros,pagina).then(r=>{if(ativo){setResultado(r);ocupadoEm(false);}}).catch(e=>{if(ativo)setErro(e.message);});
     return ()=>{ativo=false;};
-  },[fonte,filtros]);
+  },[fonte,filtros,pagina]);
   const mudar=(key,id)=>setFiltros(f=>({...f,[key]:alternar(f[key],id)}));
   const limpar=()=>{setFiltros(inicial);abrirFiltros(false);};
   const nivel=filtros.subgrupo.length?'procedimento':filtros.grupo.length?'subgrupo':'grupo';
   const subir=()=>setFiltros(f=>({...f,...(f.subgrupo.length?{}:{grupo:[]}),subgrupo:[],procedimento:[]}));
-  const ativos=Object.entries(filtros).flatMap(([key,lista])=>lista.map(id=>({key,id,titulo:fonte?.opcoes[key]?.find(x=>x[0]===id)?.[1]||id})));
+  const ativos=Object.entries(filtros).flatMap(([key,lista])=>lista.map(id=>({key,id,titulo:(key === 'meses' ? fonte?.opcoes.meses : hospitalar ? fonte?.opcoes.hospital?.[key] : fonte?.opcoes[key])?.find(x=>x[0]===id)?.[1]||id})));
   function linkPagina(id){const url=new URL(estudo.link);url.searchParams.set('pageName',id);return url.href;}
   const e=resultado;
-  const referencia = fonte && (filtros.meses.length ? [...filtros.meses].sort() : fonte.manifesto.janela_sia).map(mes).join(' – ');
+  const referencia = fonte && (filtros.meses.length ? [...filtros.meses].sort() : fonte.manifesto[hospitalar ? 'janela_sih' : 'janela_sia']).map(mes).join(' – ');
   return <article className="bi">
     <div className="bi-heading">
-      <div><div className="eyebrow">Monitoramento · SIA/SUS</div><h1>Produção ambulatorial</h1>
-        <p>{estudo.titulo} · {estudo.uf}{fonte && '　|　' + fonte.manifesto.janela_sia.map(mes).join(' – ')}</p></div>
-      {estudo.link && <div className="bi-links"><Menu titulo="Páginas do relatório">{paginas.map(([nome,id]) => nome === 'Produção ambulatorial'
+      <div><div className="eyebrow">Monitoramento · {hospitalar ? 'SIH/SUS' : 'SIA/SUS'}</div><h1>Produção {hospitalar ? 'hospitalar' : 'ambulatorial'}</h1>
+        <p>{estudo.titulo} · {estudo.uf}{fonte && '　|　' + referencia}</p></div>
+      {estudo.link && <div className="bi-links"><Menu titulo="Páginas do relatório">{paginas.map(([nome,id]) => nome === (hospitalar ? 'Produção hospitalar' : 'Produção ambulatorial')
         ? <span key={id} aria-current="page">{nome}</span>
+        : nome === 'Produção ambulatorial' || nome === 'Produção hospitalar'
+          ? <a key={id} href={'#/mon/' + estudo.id + (nome === 'Produção hospitalar' ? '/hospitalar' : '')}>{nome}</a>
         : <a key={id} href={linkPagina(id)} target="_blank" rel="noopener">{nome}</a>)}</Menu>
         <a className="btn" href={estudo.link} target="_blank" rel="noopener">Relatório completo no Power BI</a></div>}
     </div>
@@ -96,9 +101,9 @@ function Painel({estudo,caminho}){
       {filtrosAbertos && <aside className="bi-filtros" id="filtros-do-painel" aria-label="Filtros">
         <div className="bi-filtros-cabecalho"><h2>Filtros</h2><button aria-label="Fechar filtros"
           onClick={() => abrirFiltros(false)}>×</button></div>
-        {Object.entries(chaves).map(([key,titulo]) => <div className="bi-campo" key={key}>
+        {Object.entries(hospitalar ? chavesHospital : chaves).map(([key,titulo]) => <div className="bi-campo" key={key}>
           <span>{titulo}</span><Menu titulo={filtros[key].length ? filtros[key].length + ' selecionado(s)' : 'Todos'}>
-            {fonte.opcoes[key].map(([id,texto]) => <label key={id}><input type="checkbox"
+            {(key === 'meses' ? fonte.opcoes.meses : hospitalar ? fonte.opcoes.hospital[key] : fonte.opcoes[key]).map(([id,texto]) => <label key={id}><input type="checkbox"
               checked={filtros[key].includes(id)} onChange={() => mudar(key,id)}/>{texto}</label>)}
           </Menu>
         </div>)}
@@ -106,10 +111,37 @@ function Painel({estudo,caminho}){
       </aside>}
     </div>}
     {erro?<div role="alert">Falha ao abrir o painel. <button onClick={()=>{setFonte(null);setResultado(null);setErro('');repetir(v=>v+1);}}>Tentar novamente</button></div>:!e?<p role="status">{fonte?'Calculando indicadores…':progresso}</p>:
-    <div aria-busy={ocupado}><div className="bi-cards">{kpis.map(([key,label,tipo]) => <div key={key} className="bi-box">
+    <div aria-busy={ocupado}><div className={'bi-cards' + (hospitalar ? ' bi-cards-six' : '')}>{(hospitalar ? kpisHospital : kpis).map(([key,label,tipo]) => <div key={key} className="bi-box">
       <span>{label}</span><strong>{fmt(e.cartoes[0][key],tipo)}</strong><small>Período {referencia}</small>
     </div>)}</div>
     <div className="bi-grids">
+    {hospitalar ? <>
+    <Grafico inicial="qtd" tipo="linha" classe="bi-full bi-line"
+      titulos={['Internações MAC aprovadas','Valor aprovado das internações MAC']}
+      subtitulo="AIH aprovadas por competência (financiamento MAC, gestão municipal)." itens={e.linhas}
+      selecionar={x=>mudar('meses',x.id)}/>
+    <Grafico inicial="qtd" titulos={['Internações por especialidade (12 meses)','Valor aprovado por especialidade (12 meses)']}
+      subtitulo="Todas as AIH aprovadas sob gestão municipal." classe="bi-pair bi-middle" itens={e.especialidades}
+      selecionar={x=>mudar('especialidade',x.id)}/>
+    <Grafico inicial="qtd" titulos={['Internações por hospital (12 meses)','Valor aprovado por hospital (12 meses)']}
+      limite={10} subtitulo="Os 10 estabelecimentos com mais internações na medida selecionada."
+      classe="bi-pair bi-middle" itens={e.hospitais} selecionar={x=>mudar('unidades',x.id)}/>
+    <Grafico inicial="qtd" alternavel={false} unidadeFixa="dias" tipo="linha"
+      titulos={['Permanência média (dias)']} subtitulo="Dias de permanência ÷ AIH aprovadas, sem longa permanência."
+      classe="bi-pair bi-middle" itens={e.permanencia} selecionar={x=>mudar('meses',x.id)}/>
+    <Grafico inicial="qtd" alternavel={false} unidadeFixa="taxa" tipo="linha"
+      titulos={['Taxa de mortalidade hospitalar (%)']} subtitulo="Óbitos ÷ AIH aprovadas."
+      classe="bi-pair bi-middle" itens={e.mortalidade} selecionar={x=>mudar('meses',x.id)}/>
+    <Grafico inicial="qtd" alternavel={false} tipo="colunas-simples"
+      titulos={['Cirurgias eletivas']} subtitulo="AIH eletivas com procedimento cirúrgico."
+      classe="bi-pair bi-middle" itens={e.cirurgias} selecionar={x=>mudar('meses',x.id)}/>
+    <Grafico inicial="qtd" alternavel={false} unidadeFixa="taxa" tipo="linha"
+      titulos={['Rejeição de AIH (%)']} subtitulo="AIH rejeitadas ÷ apresentadas."
+      classe="bi-pair bi-middle" itens={e.rejeicao} selecionar={x=>mudar('meses',x.id)}/>
+    <Grafico inicial="qtd" titulos={['Procedimentos mais frequentes (12 meses)','Procedimentos de maior valor (12 meses)']}
+      limite={15} subtitulo="Procedimentos com mais AIH aprovadas na medida selecionada."
+      classe="bi-full bi-last" itens={e.procedimentos} selecionar={x=>mudar('procedimento',x.id)}/>
+    </> : <>
     <Grafico inicial="qtd" tipo="linha" classe="bi-full bi-line"
       titulos={['Procedimentos ambulatoriais MAC aprovados', 'Valor aprovado da produção ambulatorial MAC']}
       subtitulo="Produção aprovada por competência (financiamento MAC, gestão municipal)." itens={e.linhas}
@@ -127,10 +159,12 @@ function Painel({estudo,caminho}){
       tipo="colunas" classe="bi-full bi-complex" itens={e.complexidades} selecionar={x=>mudar('complexidade',x.nome)}/>
     <Grafico titulos={['Procedimentos mais frequentes (12 meses)','Procedimentos de maior valor (12 meses)']} limite={20}
       subtitulo="Os 20 procedimentos com maior produção na medida selecionada." classe="bi-full bi-last" itens={e.procedimentos} selecionar={x=>mudar('procedimento',x.nome)}/>
-    </div><p className="bi-credit">Fonte dos dados: SIA/SUS (DATASUS). Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p></div>}
+    </>}
+    </div><p className="bi-credit">Fonte dos dados: {hospitalar ? 'SIH/SUS' : 'SIA/SUS'} (DATASUS). Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p></div>}
   </article>;
 }
 export function montar(alvo,estudo,caminho){
   if(!document.querySelector('link[data-painel-css]')){const link=document.createElement('link');link.rel='stylesheet';link.href=new URL('./app.css',import.meta.url);link.dataset.painelCss='';document.head.append(link);}
-  document.body.classList.add('bi-aberto');const root=createRoot(alvo);root.render(<Painel estudo={estudo} caminho={caminho}/>);return ()=>{document.body.classList.remove('bi-aberto');root.unmount();};
+  const pagina = location.hash.split('/')[3] === 'hospitalar' ? 'hospitalar' : 'ambulatorial';
+  document.body.classList.add('bi-aberto');const root=createRoot(alvo);root.render(<Painel estudo={estudo} caminho={caminho} pagina={pagina}/>);return ()=>{document.body.classList.remove('bi-aberto');root.unmount();};
 }

@@ -44,10 +44,10 @@ Também existem --accent-2, --shadow e --shadow-h. O raio padrão --radius é 18
 
 | Elemento | Aparência e comportamento |
 | --- | --- |
-| Indicador | Cinco cards .bi-box no desktop. Todos têm borda superior de 3 px na cor --accent. Label de .78 rem, valor entre 1.35 e 2.65 rem e metadado de .75 rem. Os números exibem o período selecionado, ou a janela completa. |
+| Indicador | Cinco cards .bi-box na produção ambulatorial e seis .bi-cards-six na hospitalar, com três colunas em telas intermediárias e duas no celular. Todos têm borda superior de 3 px na cor --accent. Label de .78 rem e metadado de .75 rem. Os números exibem o período selecionado, ou a janela completa. |
 | Gráfico | .bi-chart é um .bi-box com título, subtítulo opcional, ação de alternância e área flexível. Use bi-line, bi-deep, bi-middle, bi-complex e bi-last conforme a densidade. |
 | Botão | .btn usa --surface, borda --line, raio de 10 px, texto de 13.5 px e peso 600. .btn.pri usa --accent com texto branco. O foco de teclado recebe contorno --accent. |
-| Filtro | Um ícone de funil abre mini modal ancorado à direita. O modal tem título, fechar, campos Mês, Estabelecimento, Financiamento e Instrumento de registro e botão Limpar filtros. Se houver seleção, chips removíveis e Remover filtros surgem fora do modal. Escape e clique fora fecham o modal. |
+| Filtro | Um ícone de funil abre mini modal ancorado à direita. Os campos seguem a fonte: Mês, Estabelecimento, Financiamento e Instrumento de registro no SIA; Mês, Hospital, Financiamento, Especialidade e Caráter no SIH. Se houver seleção, chips removíveis e Remover filtros surgem fora do modal. Escape e clique fora fecham o modal. |
 | Busca e categorias | .busca usa borda e foco em --accent. .chip é uma pílula cujo estado é comunicado por aria-pressed. |
 
 ## Gráficos e interação
@@ -57,6 +57,8 @@ Também existem --accent-2, --shadow e --shadow-h. O raio padrão --radius é 18
 - Barras horizontais são ordenadas pela medida escolhida, com categoria à esquerda e rótulo ao fim da barra. Colunas empilhadas mostram o total acima quando couber e categorias no tooltip. Rosca mostra legenda e percentuais.
 - O botão do gráfico indica a ação seguinte. Use Ver valor quando a medida atual for quantidade e Ver quantidade quando for faturamento. A troca acontece no gráfico e reordena os rankings pela medida escolhida. Formate números em pt-BR e moeda em BRL.
 - Filtros e seleções nos gráficos atualizam as análises do mesmo recorte. Os indicadores agregam todo o período selecionado. Sem competência escolhida, usam toda a janela. Calcule taxas a partir das somas do período.
+- Na produção hospitalar, o gráfico temporal principal alterna internações MAC e faturamento MAC. Permanência, mortalidade e rejeição mantêm suas unidades fixas. Cirurgias eletivas usam colunas simples. A seleção da especialidade, hospital, procedimento ou competência filtra os indicadores e as análises.
+- Medidas hospitalares: internações e valor MAC usam financiamento 06; permanência soma dias e divide pelas AIH aprovadas, sem longa permanência; mortalidade divide óbitos pelas AIH aprovadas; cirurgias eletivas usam caráter 01 e procedimento iniciado por 04; rejeição divide AIH rejeitadas pela soma das aprovadas e rejeitadas. Os rankings usam a marca ultimos_12_sih da dimensão temporal.
 - Animações de entrada são curtas. As transições dos dados duram aproximadamente 700 a 850 ms e não devem reiniciar por medições repetidas de tamanho. Respeite prefers-reduced-motion.
 
 ## Responsividade e acessibilidade

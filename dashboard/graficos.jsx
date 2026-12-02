@@ -8,8 +8,10 @@ echarts.use([LineChart, BarChart, PieChart, GridComponent, TooltipComponent, Leg
 const num = new Intl.NumberFormat('pt-BR', {maximumFractionDigits:0});
 const brl = new Intl.NumberFormat('pt-BR', {style:'currency',currency:'BRL'});
 export const fmt = (v, tipo) => v == null ? '—' : tipo === 'moeda' ? brl.format(v) :
-  tipo === 'taxa' ? Number(v).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%' : num.format(v);
-const breve = (v,tipo) => v == null ? '—' : (tipo==='moeda'?'R$ ':'')+num.format(v);
+  tipo === 'taxa' ? Number(v).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%' :
+  tipo === 'dias' ? Number(v).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+' dias' : num.format(v);
+const breve = (v,tipo) => v == null ? '—' : tipo === 'taxa' ? Number(v).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%' :
+  tipo === 'dias' ? Number(v).toLocaleString('pt-BR',{maximumFractionDigits:1}) : (tipo==='moeda'?'R$ ':'')+num.format(v);
 const paleta = ['#138a99','#235f82','#dd885e','#61b5ae','#776eb1','#6d8795','#d0af5e'];
 const eixo = {axisTick:{show:false},axisLine:{show:false},splitLine:{show:false}};
 const mil = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
@@ -71,6 +73,11 @@ function opcoes(tipo, itens, unidade, largura, cores) {
     yAxis: { ...eixo, type: 'value', show: false },
     series: [{ type: 'line', smooth: 0.3, smoothMonotone: 'x', symbol: 'circle', symbolSize: 8,
       itemStyle: { color: paleta[0], borderWidth: 0 }, label: { ...labels, position: 'top', distance: 7 }, areaStyle: { opacity: 0.09 }, data: itens.map(x => ({ name: x.id || x.nome, value: x.valor })) }] };
+  if (tipo === 'colunas-simples') return { ...comum, grid: {left: 10,right: 10,top: 35,bottom: 40},
+    xAxis: { ...eixo,type:'category',data:cats,axisLabel:{color:texto,hideOverlap:true}},
+    yAxis: { ...eixo,type:'value',show:false },
+    series: [{type:'bar',barMaxWidth:56,itemStyle:{color:paleta[0],borderRadius:[4,4,0,0]},
+      label:{...labels,position:'top',distance:5},data:itens.map(x=>({name:x.id||x.nome,value:x.valor}))}]};
   if(tipo==='rosca') return {...comum,legend:{bottom:0,left:0,type:'scroll',textStyle:{color:texto}},
     series:[{type:'pie',radius:['38%','64%'],center:['50%','46%'],avoidLabelOverlap:true,
       label:{color:texto,formatter:p=>breve(p.value,unidade)+' · '+p.percent.toLocaleString('pt-BR')+'%'},data:itens.map(x=>({name:x.nome,value:x.valor}))}]};
@@ -84,7 +91,7 @@ function opcoes(tipo, itens, unidade, largura, cores) {
 
 function dadosDaMedida(linhas, medida, tipo, limite) {
   const dados = linhas.map(item => ({ ...item, valor: item[medida] == null ? null : Number(item[medida]) }));
-  if (tipo === 'linha' || tipo === 'colunas') return dados;
+  if (tipo === 'linha' || tipo === 'colunas' || tipo === 'colunas-simples') return dados;
   const ranking = dados.filter(item => item.valor != null && item.valor !== 0)
     .sort((a, b) => b.valor - a.valor || a.nome.localeCompare(b.nome, 'pt-BR'));
   if (!limite) return ranking;
@@ -93,12 +100,12 @@ function dadosDaMedida(linhas, medida, tipo, limite) {
   return corte == null ? ranking : ranking.filter(item => item.valor >= corte);
 }
 
-export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, inicial = 'valor', limite, classe, selecionar, voltar }) {
+export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, inicial = 'valor', limite, classe, selecionar, voltar, unidadeFixa, alternavel = true }) {
   const ref = useRef(null), atualizar = useRef(null), atual = useRef(null);
   const [medida, setMedida] = useState(inicial);
   const moeda = medida === 'valor';
-  const unidade = moeda ? 'moeda' : '';
-  const titulo = titulos[moeda ? 1 : 0];
+  const unidade = unidadeFixa || (moeda ? 'moeda' : '');
+  const titulo = titulos[alternavel && moeda ? 1 : 0];
   const itens = useMemo(() => dadosDaMedida(linhas, medida, tipo, limite), [linhas, medida, tipo, limite]);
   const temDados = itens.some(item => item.valor != null);
   atual.current = { itens, tipo, unidade, selecionar };
@@ -142,7 +149,7 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
     chart.on('click', ev => {
       const { itens, tipo, selecionar } = atual.current;
       const item = tipo === 'colunas' ? itens.find(x => x.mes === ev.name && x.nome === ev.seriesName) : itens[ev.dataIndex];
-      if (item) selecionar(item);
+      if (item) selecionar?.(item);
     });
     return () => {
       cancelAnimationFrame(frame);
@@ -156,15 +163,15 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
   useEffect(() => { atualizar.current?.(); }, [itens, temDados]);
   const proxima = moeda ? 'Ver quantidade' : 'Ver valor';
   const plot = <div className="bi-plot" ref={ref} role="img" aria-label={titulo}
-    style={tipo === 'linha' ? { minWidth: itens.length * (moeda ? 88 : 58) } :
+    style={tipo === 'linha' || tipo === 'colunas-simples' ? { minWidth: itens.length * (moeda ? 88 : 58) } :
       tipo === 'barras' ? { minHeight: Math.max(230, itens.length * 36 + 32) } : undefined}/>;
   return <section className={'bi-box bi-chart '+classe} aria-label={titulo}>
     <div className="bi-chart-head"><div><h2>{titulo}</h2>{subtitulo && <p>{subtitulo}</p>}</div>
       <div className="bi-actions">{voltar && <button onClick={voltar}>Subir um nível</button>}
-        <button aria-label={proxima + ' neste gráfico'} onClick={() => setMedida(moeda ? 'qtd' : 'valor')}>{proxima}</button>
+        {alternavel && <button aria-label={proxima + ' neste gráfico'} onClick={() => setMedida(moeda ? 'qtd' : 'valor')}>{proxima}</button>}
       </div>
     </div>
-    {temDados ? (tipo === 'linha' ? <div className="bi-plot-scroll">{plot}</div> :
+    {temDados ? (tipo === 'linha' || tipo === 'colunas-simples' ? <div className="bi-plot-scroll">{plot}</div> :
       tipo === 'barras' ? <div className="bi-bar-scroll">{plot}</div> : plot) : <p className="bi-empty">Sem dados para os filtros selecionados.</p>}
   </section>;
 }

@@ -25,6 +25,9 @@ body.bi-aberto main#app{width:100%;max-width:none;padding:0}
 .bi-cards span{flex:1;font-size:.78rem;line-height:1.4}
 .bi-cards small{font-size:.75rem;line-height:1.35}
 .bi-cards strong{font-size:clamp(1.35rem,2.05vw,2.65rem);overflow-wrap:anywhere}
+.bi-cards-six{grid-template-columns:repeat(6,minmax(0,1fr))}
+.bi-cards-six .bi-box{padding:clamp(.8rem,1.15vw,1.4rem)}
+.bi-cards-six strong{font-size:clamp(1.2rem,1.55vw,2.1rem);overflow-wrap:normal;white-space:nowrap}
 .bi-grids{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
 .bi-chart{display:flex;flex-direction:column;overflow:hidden}
 .bi-chart-head{display:flex;justify-content:space-between;align-items:flex-start;gap:.65rem}
@@ -42,11 +45,14 @@ body.bi-aberto main#app{width:100%;max-width:none;padding:0}
 .bi-actions button{white-space:nowrap}
 .bi-empty{margin:auto}
 .bi .bi-credit{font-size:.8rem;text-align:center;margin:1.5rem 0 .25rem}
-@media(max-width:1020px){.bi-cards{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}}
+@media(max-width:1200px){.bi-cards-six{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:1020px){.bi-cards:not(.bi-cards-six){grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}}
 @media(max-width:760px){
   .bi-grids{grid-template-columns:minmax(0,1fr)}
   .bi-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+  .bi-cards-six{grid-template-columns:repeat(2,minmax(0,1fr))}
   .bi-cards .bi-box:last-child{grid-column:1/-1}
+  .bi-cards-six .bi-box:last-child{grid-column:auto}
   .bi-links .bi-opcoes{left:0;right:auto}
   .bi-filtros{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
   .bi-filtros .bi-select:nth-child(even) .bi-opcoes{left:auto;right:0}

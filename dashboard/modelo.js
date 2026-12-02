@@ -1,5 +1,5 @@
 export const inicial = { meses: [], unidades: [], financiamento: [], instrumento: [],
-  grupo: [], subgrupo: [], procedimento: [], ocupacao: [], complexidade: [] };
+  grupo: [], subgrupo: [], procedimento: [], ocupacao: [], complexidade: [], especialidade: [], carater: [] };
 
 function selecao(filtros, somenteMeses = false) {
   const termos = [], parametros = [];
@@ -43,5 +43,54 @@ export function consultas(filtros) {
     instrumentos: porCategoria('instrumento', true),
     complexidades: consulta("SELECT RIGHT(competencia, 2) || '/' || LEFT(competencia, 4) AS mes, complexidade AS nome, SUM(valor) AS valor, SUM(quantidade) AS qtd FROM recorte GROUP BY competencia, complexidade ORDER BY competencia, complexidade"),
     procedimentos: porCategoria('procedimento', true)
+  };
+}
+
+function filtroHospital(filtros, rejeitadas = false, somenteMeses = false) {
+  const campos = { meses: 'competencia', unidades: 'cnes', financiamento: 'financiamento_codigo',
+    ...(!rejeitadas && !somenteMeses ? { especialidade: 'especialidade_codigo', carater: 'carater_codigo', procedimento: 'procedimento_codigo' } : {}) };
+  const termos = [], parametros = [];
+  for (const [chave, campo] of Object.entries(campos)) {
+    if (somenteMeses && chave !== 'meses') continue;
+    const itens = filtros[chave];
+    if (!itens?.length) continue;
+    termos.push(campo + ' IN (' + itens.map(() => '?').join(',') + ')');
+    parametros.push(...itens);
+  }
+  return { sql: termos.length ? ' WHERE ' + termos.join(' AND ') : '', parametros };
+}
+
+export function consultasHospital(filtros) {
+  const h = filtroHospital(filtros), r = filtroHospital(filtros, true), periodo = filtroHospital(filtros, false, true);
+  const base = 'WITH recorte AS (SELECT * FROM hospital' + h.sql + '), rj AS (SELECT * FROM rejeitadas' + r.sql + ') ';
+  const parametros = [...h.parametros, ...r.parametros];
+  const q = sql => ({ sql: base + sql, parametros });
+  const janela = ' competencia IN (SELECT competencia FROM serie WHERE ultimos_12_sih)';
+  const ranking = (campo, nome) => q(`SELECT ${campo} AS id, ${nome} AS nome, SUM(aih) AS qtd, SUM(valor) AS valor FROM recorte WHERE ${janela} GROUP BY 1, 2`);
+  const mensal = (medidas, rejeicao = false) => ({
+    sql: base + `SELECT s.competencia AS id, s.rotulo AS nome, ${medidas} FROM (SELECT * FROM serie WHERE na_janela_sih${periodo.sql ? ' AND ' + periodo.sql.slice(7) : ''}) s
+      LEFT JOIN (SELECT competencia, SUM(aih) AS aih, SUM(valor) AS valor, SUM(dias) AS dias,
+        SUM(obitos) AS obitos, SUM(CASE WHEN mac THEN aih ELSE 0 END) AS mac_aih,
+        SUM(CASE WHEN mac THEN valor ELSE 0 END) AS mac_valor,
+        SUM(CASE WHEN cirurgia_eletiva THEN aih ELSE 0 END) AS eletivas FROM recorte GROUP BY 1) a USING (competencia)
+      ${rejeicao ? 'LEFT JOIN (SELECT competencia, SUM(aih) AS rejeitadas FROM rj GROUP BY 1) x USING (competencia)' : ''}
+      ORDER BY s.competencia`,
+    parametros: [...parametros, ...periodo.parametros]
+  });
+  return {
+    cartoes: q(`SELECT SUM(CASE WHEN mac THEN aih ELSE 0 END) AS qtd,
+      SUM(CASE WHEN mac THEN valor ELSE 0 END) AS valor,
+      SUM(dias) / NULLIF(SUM(aih),0) AS permanencia,
+      100 * SUM(obitos) / NULLIF(SUM(aih),0) AS mortalidade,
+      SUM(CASE WHEN cirurgia_eletiva THEN aih ELSE 0 END) AS eletivas,
+      100 * COALESCE((SELECT SUM(aih) FROM rj),0) / NULLIF(SUM(aih) + COALESCE((SELECT SUM(aih) FROM rj),0),0) AS rejeicao FROM recorte`),
+    linhas: mensal('a.mac_aih AS qtd, a.mac_valor AS valor'),
+    especialidades: ranking('especialidade_codigo','especialidade'),
+    hospitais: ranking('cnes','estabelecimento'),
+    permanencia: mensal('a.dias / NULLIF(a.aih, 0) AS qtd'),
+    mortalidade: mensal('100 * a.obitos / NULLIF(a.aih, 0) AS qtd'),
+    cirurgias: mensal('a.eletivas AS qtd'),
+    rejeicao: mensal('100 * COALESCE(x.rejeitadas,0) / NULLIF(COALESCE(a.aih,0) + COALESCE(x.rejeitadas,0),0) AS qtd', true),
+    procedimentos: ranking('procedimento_codigo','procedimento')
   };
 }

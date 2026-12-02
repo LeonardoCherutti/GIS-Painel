@@ -10,7 +10,8 @@ import duckdb
 
 DESTINO = Path(__file__).resolve().parents[1] / "dados" / "mon-421150"
 TABELAS = ("dim_competencia", "dim_estabelecimento", "dim_procedimento", "dim_cbo", "dim_instrumento",
-           "dim_financiamento", "dim_complexidade_sia", "fato_sia")
+           "dim_financiamento", "dim_complexidade_sia", "fato_sia", "fato_sih",
+           "fato_sih_rejeitada", "dim_especialidade_leito", "dim_carater")
 CONSULTAS = {
     "producao": """
         SELECT f.competencia, f.cnes, COALESCE(e.nome, f.cnes) AS estabelecimento,
@@ -34,8 +35,31 @@ CONSULTAS = {
         WHERE f.gestao_municipal
         GROUP BY ALL ORDER BY ALL""",
     "serie": """
-        SELECT competencia, rotulo, ultimos_12_sia FROM dim_competencia
-        WHERE na_janela_sia ORDER BY competencia""",
+        SELECT competencia, rotulo, ultimos_12_sia, ultimos_12_sih, na_janela_sih
+        FROM dim_competencia WHERE na_janela_sia OR na_janela_sih ORDER BY competencia""",
+    "hospital": """
+        SELECT f.competencia, f.cnes, COALESCE(e.nome, f.cnes) AS estabelecimento,
+               f.financiamento AS financiamento_codigo, COALESCE(t.descricao, f.financiamento) AS financiamento,
+               f.carater AS carater_codigo, COALESCE(c.descricao, f.carater) AS carater,
+               f.especialidade AS especialidade_codigo, COALESCE(s.descricao, f.especialidade) AS especialidade,
+               f.procedimento AS procedimento_codigo, COALESCE(p.descricao, f.procedimento) AS procedimento,
+               f.financiamento = '06' AS mac,
+               f.carater = '01' AND starts_with(f.procedimento, '04') AS cirurgia_eletiva,
+               SUM(f.aih) AS aih, SUM(f.valor_total) AS valor,
+               SUM(f.dias_permanencia) AS dias, SUM(f.obitos) AS obitos
+        FROM fato_sih f
+        LEFT JOIN dim_estabelecimento e USING (cnes)
+        LEFT JOIN dim_financiamento t ON t.codigo = f.financiamento
+        LEFT JOIN dim_carater c ON c.codigo = f.carater
+        LEFT JOIN dim_especialidade_leito s ON s.codigo = f.especialidade
+        LEFT JOIN dim_procedimento p USING (procedimento)
+        WHERE f.gestao_municipal AND NOT f.longa_permanencia
+        GROUP BY ALL ORDER BY ALL""",
+    "rejeitadas": """
+        SELECT competencia, cnes, financiamento AS financiamento_codigo,
+               SUM(aih) AS aih, SUM(valor_total) AS valor
+        FROM fato_sih_rejeitada WHERE gestao_municipal
+        GROUP BY ALL ORDER BY ALL""",
 }
 
 
@@ -60,7 +84,8 @@ def preparar(origem):
         for arquivo in arquivos.values():
             os.replace(Path(pasta) / arquivo["arquivo"], destino / arquivo["arquivo"])
         manifesto = {"esquema": 2, "estudo": "mon-421150", "versao": versao,
-                     "gerado_em": fonte["gerado_em"], "janela_sia": fonte["janelas"]["sia"], "tabelas": arquivos}
+                     "gerado_em": fonte["gerado_em"], "janela_sia": fonte["janelas"]["sia"],
+                     "janela_sih": fonte["janelas"]["sih"], "tabelas": arquivos}
         ativo = Path(pasta) / "ativo.json"
         ativo.write_text(json.dumps(manifesto, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         os.replace(ativo, DESTINO / ativo.name)
