@@ -1,5 +1,5 @@
-body.bi-aberto main#app{width:100%;max-width:none}
-.bi{container-type:inline-size;margin:auto;padding:8px 0 32px;width:100%;color:var(--ink)}
+body.bi-aberto main#app{width:100%;max-width:none;padding:0}
+.bi{container-type:inline-size;margin:auto;padding:8px var(--page-gutter) 32px;width:100%;color:var(--ink)}
 .bi-heading,.bi-filtros{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 .bi h1{font-size:clamp(2rem,4vw,3.3rem);line-height:1.1;letter-spacing:-.045em;margin:.35rem 0}
 .bi h2{font-size:1.16rem;font-weight:650;letter-spacing:-.025em;margin:0}
