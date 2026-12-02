@@ -12,11 +12,66 @@ const chavesRegional = {meses:'Mês'};
 const chavesFinanceiro = {meses:'Mês'};
 const chavesAPS = {meses:'Mês'};
 const chavesProcedimentosAPS = {meses:'Mês'};
-const rotasNativas = {'Financiamento MAC':'/financeiro','Produção ambulatorial':'',
+const rotasNativas = {'Painel':'/painel','Financiamento MAC':'/financeiro','Produção ambulatorial':'',
   'Produção hospitalar':'/hospitalar','Regionalização e acesso':'/regional','Atenção Primária':'/aps',
   'Procedimentos da APS':'/aps-procedimentos'};
 const alternar=(itens,id)=>itens.includes(id)?itens.filter(x=>x!==id):[...itens,id];
 const mes = competencia => competencia.slice(4) + '/' + competencia.slice(0, 4);
+const fmtPainel = (valor, unidade) => valor == null ? 'Sem dado' : unidade === 'moeda' ? fmt(valor,'moeda') :
+  unidade === 'taxa' ? fmt(valor,'taxa') : unidade === 'dias' ? fmt(valor,'dias') : fmt(valor);
+
+function PainelExecutivo({dados}) {
+  const grupos = new Map();
+  for (const item of dados.indicadores) {
+    if (!grupos.has(item.indicador)) grupos.set(item.indicador, []);
+    grupos.get(item.indicador).push(item);
+  }
+  const avaliacao = lista => {
+    const serie = lista.slice().sort((a,b)=>a.competencia.localeCompare(b.competencia));
+    const atual=serie.at(-1), anterior=serie.at(-2), base12=serie.at(-13);
+    const variacao=(x,y)=>x?.valor!=null&&y?.valor!=null
+      ? x.unidade==='taxa' ? x.valor-y.valor : y.valor!==0 ? 100*(x.valor-y.valor)/Math.abs(y.valor) : null
+      : null;
+    const mensal=variacao(atual,anterior), anual=variacao(atual,base12);
+    const janela=serie.slice(-12).map(x=>Number(x.valor)).filter(Number.isFinite);
+    const media=janela.length?janela.reduce((a,b)=>a+b,0)/janela.length:null;
+    const tendencia=mensal==null?'Sem dado':mensal>1?'Em alta':mensal< -1?'Em queda':'Estável';
+    return {...atual,anterior, mensal, anual, media, tendencia, serie};
+  };
+  const linhas=[...grupos.entries()].map(([indicador,lista])=>({indicador,...avaliacao(lista)}));
+  const valor = nome => linhas.find(x=>x.indicador===nome);
+  const alertas=(dados.alertas||[]).map(a=>({...a, competencia:a.competencia||''}));
+  const criticos=alertas.filter(a=>String(a.severidade).toLowerCase().includes('crít')).length;
+  const atencao=alertas.filter(a=>String(a.severidade).toLowerCase().includes('aten')).length;
+  const cards=[
+    ['Alertas críticos',String(criticos),'Alertas disponíveis na base'],
+    ['Alertas de atenção',String(atencao),'Alertas disponíveis na base'],
+    ['Metas atingidas (de)','Sem metas','Metas não incluídas na base'],
+    ['Índice de utilização do teto MAC (12 meses)',fmtPainel(valor('Utilização do teto MAC em 12 meses')?.valor,'taxa'),'Última competência disponível'],
+    ['Produção MAC aprovada (ambulatorial + hospitalar)',fmtPainel(valor('Produção MAC aprovada (ambulatorial + hospitalar)')?.valor,'moeda'),'Última competência disponível'],
+    ['Cobertura da Atenção Primária (publicada)',fmtPainel(valor('Cobertura da Atenção Primária publicada')?.valor,'taxa'),'Última publicação disponível']
+  ];
+  return <>
+    <div className="bi-cards bi-cards-six bi-panel-cards">{cards.map(([label,value,caption])=><div className="bi-box" key={label}><span>{label}</span><strong>{value}</strong><small>{caption}</small></div>)}</div>
+    <div className="bi-grids bi-panel-grid">
+      <section className="bi-box bi-full bi-panel-alerts"><h2>Alertas da competência</h2>
+        <p>Alertas estruturados disponíveis no recorte publicado. A ausência de alerta não substitui a conferência das fontes.</p>
+        {alertas.length ? <div className="bi-table-scroll"><table><thead><tr><th>Severidade</th><th>Pilar</th><th>Alerta</th><th>O que verificar</th><th>Mês</th></tr></thead><tbody>
+          {alertas.map((a,i)=><tr key={i}><td>{a.severidade}</td><td>Regionalização</td><td>{a.titulo}</td><td>{a.mensagem}</td><td>{mes(a.competencia)}</td></tr>)}
+        </tbody></table></div> : <div className="bi-panel-empty">Não há alertas estruturados disponíveis para esta tela na base publicada.</div>}
+      </section>
+      <section className="bi-box bi-full bi-panel-indicators"><h2>Quadro de indicadores</h2>
+        <p>Último valor disponível, variações calculadas quando há série comparável e média das competências disponíveis. Metas não fornecidas aparecem como “Sem dado”.</p>
+        <div className="bi-table-scroll"><table><thead><tr><th>Pilar</th><th>Indicador</th><th>Último mês</th><th>Valor</th><th>Var. mensal</th><th>Var. em 12 meses</th><th>Média 12 meses</th><th>Tendência</th><th>Avaliação</th><th>Meta definida</th><th>Situação da meta</th></tr></thead><tbody>
+          {linhas.map((x,i)=><tr key={i}><td>{x.pilar}</td><td>{x.indicador}</td><td>{mes(x.competencia)}</td><td>{fmtPainel(x.valor,x.unidade)}</td>
+            <td>{x.mensal==null?'—':x.unidade==='taxa'?`${x.mensal>0?'+':''}${Number(x.mensal).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})} p.p.`:fmt(x.mensal,'taxa')}</td>
+            <td>{x.anual==null?'—':x.unidade==='taxa'?`${x.anual>0?'+':''}${Number(x.anual).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})} p.p.`:fmt(x.anual,'taxa')}</td>
+            <td>{fmtPainel(x.media,x.unidade)}</td><td>{x.tendencia}</td><td>Sem parâmetro cadastrado</td><td>Sem dado</td><td>Sem dado</td></tr>)}
+        </tbody></table></div>
+      </section>
+    </div>
+  </>;
+}
 
 function Menu({ titulo, resumo, children }) {
   const ref = useRef(null);
@@ -80,6 +135,7 @@ function ComparativoProcedimentos({itens}) {
     </tr>)}</tbody></table></div></section>;
 }
 function Painel({estudo,caminho,pagina}){
+  const monitoramento = pagina === 'painel';
   const hospitalar = pagina === 'hospitalar';
   const regional = pagina === 'regional';
   const financeiro = pagina === 'financeiro';
@@ -127,16 +183,16 @@ function Painel({estudo,caminho,pagina}){
     : fonte.manifesto[hospitalar || regional ? 'janela_sih' : 'janela_sia']).map(mes).join(' – ');
   return <article className="bi">
     <div className="bi-heading">
-      <div><div className="eyebrow">Monitoramento · {apsProcedimentos ? 'APS · SIAPS · SIGTAP' : aps ? 'APS · SIAPS · SISAB' : financeiro ? 'SISMAC · SIA/SIH · FNS' : regional ? 'SIH/SUS e SIA/SUS' : hospitalar ? 'SIH/SUS' : 'SIA/SUS'}</div><h1>{apsProcedimentos ? 'Procedimentos da Atenção Primária (SIGTAP)' : aps ? 'Atenção Primária à Saúde' : financeiro ? 'Financiamento e teto MAC' : regional ? 'Regionalização e acesso' : 'Produção ' + (hospitalar ? 'hospitalar' : 'ambulatorial')}</h1>
+      <div><div className="eyebrow">Monitoramento · {monitoramento ? 'SIA/SIH · CNES · SIAPS · SISAB' : apsProcedimentos ? 'APS · SIAPS · SIGTAP' : aps ? 'APS · SIAPS · SISAB' : financeiro ? 'SISMAC · SIA/SIH · FNS' : regional ? 'SIH/SUS e SIA/SUS' : hospitalar ? 'SIH/SUS' : 'SIA/SUS'}</div><h1>{monitoramento ? 'Painel de monitoramento' : apsProcedimentos ? 'Procedimentos da Atenção Primária (SIGTAP)' : aps ? 'Atenção Primária à Saúde' : financeiro ? 'Financiamento e teto MAC' : regional ? 'Regionalização e acesso' : 'Produção ' + (hospitalar ? 'hospitalar' : 'ambulatorial')}</h1>
         <p>{estudo.titulo} · {estudo.uf}{fonte && '　|　' + referencia}</p></div>
-      {estudo.link && <div className="bi-links"><Menu titulo="Páginas do relatório">{paginas.map(([nome,id]) => nome === (apsProcedimentos ? 'Procedimentos da APS' : aps ? 'Atenção Primária' : financeiro ? 'Financiamento MAC' : regional ? 'Regionalização e acesso' : hospitalar ? 'Produção hospitalar' : 'Produção ambulatorial')
+      {estudo.link && <div className="bi-links"><Menu titulo="Páginas do relatório">{paginas.map(([nome,id]) => nome === (monitoramento ? 'Painel' : apsProcedimentos ? 'Procedimentos da APS' : aps ? 'Atenção Primária' : financeiro ? 'Financiamento MAC' : regional ? 'Regionalização e acesso' : hospitalar ? 'Produção hospitalar' : 'Produção ambulatorial')
         ? <span key={id} aria-current="page">{nome}</span>
         : Object.hasOwn(rotasNativas,nome)
           ? <a key={id} href={'#/mon/' + estudo.id + rotasNativas[nome]}>{nome}</a>
         : <a key={id} href={linkPagina(id)} target="_blank" rel="noopener">{nome}</a>)}</Menu>
         <a className="btn" href={estudo.link} target="_blank" rel="noopener">Relatório completo no Power BI</a></div>}
     </div>
-    {fonte && <div className="bi-controles" ref={controles}>
+    {fonte && !monitoramento && <div className="bi-controles" ref={controles}>
       <button className="bi-abrir-filtros btn" aria-label={filtrosAbertos ? "Fechar filtros" : "Abrir filtros"} title="Filtros" aria-expanded={filtrosAbertos} aria-controls="filtros-do-painel"
         onClick={() => abrirFiltros(aberto => !aberto)}><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5h16l-6.5 7.5V19l-3 1v-7.5L4 5Z"/></svg></button>
       {ativos.length > 0 && <div className="bi-chips">{ativos.map(x => <button key={x.key+x.id}
@@ -160,7 +216,7 @@ function Painel({estudo,caminho,pagina}){
       </aside>}
     </div>}
     {erro?<div role="alert">Falha ao abrir o painel. <button onClick={()=>{setFonte(null);setResultado(null);setErro('');repetir(v=>v+1);}}>Tentar novamente</button></div>:!e?<p role="status">{fonte?'Calculando indicadores…':progresso}</p>:
-    <div aria-busy={ocupado}><div className={'bi-cards' + (hospitalar || aps || apsProcedimentos ? ' bi-cards-six' : financeiro ? ' bi-cards-finance' : '')}>{(apsProcedimentos ? kpisProcedimentosAPS : aps ? kpisAPS : financeiro ? kpisFinanceiro : regional ? kpisRegional : hospitalar ? kpisHospital : kpis).map(([key,label,tipo,mesChave]) => <div key={key} className="bi-box">
+    <div aria-busy={ocupado}>{monitoramento ? <PainelExecutivo dados={e}/> : <><div className={'bi-cards' + (hospitalar || aps || apsProcedimentos ? ' bi-cards-six' : financeiro ? ' bi-cards-finance' : '')}>{(apsProcedimentos ? kpisProcedimentosAPS : aps ? kpisAPS : financeiro ? kpisFinanceiro : regional ? kpisRegional : hospitalar ? kpisHospital : kpis).map(([key,label,tipo,mesChave]) => <div key={key} className="bi-box">
       <span>{label}</span><strong>{financeiro && key === 'utilizacao12m' && e.cartoes[0][key] == null ? 'Sem dado' : fmt(e.cartoes[0][key],tipo)}</strong>
       <small>{apsProcedimentos ? 'Período ' + referencia : aps ? e.cartoes[0][mesChave] ? (filtros.meses.length > 1 && ['sisab','icsap'].includes(key) ? 'Período ' + referencia : 'Referência ' + mes(e.cartoes[0][mesChave])) : 'Sem publicação no recorte'
         : financeiro && key === 'tetoAnual' ? 'Teto vigente' : financeiro && key === 'utilizacao12m' ? 'Série de 12 meses indisponível' : 'Período ' + (financeiro && key !== 'repasse' && !filtros.meses.length ? '09/2025 – 09/2026' : referencia)}</small>
@@ -322,12 +378,12 @@ function Painel({estudo,caminho,pagina}){
     <Grafico titulos={['Procedimentos mais frequentes (12 meses)','Procedimentos de maior valor (12 meses)']} limite={20}
       subtitulo="Os 20 procedimentos com maior produção na medida selecionada." classe="bi-full bi-last" itens={e.procedimentos} selecionar={x=>mudar('procedimento',x.nome)}/>
     </>}
-    </div><p className="bi-credit">Fonte dos dados: {apsProcedimentos ? 'SIAPS, Ficha de Procedimentos (quantidade por código SIGTAP; sem estabelecimento nem equipe)' : aps ? 'Relatório APS (cobertura, equipes e pagamento), SIAPS (produção), SISAB (validação) e SIH (ICSAP)' : financeiro ? 'SISMAC (teto), SIA/SIH (produção aprovada) e FNS (repasses)' : regional ? 'SIH/SUS e SIA/SUS (residência × atendimento)' : hospitalar ? 'SIH/SUS (DATASUS)' : 'SIA/SUS (DATASUS)'}. {regional && 'Indicadores de regulação dependem de dados informados pela secretaria. '}Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p></div>}
+    </div></>}<p className="bi-credit">Fonte dos dados: {monitoramento ? 'SIA, SIH, dados publicados de APS, financiamento MAC e regionalização' : apsProcedimentos ? 'SIAPS, Ficha de Procedimentos (quantidade por código SIGTAP; sem estabelecimento nem equipe)' : aps ? 'Relatório APS (cobertura, equipes e pagamento), SIAPS (produção), SISAB (validação) e SIH (ICSAP)' : financeiro ? 'SISMAC (teto), SIA/SIH (produção aprovada) e FNS (repasses)' : regional ? 'SIH/SUS e SIA/SUS (residência × atendimento)' : hospitalar ? 'SIH/SUS (DATASUS)' : 'SIA/SUS (DATASUS)'}. {regional && 'Indicadores de regulação dependem de dados informados pela secretaria. '}Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p></div>}
   </article>;
 }
 export function montar(alvo,estudo,caminho){
   if(!document.querySelector('link[data-painel-css]')){const link=document.createElement('link');link.rel='stylesheet';link.href=new URL('./app.css',import.meta.url);link.dataset.painelCss='';document.head.append(link);}
   const subtela = location.hash.split('/')[3];
-  const pagina = subtela === 'aps-procedimentos' ? 'aps_procedimentos' : subtela === 'aps' ? 'aps' : subtela === 'financeiro' ? 'financeiro' : subtela === 'regional' ? 'regional' : subtela === 'hospitalar' ? 'hospitalar' : 'ambulatorial';
+  const pagina = subtela === 'painel' ? 'painel' : subtela === 'aps-procedimentos' ? 'aps_procedimentos' : subtela === 'aps' ? 'aps' : subtela === 'financeiro' ? 'financeiro' : subtela === 'regional' ? 'regional' : subtela === 'hospitalar' ? 'hospitalar' : 'ambulatorial';
   document.body.classList.add('bi-aberto');const root=createRoot(alvo);root.render(<Painel estudo={estudo} caminho={caminho} pagina={pagina}/>);return ()=>{document.body.classList.remove('bi-aberto');root.unmount();};
 }

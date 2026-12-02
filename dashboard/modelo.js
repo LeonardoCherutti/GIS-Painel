@@ -251,3 +251,67 @@ export function consultasProcedimentosAPS(filtros) {
       FROM totais WHERE ultimo IS NOT NULL OR anterior IS NOT NULL ORDER BY ultimo DESC, procedimento`)
   };
 }
+
+// Resumo executivo do Painel: apenas séries presentes no recorte publicado.
+export function consultasPainel() {
+  return {
+    indicadores: { sql: `
+      SELECT competencia, pilar, indicador, unidade, valor FROM (
+        SELECT competencia, 'MAC' AS pilar, 'Procedimentos ambulatoriais MAC aprovados' AS indicador,
+          'numero' AS unidade, SUM(quantidade) AS valor FROM producao WHERE mac GROUP BY competencia
+        UNION ALL
+        SELECT competencia, 'MAC', 'Valor aprovado da produção ambulatorial MAC', 'moeda', SUM(valor)
+          FROM producao WHERE mac GROUP BY competencia
+        UNION ALL
+        SELECT competencia, 'MAC', 'Internações MAC aprovadas (AIH)', 'numero', SUM(aih)
+          FROM hospital WHERE mac GROUP BY competencia
+        UNION ALL
+        SELECT competencia, 'MAC', 'Valor aprovado da produção hospitalar MAC', 'moeda', SUM(valor)
+          FROM hospital WHERE mac GROUP BY competencia
+        UNION ALL
+        SELECT competencia, 'MAC', 'Permanência média hospitalar', 'dias', SUM(dias) / NULLIF(SUM(aih),0)
+          FROM hospital GROUP BY competencia
+        UNION ALL
+        SELECT competencia, 'MAC', 'Taxa de mortalidade hospitalar', 'taxa', 100 * SUM(obitos) / NULLIF(SUM(aih),0)
+          FROM hospital GROUP BY competencia
+        UNION ALL
+        SELECT competencia, 'MAC', 'Cirurgias eletivas realizadas', 'numero', SUM(aih)
+          FROM hospital WHERE cirurgia_eletiva GROUP BY competencia
+        UNION ALL
+        SELECT competencia, 'MAC', 'Produção MAC aprovada (ambulatorial + hospitalar)', 'moeda', producao
+          FROM financas_mensal
+        UNION ALL
+        SELECT competencia, 'MAC', 'Utilização mensal do teto MAC', 'taxa', utilizacao
+          FROM financas_mensal
+        UNION ALL
+        SELECT competencia, 'MAC', 'Utilização do teto MAC em 12 meses', 'taxa', utilizacao_12m
+          FROM financas_mensal
+        UNION ALL
+        SELECT competencia, 'MAC', 'Repasse do FNS à MAC (sem FAEC)', 'moeda', repasse
+          FROM financas_mensal
+        UNION ALL
+        SELECT competencia, 'APS', 'Cobertura da Atenção Primária publicada', 'taxa', cobertura
+          FROM aps_mensal
+        UNION ALL
+        SELECT competencia, 'APS', 'Cobertura de saúde bucal publicada', 'taxa', saude_bucal
+          FROM aps_mensal
+        UNION ALL
+        SELECT competencia, 'APS', 'Cobertura de agentes comunitários publicada', 'taxa', acs
+          FROM aps_mensal
+        UNION ALL
+        SELECT competencia, 'APS', 'Atendimentos individuais na APS', 'numero', atendimentos
+          FROM aps_mensal
+        UNION ALL
+        SELECT competencia, 'APS', 'Visitas domiciliares na APS', 'numero', visitas
+          FROM aps_mensal
+        UNION ALL
+        SELECT competencia, 'APS', 'Atendimentos odontológicos na APS', 'numero', odontologia
+          FROM aps_mensal
+        UNION ALL
+        SELECT competencia, 'APS', 'Registros aprovados no SISAB', 'taxa', sisab FROM aps_mensal
+        UNION ALL
+        SELECT competencia, 'APS', 'Internações por condições sensíveis à APS', 'taxa', icsap FROM aps_mensal
+      ) WHERE valor IS NOT NULL ORDER BY pilar, indicador, competencia` },
+    alertas: { sql: `SELECT competencia, severidade, titulo, mensagem FROM alertas_regional ORDER BY competencia DESC`, parametros: [] }
+  };
+}

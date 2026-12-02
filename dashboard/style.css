@@ -28,6 +28,15 @@ body.bi-aberto main#app{width:100%;max-width:none;padding:0}
 .bi-cards-six{grid-template-columns:repeat(6,minmax(0,1fr))}
 .bi-cards-six .bi-box{padding:clamp(.8rem,1.15vw,1.4rem)}
 .bi-cards-six strong{font-size:clamp(1.2rem,1.55vw,2.1rem);overflow-wrap:normal;white-space:nowrap}
+.bi-panel-cards{margin-top:1rem}
+.bi-panel-cards .bi-box{background:var(--accent-soft);border:1px solid var(--line);border-radius:14px;text-align:center;min-height:112px}
+.bi-panel-cards span{font-size:.76rem}
+.bi-panel-cards strong{font-weight:650}
+.bi-panel-alerts .bi-table-scroll,.bi-panel-indicators .bi-table-scroll{max-height:560px}
+.bi-panel-alerts table,.bi-panel-indicators table{min-width:980px;font-size:.8rem}
+.bi-panel-alerts th,.bi-panel-alerts td,.bi-panel-indicators th,.bi-panel-indicators td{text-align:left;padding:.45rem .5rem}
+.bi-panel-alerts td:last-child,.bi-panel-indicators td:nth-child(n+3){white-space:nowrap}
+.bi-panel-empty{padding:1rem;border:1px dashed var(--line);border-radius:10px;color:var(--ink-2);font-size:.9rem}
 .bi-cards-finance strong{font-size:clamp(1rem,1.45vw,1.85rem);overflow-wrap:normal;white-space:nowrap}
 @container (max-width:1000px){.bi-cards-finance{grid-template-columns:repeat(2,minmax(0,1fr))}.bi-cards-finance strong{font-size:clamp(1.25rem,2.7vw,2rem)}}
 @container (max-width:560px){.bi-cards-finance{grid-template-columns:1fr}}
