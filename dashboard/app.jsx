@@ -163,11 +163,11 @@ function Painel({estudo,caminho,pagina}){
   }, [filtrosAbertos]);
 
   useEffect(()=>{const ctrl=new AbortController();let dados;
-    abrirDados(caminho,estudo.id,ctrl.signal,status).then(d=>{dados=d;if(ctrl.signal.aborted)d.fechar();else setFonte(d);}).catch(e=>{console.error('Falha ao abrir fonte do painel',e);if(!ctrl.signal.aborted)setErro(e?.message||String(e));});
+    abrirDados(caminho,estudo.id,ctrl.signal,status).then(d=>{dados=d;if(ctrl.signal.aborted)d.fechar();else setFonte(d);}).catch(e=>{if(!ctrl.signal.aborted)setErro(e.message);});
     return ()=>{ctrl.abort();dados?.fechar();};
   },[vez,caminho,estudo.id]);
   useEffect(()=>{if(!fonte)return;let ativo=true;ocupadoEm(true);
-    analisar(fonte.con,filtros,pagina).then(r=>{if(ativo){setResultado(r);ocupadoEm(false);}}).catch(e=>{console.error('Falha ao consultar dados do painel',e);if(ativo)setErro(e?.message||String(e));});
+    analisar(fonte.con,filtros,pagina).then(r=>{if(ativo){setResultado(r);ocupadoEm(false);}}).catch(e=>{if(ativo)setErro(e.message);});
     return ()=>{ativo=false;};
   },[fonte,filtros,pagina]);
   const mudar=(key,id)=>setFiltros(f=>({...f,[key]:alternar(f[key],id)}));
@@ -215,7 +215,7 @@ function Painel({estudo,caminho,pagina}){
         <button className="bi-limpar-modal" onClick={limpar}>Limpar filtros</button>
       </aside>}
     </div>}
-    {erro?<div role="alert">Falha ao abrir o painel. <small>{erro}</small> <button onClick={()=>{setFonte(null);setResultado(null);setErro('');repetir(v=>v+1);}}>Tentar novamente</button></div>:!e?<p role="status">{fonte?'Calculando indicadores…':progresso}</p>:
+    {erro?<div role="alert">Falha ao abrir o painel. <button onClick={()=>{setFonte(null);setResultado(null);setErro('');repetir(v=>v+1);}}>Tentar novamente</button></div>:!e?<p role="status">{fonte?'Calculando indicadores…':progresso}</p>:
     <div aria-busy={ocupado}>{monitoramento ? <PainelExecutivo dados={e}/> : <><div className={'bi-cards' + (hospitalar || aps || apsProcedimentos ? ' bi-cards-six' : financeiro ? ' bi-cards-finance' : '')}>{(apsProcedimentos ? kpisProcedimentosAPS : aps ? kpisAPS : financeiro ? kpisFinanceiro : regional ? kpisRegional : hospitalar ? kpisHospital : kpis).map(([key,label,tipo,mesChave]) => <div key={key} className="bi-box">
       <span>{label}</span><strong>{financeiro && key === 'utilizacao12m' && e.cartoes[0][key] == null ? 'Sem dado' : fmt(e.cartoes[0][key],tipo)}</strong>
       <small>{apsProcedimentos ? 'Período ' + referencia : aps ? e.cartoes[0][mesChave] ? (filtros.meses.length > 1 && ['sisab','icsap'].includes(key) ? 'Período ' + referencia : 'Referência ' + mes(e.cartoes[0][mesChave])) : 'Sem publicação no recorte'

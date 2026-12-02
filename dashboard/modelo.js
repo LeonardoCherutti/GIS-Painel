@@ -308,7 +308,7 @@ export function consultasPainel() {
         SELECT competencia, 'APS', 'Registros aprovados no SISAB', 'taxa', sisab FROM aps_mensal
         UNION ALL
         SELECT competencia, 'APS', 'Internações por condições sensíveis à APS', 'taxa', icsap FROM aps_mensal
-      ) WHERE valor IS NOT NULL ORDER BY pilar, indicador, competencia` },
+      ) WHERE valor IS NOT NULL ORDER BY pilar, indicador, competencia`, parametros: [] },
     alertas: { sql: `SELECT competencia, severidade, titulo, mensagem FROM alertas_regional ORDER BY competencia DESC`, parametros: [] }
   };
 }
