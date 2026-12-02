@@ -34,6 +34,7 @@ await build({
   outfile: out + '/bi/app.js', minify: true, define: { 'process.env.NODE_ENV': '"production"' }
 });
 const appHash = createHash('sha256').update(await readFile(out + '/bi/app.js')).digest('hex').slice(0, 16);
+await cp(out + '/bi/app.js', out + '/bi/app-' + appHash + '.js');
 await writeFile(out + '/index.html', html.replace('/*__PAINEIS_NATIVOS__*/{}', JSON.stringify(ativos)).replace('/*__BI_VERSION__*/', appHash));
 await cp(engine + '/duckdb-browser-eh.worker.js', out + '/bi/worker.js');
 await writeFile(out + '/.nojekyll', '');
