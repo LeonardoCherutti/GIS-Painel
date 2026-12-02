@@ -296,9 +296,6 @@ export function consultasPainel() {
         SELECT competencia, 'APS', 'Cobertura de saúde bucal publicada', 'taxa', saude_bucal
           FROM aps_mensal
         UNION ALL
-        SELECT competencia, 'APS', 'Cobertura de agentes comunitários publicada', 'taxa', acs
-          FROM aps_mensal
-        UNION ALL
         SELECT competencia, 'APS', 'Atendimentos individuais na APS', 'numero', atendimentos
           FROM aps_mensal
         UNION ALL
