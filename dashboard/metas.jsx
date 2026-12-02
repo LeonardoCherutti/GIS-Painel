@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import { Grafico, fmt } from './graficos.jsx';
-import { PaginasRelatorio } from './pages-menu.jsx';
 
 const mes = valor => valor ? `${valor.slice(4,6)}/${valor.slice(0,4)}` : '—';
 const vazio = 'Sem registros nesta base. Quando a secretaria cadastrar problemas e metas, eles aparecerão aqui.';
@@ -17,10 +16,7 @@ export function TelaMetas({estudo,dados,meses=[]}) {
   const [codigo,setCodigo]=useState(inicial);
   const linhas=useMemo(()=> (dados.serieIndicador||[]).filter(x=>x.codigo===codigo).map(x=>({...x,id:x.competencia,nome:x.mes,valor:x.valor,meta:x.meta})),[dados.serieIndicador,codigo]);
   const cards=dados.cartoes?.[0]||{};
-  return <div className="bi bi-goals">
-    <div className="bi-heading"><div><div className="eyebrow">Monitoramento · Metas e problemas</div><h1>Metas e problemas do município</h1><p>{estudo.titulo} · {estudo.uf}</p></div>
-      <div className="bi-links"><PaginasRelatorio estudo={estudo} pagina="metas"/>{estudo.link&&<a className="btn" href={estudo.link} target="_blank" rel="noopener">Relatório completo no Power BI</a>}</div>
-    </div>
+  return <div className="bi-goals">
     <p className="bi-cnes-source">Fonte: dimensão de problemas, metas e indicadores do monitoramento.</p>
     <div className="bi-cards bi-goal-cards">{[
       ['Problemas acompanhados',cards.problemas],['Metas',cards.metas],['Metas atingidas',cards.atingidas],['Alertas críticos',cards.criticos]
