@@ -76,10 +76,10 @@ function Painel({estudo,caminho}){
       <span>{label}</span><strong>{fmt(e.cartoes[0][key],tipo)}</strong><small>Competência {referencia}</small>
     </div>)}</div>
     <div className="bi-grids">
-    {['qtd','valor'].map(medida => <Grafico key={medida} inicial={medida} tipo="linha" classe="bi-full bi-line"
+    <Grafico inicial="qtd" tipo="linha" classe="bi-full bi-line"
       titulos={['Procedimentos ambulatoriais MAC aprovados', 'Valor aprovado da produção ambulatorial MAC']}
       subtitulo="Produção aprovada por competência (financiamento MAC, gestão municipal)." itens={e.linhas}
-      selecionar={x => mudar('meses',x.id)}/>)}
+      selecionar={x => mudar('meses',x.id)}/>
     <Grafico titulos={['Quantidade aprovada', 'Valor aprovado']} subtitulo={[...filtros.grupo,...filtros.subgrupo].join(' › ')}
       classe="bi-pair bi-deep" itens={e.grupos} limite={nivel === 'subgrupo' ? 15 : undefined} voltar={nivel==='grupo'?null:subir}
       selecionar={x=>nivel==='procedimento'?mudar(nivel,x.nome):setFiltros(f=>({...f,[nivel]:[x.nome],procedimento:[]}))}/>
