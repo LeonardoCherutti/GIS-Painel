@@ -13,8 +13,37 @@ TABELAS = ("dim_competencia", "dim_estabelecimento", "dim_procedimento", "dim_cb
            "dim_financiamento", "dim_complexidade_sia", "fato_sia", "fato_sih",
            "fato_sih_rejeitada", "dim_especialidade_leito", "dim_carater",
            "fato_fluxo", "dim_municipio_destino", "dim_municipio_origem",
-           "fato_alerta", "fato_cnes_estabelecimento")
+           "fato_alerta", "fato_cnes_estabelecimento", "fato_indicador_mensal",
+           "fato_mac_teto_resumo", "fato_mac_teto_evolucao")
 CONSULTAS = {
+    "financas_mensal": """
+        SELECT competencia,
+          MAX(valor) FILTER (WHERE codigo = 'MAC_TETO_MENSAL') AS teto,
+          MAX(valor) FILTER (WHERE codigo = 'MAC_PRODUCAO_TOTAL') AS producao,
+          MAX(valor) FILTER (WHERE codigo = 'MAC_TETO_UTIL') AS utilizacao,
+          MAX(valor) FILTER (WHERE codigo = 'MAC_TETO_UTIL_12M') AS utilizacao_12m,
+          MAX(valor) FILTER (WHERE codigo = 'MAC_FNS_REPASSE') AS repasse
+        FROM fato_indicador_mensal
+        WHERE codigo IN ('MAC_TETO_MENSAL','MAC_PRODUCAO_TOTAL','MAC_TETO_UTIL',
+                         'MAC_TETO_UTIL_12M','MAC_FNS_REPASSE')
+        GROUP BY competencia ORDER BY competencia""",
+    "financas_componentes": """
+        SELECT competencia,
+          SUM(valor) FILTER (WHERE origem = 'Ambulatorial' AND financiamento = '06') AS amb_mac,
+          SUM(valor) FILTER (WHERE origem = 'Hospitalar' AND financiamento = '06') AS hosp_mac,
+          SUM(valor) FILTER (WHERE origem = 'Ambulatorial' AND financiamento = '04') AS amb_faec,
+          SUM(valor) FILTER (WHERE origem = 'Hospitalar' AND financiamento = '04') AS hosp_faec
+        FROM (
+          SELECT competencia, 'Ambulatorial' AS origem, financiamento,
+                 SUM(valor_aprovado) AS valor FROM fato_sia
+          WHERE gestao_municipal AND financiamento IN ('04','06') GROUP BY ALL
+          UNION ALL
+          SELECT competencia, 'Hospitalar' AS origem, financiamento,
+                 SUM(valor_total) AS valor FROM fato_sih
+          WHERE gestao_municipal AND NOT longa_permanencia AND financiamento IN ('04','06') GROUP BY ALL
+        ) GROUP BY competencia ORDER BY competencia""",
+    "financas_teto": """SELECT componente, valor_anual FROM fato_mac_teto_resumo""",
+    "financas_evolucao": """SELECT ano, teto_anual FROM fato_mac_teto_evolucao ORDER BY ano""",
     "producao": """
         SELECT f.competencia, f.cnes, COALESCE(e.nome, f.cnes) AS estabelecimento,
                COALESCE(p.grupo_desc, '(Em branco)') AS grupo,

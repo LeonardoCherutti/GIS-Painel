@@ -28,6 +28,9 @@ body.bi-aberto main#app{width:100%;max-width:none;padding:0}
 .bi-cards-six{grid-template-columns:repeat(6,minmax(0,1fr))}
 .bi-cards-six .bi-box{padding:clamp(.8rem,1.15vw,1.4rem)}
 .bi-cards-six strong{font-size:clamp(1.2rem,1.55vw,2.1rem);overflow-wrap:normal;white-space:nowrap}
+.bi-cards-finance strong{font-size:clamp(1rem,1.45vw,1.85rem);overflow-wrap:normal;white-space:nowrap}
+@container (max-width:1000px){.bi-cards-finance{grid-template-columns:repeat(2,minmax(0,1fr))}.bi-cards-finance strong{font-size:clamp(1.25rem,2.7vw,2rem)}}
+@container (max-width:560px){.bi-cards-finance{grid-template-columns:1fr}}
 .bi-grids{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
 .bi-chart{display:flex;flex-direction:column;overflow:hidden}
 .bi-chart-head{display:flex;justify-content:space-between;align-items:flex-start;gap:.65rem}
@@ -42,6 +45,8 @@ body.bi-aberto main#app{width:100%;max-width:none;padding:0}
 .bi-regional-series{height:max(350px,24cqw)}
 .bi-regional-ranking{height:max(460px,28cqw)}
 .bi-regional-saldo{height:max(320px,19cqw)}
+.bi-finance-line{height:max(340px,19cqw)}
+.bi-finance-small{height:max(365px,23cqw)}
 .bi-insight{border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:var(--radius);background:var(--surface);padding:1rem 1.25rem;margin:0 0 1rem;box-shadow:var(--shadow)}
 .bi-insight span{display:block;color:var(--accent);font-size:.78rem;font-weight:650;margin-bottom:.25rem}
 .bi-insight strong{display:block;font-size:1rem}

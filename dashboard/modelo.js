@@ -134,3 +134,33 @@ export function consultasRegional(filtros) {
     alertas: alerta
   };
 }
+
+export function consultasFinanceiro(filtros) {
+  const meses = filtros.meses || [];
+  const condicao = meses.length ? ' WHERE competencia IN (' + meses.map(() => '?').join(',') + ')' : '';
+  const base = 'WITH selecionados AS (SELECT * FROM financas_mensal' + condicao + ') ';
+  const q = sql => ({ sql: base + sql, parametros: meses });
+  const rotulo = "RIGHT(f.competencia, 2) || '/' || LEFT(f.competencia, 4)";
+  return {
+    cartoes: q(`SELECT (SELECT valor_anual FROM financas_teto WHERE componente = 'Teto MAC') AS tetoAnual,
+      MAX(utilizacao_12m) AS utilizacao12m, SUM(producao) AS producao,
+      SUM(repasse) AS repasse,
+      (SELECT SUM(c.amb_faec) FROM financas_componentes c JOIN selecionados s USING (competencia)) AS faec
+      FROM selecionados`),
+    producaoTeto: q(`SELECT f.competencia AS id, ${rotulo} AS nome,
+      f.producao AS producao, f.teto FROM selecionados f ORDER BY f.competencia`),
+    utilizacao: q(`SELECT f.competencia AS id, ${rotulo} AS nome, f.utilizacao AS qtd
+      FROM selecionados f ORDER BY f.competencia`),
+    utilizacao12m: q(`SELECT f.competencia AS id, ${rotulo} AS nome, f.utilizacao_12m AS qtd
+      FROM selecionados f ORDER BY f.competencia`),
+    componentes: q(`SELECT f.competencia AS id, ${rotulo} AS nome,
+      c.amb_mac, c.hosp_mac, c.amb_faec, c.hosp_faec
+      FROM selecionados f LEFT JOIN financas_componentes c USING (competencia) ORDER BY f.competencia`),
+    evolucao: { sql: `SELECT CAST(ano AS VARCHAR) AS id, CAST(ano AS VARCHAR) AS nome,
+      teto_anual AS qtd FROM financas_evolucao ORDER BY ano`, parametros: [] },
+    composicao: { sql: `SELECT componente AS id, componente AS nome, valor_anual AS qtd
+      FROM financas_teto WHERE componente <> 'Teto MAC' ORDER BY valor_anual DESC`, parametros: [] },
+    repasses: q(`SELECT f.competencia AS id, ${rotulo} AS nome, f.repasse AS qtd
+      FROM selecionados f ORDER BY f.competencia`)
+  };
+}
