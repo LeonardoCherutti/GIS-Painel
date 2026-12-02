@@ -193,7 +193,7 @@ function crumbs(partes){
 function telaTipos(){
   crumbs([{t:'Início'}]);
   const total = DADOS.tipos.reduce((n,t) => n + t.estudos.length, 0);
-  const comBi = DADOS.tipos.reduce((n,t) => n + t.estudos.filter(e => e.link).length, 0);
+  const comBi = DADOS.tipos.reduce((n,t) => n + t.estudos.filter(disponivel).length, 0);
   const munis = new Set(DADOS.tipos.flatMap(t => t.estudos.map(e => e.ibge).filter(Boolean))).size;
   $('#app').innerHTML = `<section class="tela">
     <div class="eyebrow">Estudos técnicos e monitoramento em gestão SUS</div>
@@ -252,7 +252,7 @@ function telaEstudos(id){
           ${e.detalhe ? `<span class="${e.criticos?'alerta':''}">${esc(e.detalhe)}</span>` : ''}
           ${e.gerado && t.id==='mon' ? `<span class="sem">atualizado ${dataBr(e.gerado)}</span>` : ''}
           ${e.publicado ? `<span class="sem">publicado ${dataBr(e.publicado)}</span>` : ''}
-          <span class="status ${e.link?'':'off'}">${e.link?'BI publicado':'Sem BI'}</span>
+          <span class="status ${disponivel(e)?'':'off'}">${disponivel(e)?'BI publicado':'Sem BI'}</span>
         </div></article>`).join('') : `<div class="vazio">Nada encontrado.</div>`;
   };
   pinta();
@@ -266,10 +266,34 @@ function telaEstudos(id){
 }
 
 /* Camada 3: BI do estudo */
-function telaBI(id, eid){
+const nativos = /*__PAINEIS_NATIVOS__*/{};
+const disponivel = estudo => Boolean(nativos[estudo.id] || estudo.link);
+let desmontarPainel;
+
+async function abrirNativo(estudo, tipoEstudo){
+  const alvo = document.createElement('div');
+  $('#app').replaceChildren(alvo);
+  alvo.textContent = 'Abrindo o painel…';
+  try {
+    const { montar } = await import('./bi/app.js');
+    if (alvo.isConnected) desmontarPainel = montar(alvo, estudo, nativos[estudo.id]);
+  } catch {
+    if (!alvo.isConnected) return;
+    alvo.textContent = 'Não foi possível carregar o painel. ';
+    if (estudo.link) {
+      const botao = document.createElement('button');
+      botao.textContent = 'Abrir relatório Power BI';
+      botao.onclick = () => telaBI(tipoEstudo, estudo.id, true);
+      alvo.append(botao);
+    }
+  }
+}
+
+function telaBI(id, eid, legado = false){
   const t = tipo(id); const e = t && t.estudos.find(x => x.id === eid);
   if(!e) return location.hash = '#/' + (t ? id : '');
   crumbs([{t:'Início',h:'#/'},{t:t.nome,h:'#/'+id},{t:e.titulo}]);
+  if (!legado && nativos[e.id]) return abrirNativo(e, id);
   $('#app').innerHTML = `<section class="tela">
     <div class="visor">
       <div class="visor-top">
@@ -286,6 +310,8 @@ function telaBI(id, eid){
 }
 
 function rota(){
+  desmontarPainel?.();
+  desmontarPainel = undefined;
   const [, id, eid] = location.hash.split('/');
   document.body.classList.toggle('largo', !!eid);
   if(!id) telaTipos(); else if(!eid) telaEstudos(id); else telaBI(id, decodeURIComponent(eid));
