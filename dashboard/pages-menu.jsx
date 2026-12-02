@@ -3,7 +3,7 @@ import { paginas } from './paginas.js';
 
 export const rotasNativas = {'Painel':'/painel','Financiamento MAC':'/financeiro','Produção ambulatorial':'/ambulatorial',
   'Produção hospitalar':'/hospitalar','Regionalização e acesso':'/regional','Atenção Primária':'/aps',
-  'Procedimentos da APS':'/aps-procedimentos','CNES':'/cnes','Reprocessamentos':'/reprocessamentos'};
+  'Procedimentos da APS':'/aps-procedimentos','CNES':'/cnes','Reprocessamentos':'/reprocessamentos','Detalhe':'/detalhe'};
 export const ordemInicio = ['Painel','Metas e problemas','Financiamento MAC','Produção ambulatorial',
   'Produção hospitalar','Regionalização e acesso','Atenção Primária','Procedimentos da APS','CNES','Reprocessamentos','Detalhe'];
 
@@ -17,7 +17,7 @@ export function PaginasRelatorio({estudo,pagina}) {
     document.addEventListener('keydown',fecharTeclado);
     return()=>{document.body.style.overflow=overflow;document.removeEventListener('keydown',fecharTeclado);};
   },[aberto]);
-  const atual=pagina==='painel'?'Painel':pagina==='financeiro'?'Financiamento MAC':pagina==='hospitalar'?'Produção hospitalar':pagina==='regional'?'Regionalização e acesso':pagina==='aps'?'Atenção Primária':pagina==='aps_procedimentos'?'Procedimentos da APS':pagina==='cnes'?'CNES':pagina==='reprocessamentos'?'Reprocessamentos':'Produção ambulatorial';
+  const atual=pagina==='painel'?'Painel':pagina==='financeiro'?'Financiamento MAC':pagina==='hospitalar'?'Produção hospitalar':pagina==='regional'?'Regionalização e acesso':pagina==='aps'?'Atenção Primária':pagina==='aps_procedimentos'?'Procedimentos da APS':pagina==='cnes'?'CNES':pagina==='reprocessamentos'?'Reprocessamentos':pagina==='detalhe'?'Detalhe':'Produção ambulatorial';
   return <>
     <button ref={botao} className="bi-page-grid-button" type="button" aria-label="Abrir páginas do relatório" title="Páginas do relatório" aria-expanded={aberto} onClick={()=>setAberto(true)}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="9.5" y="3" width="5" height="5" rx="1"/><rect x="16" y="3" width="5" height="5" rx="1"/><rect x="3" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><rect x="16" y="9.5" width="5" height="5" rx="1"/><rect x="3" y="16" width="5" height="5" rx="1"/><rect x="9.5" y="16" width="5" height="5" rx="1"/><rect x="16" y="16" width="5" height="5" rx="1"/></svg>
