@@ -78,6 +78,19 @@ body.bi-aberto main#app{width:100%;max-width:none;padding:0}
 .bi-actions button{white-space:nowrap}
 .bi-empty{margin:auto}
 .bi .bi-credit{font-size:.8rem;text-align:center;margin:1.5rem 0 .25rem}
+.bi-inicio{min-height:calc(100vh - 132px);display:flex;flex-direction:column;padding:clamp(1rem,3.2vw,3rem) clamp(.25rem,2vw,1.5rem) .25rem}
+.bi-inicio-head{text-align:center;margin:0 auto clamp(2rem,6vh,4.5rem);max-width:100%}
+.bi-inicio-head h1{font-size:clamp(2.1rem,4.3vw,3.4rem);font-weight:450;letter-spacing:-.045em;margin:.25rem 0 .6rem}
+.bi-inicio-head h1 span{font-weight:400;color:var(--ink-2)}
+.bi-inicio-head p{font-size:.93rem;color:var(--ink-2);margin:0}
+.bi-inicio-grid{width:min(100%,1120px);margin:0 auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(.75rem,1.5vw,1.2rem)}
+.bi-inicio-tile{min-height:96px;display:flex;align-items:center;justify-content:center;text-align:center;padding:1rem;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);color:var(--ink-2);font-size:clamp(.9rem,1.15vw,1.05rem);font-weight:650;text-decoration:none;transition:transform 220ms ease,box-shadow 220ms ease,border-color 220ms ease,color 220ms ease}
+.bi-inicio-tile:hover{transform:translateY(-3px);box-shadow:var(--shadow-h);border-color:var(--accent);color:var(--ink)}
+.bi-inicio-tile:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.bi-inicio-tile.indisponivel{opacity:.55;cursor:not-allowed}
+.bi-inicio-credit{margin:auto auto 0!important;padding-top:clamp(2rem,6vh,4.5rem);max-width:900px;text-align:center;font-size:.72rem;line-height:1.6;color:var(--ink-3)!important}
+@container (max-width:850px){.bi-inicio-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.bi-inicio{min-height:calc(100vh - 90px);padding-top:1.25rem}.bi-inicio-head{margin-bottom:1.75rem}.bi-inicio-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}.bi-inicio-tile{min-height:82px;padding:.75rem;border-radius:13px;font-size:.88rem}}
 @media(max-width:1200px){.bi-cards-six{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:1020px){.bi-cards:not(.bi-cards-six){grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}}
 @media(max-width:760px){
