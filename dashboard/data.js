@@ -1,4 +1,4 @@
-import { consultas, consultasHospital, consultasRegional, consultasFinanceiro, consultasAPS, consultasProcedimentosAPS, consultasPainel } from './modelo.js';
+import { consultas, consultasHospital, consultasRegional, consultasFinanceiro, consultasAPS, consultasProcedimentosAPS, consultasPainel, consultasDetalhe } from './modelo.js';
 import { AsyncDuckDB, VoidLogger } from '@duckdb/duckdb-wasm';
 
 async function buscar(url, opcoes) {
@@ -83,7 +83,7 @@ async function consultar(con, sql, parametros) {
 
 export async function analisar(con, filtros, pagina = 'ambulatorial') {
   const resultado = {};
-  const consultasPagina = pagina === 'painel' ? consultasPainel() : pagina === 'aps_procedimentos' ? consultasProcedimentosAPS(filtros) : pagina === 'aps' ? consultasAPS(filtros) :
+  const consultasPagina = pagina === 'detalhe' || pagina === 'reprocessamentos' ? consultasDetalhe() : pagina === 'painel' ? consultasPainel() : pagina === 'aps_procedimentos' ? consultasProcedimentosAPS(filtros) : pagina === 'aps' ? consultasAPS(filtros) :
     pagina === 'financeiro' ? consultasFinanceiro(filtros) :
     pagina === 'regional' ? consultasRegional(filtros) :
     pagina === 'hospitalar' ? consultasHospital(filtros) : consultas(filtros);
