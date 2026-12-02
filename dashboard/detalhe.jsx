@@ -42,7 +42,7 @@ export function TelaDetalhe({estudo,dados}){
       {tipo==='Reprocessamentos AIH'&&<section className="bi-box bi-full bi-detail-panel"><h2>Reprocessamentos AIH</h2><p>Os dados disponíveis agregam rejeições por competência, estabelecimento e financiamento; não incluem número individual da AIH, descrição do erro nem resultado do reprocessamento.</p>
         <Tabela colunas={[
           ['competencia','Competência','mes'],['cnes','CNES'],['financiamento_codigo','Financiamento'],['quantidade_rejeitada','AIHs rejeitadas','numero'],['valor_rejeitado','Valor rejeitado','moeda']
-        ].map(([campo,label,tipo])=>[campo,tipo==='mes'?'mes':tipo==='moeda'?'moeda':tipo==='numero'?'numero':'texto',label])} linhas={dados.detalheRejeitadas} mensagem="Não há AIHs rejeitadas para exibir na janela disponível."/>
+        ].map(([campo,label,tipo])=>[campo,tipo==='mes'?'mes':tipo==='moeda'?'moeda':tipo==='numero'?'numero':'texto',label])} linhas={dados.detalheRejeitadas} mensagem="Sem registros de rejeição na janela consultada. A base atual não permite distinguir ausência real de rejeições de ausência de carga dessa fonte."/>
       </section>}
     </> : <nav className="bi-detail-choice" aria-label="Escolha o tipo de produção">{tipos.map(([nome,descricao])=><button key={nome} className="bi-inicio-tile" onClick={()=>selecionar(nome)}><strong>{nome}</strong><span>{descricao}</span></button>)}</nav>}
     <p className="bi-credit">Fonte dos dados: SIH/SUS e SIA/SUS (DATASUS). A granularidade exibida segue os campos disponíveis na base publicada. Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p>
