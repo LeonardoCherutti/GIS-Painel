@@ -73,10 +73,6 @@ body.bi-aberto main#app{width:100%;max-width:none;padding:0}
 .bi-reprocess-months strong{font-weight:550;margin-right:.4rem}
 .bi-reprocess-months span{padding:.4rem .65rem;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);font-variant-numeric:tabular-nums}
 .bi-reprocess-total{gap:.8rem;text-align:center}
-.bi-reprocess-ring{width:min(235px,58vw);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--ink-3) 0 100%);position:relative}
-.bi-reprocess-ring::before{content:"";position:absolute;inset:18%;border-radius:50%;background:var(--surface)}
-.bi-reprocess-ring>div{position:relative;z-index:1;display:grid;gap:.2rem;font-size:1.8rem;font-variant-numeric:tabular-nums;color:var(--ink)}
-.bi-reprocess-ring small{font-size:.78rem;color:var(--ink-2)}
 .bi-detail-choice{width:min(980px,100%);min-height:min(60vh,680px);margin:1.25rem auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:center;gap:1rem}
 .bi-detail-choice .bi-inicio-tile{min-height:118px;display:grid;align-content:center;justify-items:center;gap:.35rem;padding:1rem;text-align:center;border-radius:16px;background:var(--surface);box-shadow:var(--shadow-h);color:var(--ink)}
 .bi-detail-choice strong{font-size:clamp(1rem,1.5vw,1.4rem)}
