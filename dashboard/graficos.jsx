@@ -68,9 +68,8 @@ function opcoes(tipo, itens, unidade, largura, cores) {
   if (tipo === 'linha') return { ...comum, grid: { left: unidade === 'moeda' ? 90 : 60, right: 20, top: 18, bottom: 40 },
     tooltip: { ...comum.tooltip, trigger: 'axis' },
     xAxis: { ...eixo, type: 'category', data: cats, axisLabel: { color: texto, hideOverlap: true } },
-    yAxis: { ...eixo, type: 'value', axisLabel: { color: texto, formatter: unidade === 'moeda' ? moedaCurta : v => num.format(v) },
-      splitLine: { show: true, lineStyle: { color: cores.divisao } } },
-    series: [{ type: 'line', symbolSize: 8, areaStyle: { opacity: 0.09 }, data: itens.map(x => ({ name: x.id || x.nome, value: x.valor })) }] };
+    yAxis: { ...eixo, type: 'value', axisLabel: { color: texto, formatter: unidade === 'moeda' ? moedaCurta : v => num.format(v) } },
+    series: [{ type: 'line', smooth: 0.3, smoothMonotone: 'x', symbolSize: 8, areaStyle: { opacity: 0.09 }, data: itens.map(x => ({ name: x.id || x.nome, value: x.valor })) }] };
   if(tipo==='rosca') return {...comum,legend:{bottom:0,left:0,type:'scroll',textStyle:{color:texto}},
     series:[{type:'pie',radius:['38%','64%'],center:['50%','46%'],avoidLabelOverlap:true,
       label:{color:texto,formatter:p=>p.percent.toLocaleString('pt-BR')+'%'},data:itens.map(x=>({name:x.nome,value:x.valor}))}]};
