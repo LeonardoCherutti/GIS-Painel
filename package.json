@@ -3,7 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "scripts": { "build": "node scripts/build.mjs" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "publish:pages": "node scripts/publish-pages.mjs"
+  },
   "dependencies": {
     "@duckdb/duckdb-wasm": "1.29.0",
     "echarts": "5.6.0",

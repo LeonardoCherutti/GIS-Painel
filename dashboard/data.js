@@ -15,8 +15,11 @@ export async function abrirDados(caminho, estudo, signal, progresso) {
   if (manifesto.esquema !== 2 || manifesto.estudo !== estudo) throw new Error('Manifesto incompatível');
   const base = new URL('./', import.meta.url);
   progresso("Baixando o motor analítico…");
-  const wasm = await buscar(new URL('engine.gz', base), { signal });
-  const binario = await new Response(wasm.body.pipeThrough(new DecompressionStream('gzip')), { headers: { 'Content-Type': 'application/wasm' } }).blob();
+  // Usa a distribuição oficial, fixada na mesma versão do pacote instalado.
+  // Isso mantém o deploy estático leve sem depender do Power BI.
+  const motorUrl = 'https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@1.29.0/dist/duckdb-eh.wasm';
+  const wasm = await buscar(motorUrl, { signal });
+  const binario = await wasm.blob();
   signal.throwIfAborted();
   const modulo = URL.createObjectURL(binario);
   const worker = new Worker(new URL('worker.js', base));
@@ -27,7 +30,7 @@ export async function abrirDados(caminho, estudo, signal, progresso) {
     signal.throwIfAborted();
     progresso("Conectando ao motor local…");
     const con = await db.connect();
-    await con.query('SET custom_extension_repository = ' + literal(base.href.replace(/\/$/, '')));
+    await con.query('SET custom_extension_repository = ' + literal('https://extensions.duckdb.org'));
     progresso('Carregando o leitor Parquet…');
     await con.query('LOAD parquet');
     progresso('Conferindo os arquivos de produção…');

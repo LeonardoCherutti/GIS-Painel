@@ -2,4 +2,3 @@ node_modules/
 dist/
 .openai/
 __pycache__/
-dados/

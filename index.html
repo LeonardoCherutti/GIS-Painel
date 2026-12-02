@@ -266,7 +266,7 @@ function telaEstudos(id){
 }
 
 /* Camada 3: BI do estudo */
-const nativos = /*__PAINEIS_NATIVOS__*/{};
+const nativos = {"mon-421150":"./dados/mon-421150/ativo.json"};
 const disponivel = estudo => Boolean(nativos[estudo.id] || estudo.link);
 let desmontarPainel;
 

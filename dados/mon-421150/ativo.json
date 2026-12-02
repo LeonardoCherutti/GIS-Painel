@@ -1,0 +1,86 @@
+{
+  "esquema": 2,
+  "estudo": "mon-421150",
+  "versao": "0ad174b1894a684d",
+  "gerado_em": "2026-11-30T20:04:29+00:00",
+  "janela_sia": [
+    "202509",
+    "202609"
+  ],
+  "janela_sih": [
+    "202509",
+    "202609"
+  ],
+  "tabelas": {
+    "aps_procedimentos": {
+      "arquivo": "aps_procedimentos.parquet",
+      "sha256": "6da9f0f4faeaadfef5b82e5777ca28224c43e2c4a5d41ccfc1894cb681c8a726",
+      "bytes": 12879
+    },
+    "aps_mensal": {
+      "arquivo": "aps_mensal.parquet",
+      "sha256": "e76c28d07b6158be020737cf777dfdad5a46c479877952cab8da4a15e1e178a5",
+      "bytes": 2964
+    },
+    "aps_profissionais": {
+      "arquivo": "aps_profissionais.parquet",
+      "sha256": "50c1717e338dd8a109b33eed2e8878627bfe51f6195bd452d9ed83bb640ccd10",
+      "bytes": 1259
+    },
+    "aps_equipes": {
+      "arquivo": "aps_equipes.parquet",
+      "sha256": "7d365220a119a7b79e3c8fa01e5696bd66da942f097ed68901752d87b9fcecf1",
+      "bytes": 1509
+    },
+    "financas_mensal": {
+      "arquivo": "financas_mensal.parquet",
+      "sha256": "63de8ad8997e2afbf8599ac788aad2b376445fe1f54addc550dba96f9e06c7c3",
+      "bytes": 1243
+    },
+    "financas_componentes": {
+      "arquivo": "financas_componentes.parquet",
+      "sha256": "767b4d1fdc7c5751612f3898250653362313e4211df026f52a25ec76ec525452",
+      "bytes": 1171
+    },
+    "financas_teto": {
+      "arquivo": "financas_teto.parquet",
+      "sha256": "780259fd3f79896c369aa1818d7c55e566273822b66881c96ddbe4a93393ab06",
+      "bytes": 409
+    },
+    "financas_evolucao": {
+      "arquivo": "financas_evolucao.parquet",
+      "sha256": "07cbe2407be87f7f8e726dac3f4e997aeaa50fc6e44fb6d2be052fe7039ebf51",
+      "bytes": 550
+    },
+    "producao": {
+      "arquivo": "producao.parquet",
+      "sha256": "d620304dfae19fa777a2c902222af0e0c288e1f156443da7f0de07cee054a2e4",
+      "bytes": 65544
+    },
+    "serie": {
+      "arquivo": "serie.parquet",
+      "sha256": "d59efb004038f6aed8003643129471e42bedd7ca8769a1df3df900537911e254",
+      "bytes": 807
+    },
+    "hospital": {
+      "arquivo": "hospital.parquet",
+      "sha256": "4ff64da278f0accbc654e65c83aab929ae4141cd88c780aec463f743e15831a2",
+      "bytes": 8420
+    },
+    "rejeitadas": {
+      "arquivo": "rejeitadas.parquet",
+      "sha256": "3c71ba94f22d599d5e06e66ec4d9d9069d6d626c8235abb5f0543793e9c5b968",
+      "bytes": 167
+    },
+    "fluxo": {
+      "arquivo": "fluxo.parquet",
+      "sha256": "15066bacb23f8f3854e2d9ad11fde7387f31e142450434f67ea5578629d3d42b",
+      "bytes": 19734
+    },
+    "alertas_regional": {
+      "arquivo": "alertas_regional.parquet",
+      "sha256": "c2ef62f7e22c27baf5f797846e5f281fde9d705f0c06949a867be188bbb45d4d",
+      "bytes": 1391
+    }
+  }
+}
