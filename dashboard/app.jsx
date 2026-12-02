@@ -9,6 +9,7 @@ import './style.css';
 const chaves = {meses:'Mês',unidades:'Estabelecimento',financiamento:'Financiamento',instrumento:'Instrumento de registro'};
 const chavesHospital = {meses:'Mês',unidades:'Hospital',financiamento:'Financiamento',especialidade:'Especialidade',carater:'Caráter da internação'};
 const chavesRegional = {meses:'Mês'};
+const rotasNativas = {'Produção ambulatorial':'','Produção hospitalar':'/hospitalar','Regionalização e acesso':'/regional'};
 const alternar=(itens,id)=>itens.includes(id)?itens.filter(x=>x!==id):[...itens,id];
 const mes = competencia => competencia.slice(4) + '/' + competencia.slice(0, 4);
 
@@ -85,8 +86,8 @@ function Painel({estudo,caminho,pagina}){
         <p>{estudo.titulo} · {estudo.uf}{fonte && '　|　' + referencia}</p></div>
       {estudo.link && <div className="bi-links"><Menu titulo="Páginas do relatório">{paginas.map(([nome,id]) => nome === (regional ? 'Regionalização e acesso' : hospitalar ? 'Produção hospitalar' : 'Produção ambulatorial')
         ? <span key={id} aria-current="page">{nome}</span>
-        : ['Produção ambulatorial','Produção hospitalar','Regionalização e acesso'].includes(nome)
-          ? <a key={id} href={'#/mon/' + estudo.id + (nome === 'Produção hospitalar' ? '/hospitalar' : nome === 'Regionalização e acesso' ? '/regional' : '')}>{nome}</a>
+        : Object.hasOwn(rotasNativas,nome)
+          ? <a key={id} href={'#/mon/' + estudo.id + rotasNativas[nome]}>{nome}</a>
         : <a key={id} href={linkPagina(id)} target="_blank" rel="noopener">{nome}</a>)}</Menu>
         <a className="btn" href={estudo.link} target="_blank" rel="noopener">Relatório completo no Power BI</a></div>}
     </div>
