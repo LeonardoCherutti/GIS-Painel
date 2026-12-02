@@ -7,6 +7,8 @@ const out = 'dist';
 const engine = 'node_modules/@duckdb/duckdb-wasm/dist';
 await rm(out, { recursive: true, force: true });
 await mkdir(out + '/bi', { recursive: true });
+await cp('assets', out + '/assets', { recursive: true });
+await cp('assets/favicon.ico', out + '/favicon.ico');
 const temDados = await stat('dados/mon-421150/ativo.json').then(s => s.isFile(), e => {
   if (e.code === 'ENOENT') return false;
   throw e;

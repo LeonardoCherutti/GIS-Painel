@@ -154,13 +154,13 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
     };
   }, [temDados]);
   useEffect(() => { atualizar.current?.(); }, [itens, temDados]);
-  const proxima = moeda ? 'Quantidade' : 'Faturamento';
+  const proxima = moeda ? 'Ver quantidade' : 'Ver valor';
   const plot = <div className="bi-plot" ref={ref} role="img" aria-label={titulo}
     style={tipo === 'linha' ? { minWidth: itens.length * (moeda ? 88 : 58) } : undefined}/>;
   return <section className={'bi-box bi-chart '+classe} aria-label={titulo}>
     <div className="bi-chart-head"><div><h2>{titulo}</h2>{subtitulo && <p>{subtitulo}</p>}</div>
       <div className="bi-actions">{voltar && <button onClick={voltar}>Subir um nível</button>}
-        <button aria-label={'Mostrar ' + proxima.toLowerCase() + ' neste gráfico'} onClick={() => setMedida(moeda ? 'qtd' : 'valor')}>{proxima}</button>
+        <button aria-label={proxima + ' neste gráfico'} onClick={() => setMedida(moeda ? 'qtd' : 'valor')}>{proxima}</button>
       </div>
     </div>
     {temDados ? (tipo === 'linha' ? <div className="bi-plot-scroll">{plot}</div> : plot) : <p className="bi-empty">Sem dados para os filtros selecionados.</p>}

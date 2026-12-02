@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GIS Painel</title>
+<link rel="icon" href="./favicon.ico" sizes="any">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -41,10 +42,9 @@ a{color:inherit}
 header{display:flex;align-items:center;gap:16px;padding:18px max(16px,calc((100% - 1560px)/2));position:sticky;top:0;z-index:5;
   backdrop-filter:saturate(1.4) blur(14px);background:color-mix(in srgb,var(--bg) 78%,transparent);border-bottom:1px solid transparent;transition:border-color .2s}
 header.rolou{border-color:var(--line)}
-.marca{display:flex;align-items:center;gap:11px;font-weight:700;letter-spacing:-.01em}
-.marca i{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--accent-2),var(--accent));display:grid;place-items:center;box-shadow:0 4px 12px rgba(14,143,163,.35)}
-.marca i svg{width:16px;height:16px;stroke:#fff}
-.marca small{font-weight:500;color:var(--ink-3);margin-left:2px}
+.marca{display:flex;align-items:center;flex:none}
+.marca picture{display:block;width:145px;height:auto;line-height:0}
+.marca img{display:block;width:100%;height:auto;object-fit:contain}
 .crumbs{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--ink-3);margin-left:12px;min-width:0;overflow:hidden}
 .crumbs button{padding:6px 10px;border-radius:8px;color:var(--ink-2);white-space:nowrap}
 .crumbs button:hover{background:var(--surface-2)}
@@ -152,7 +152,7 @@ footer{padding:8px 16px;text-align:center;font-size:12.5px;color:var(--ink-3)}
 </head>
 <body>
 <header id="topo">
-  <div class="marca"><i><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></i>GIS <small>Painel</small></div>
+  <div class="marca"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/gis-branco.webp" id="logo-auto-escuro"><img src="./assets/gis-cor.webp" alt="GIS – Gestão Inteligente em Saúde"></picture></div>
   <nav class="crumbs" id="crumbs" aria-label="Navegação"></nav>
   <div class="sp"></div>
   <button class="tema" id="tema" aria-label="Alternar tema"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
@@ -329,9 +329,17 @@ addEventListener('scroll', () => $('#topo').classList.toggle('rolou', scrollY>4)
 /* tema */
 const raiz = document.documentElement;
 try{ const s = localStorage.getItem('gis-tema'); if(s) raiz.dataset.theme = s; }catch(_){}
+function sincronizarLogo(){
+  const img=document.querySelector('.marca img'), source=document.querySelector('#logo-auto-escuro');
+  const tema=raiz.dataset.theme;
+  source.media=tema ? '(max-width: 0px)' : '(prefers-color-scheme: dark)';
+  img.src=tema==='dark' ? './assets/gis-branco.webp' : './assets/gis-cor.webp';
+}
+sincronizarLogo();
 $('#tema').onclick = () => {
   const escuro = raiz.dataset.theme ? raiz.dataset.theme==='dark' : matchMedia('(prefers-color-scheme:dark)').matches;
   raiz.dataset.theme = escuro ? 'light' : 'dark';
+  sincronizarLogo();
   try{ localStorage.setItem('gis-tema', raiz.dataset.theme); }catch(_){}
 };
 $('#rodape').textContent = `Atualizado em ${DADOS.gerado_em}`;
