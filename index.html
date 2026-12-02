@@ -277,7 +277,8 @@ async function abrirNativo(estudo, tipoEstudo){
   try {
     const { montar } = await import('./bi/app-afa153eabc97c524.js');
     if (alvo.isConnected) desmontarPainel = montar(alvo, estudo, nativos[estudo.id]);
-  } catch {
+  } catch (erro) {
+    console.error('Falha ao inicializar o painel nativo:', erro);
     if (!alvo.isConnected) return;
     alvo.textContent = 'Não foi possível carregar o painel. ';
     if (estudo.link) {
