@@ -117,9 +117,9 @@ export function consultasDetalhe() {
       GROUP BY competencia, cnes, financiamento_codigo
       ORDER BY competencia DESC, valor_rejeitado DESC`, parametros: [] },
     detalheResumoReprocessamento: { sql: `SELECT
-        COALESCE((SELECT SUM(aih) FROM rejeitadas WHERE ${janelaSih}), 0) AS rejeitadas,
-        COALESCE((SELECT SUM(valor) FROM rejeitadas WHERE ${janelaSih}), 0) AS valor_rejeitado,
-        COALESCE((SELECT SUM(aih) FROM hospital WHERE ${janelaSih}), 0) AS aprovadas`, parametros: [] }
+        (SELECT SUM(aih) FROM rejeitadas WHERE ${janelaSih}) AS rejeitadas,
+        (SELECT SUM(valor) FROM rejeitadas WHERE ${janelaSih}) AS valor_rejeitado,
+        (SELECT SUM(aih) FROM hospital WHERE ${janelaSih}) AS aprovadas`, parametros: [] }
   };
 }
 
