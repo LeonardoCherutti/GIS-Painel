@@ -20,7 +20,7 @@ if (temDados) {
   await cp('dados/mon-421150/ativo.json', raiz + '/ativo.json');
   await cp('dados/mon-421150/' + manifesto.versao, raiz + '/' + manifesto.versao, { recursive: true });
 }
-const html = await readFile('catalog.html', 'utf8');
+const html = await readFile('catalog-template.html', 'utf8');
 if (!html.includes('/*__PAINEIS_NATIVOS__*/{}')) throw new Error('Marcador ausente no catálogo');
 if (!html.includes('/*__BI_VERSION__*/')) throw new Error('Marcador de versão do painel ausente no catálogo');
 const ativos = temDados ? { 'mon-421150': './dados/mon-421150/ativo.json' } : {};
