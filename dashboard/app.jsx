@@ -39,6 +39,24 @@ const kpis=[['qtd','Procedimentos ambulatoriais MAC aprovados'],['valor','Valor 
 function Painel({estudo,caminho}){
   const [fonte,setFonte]=useState(null),[resultado,setResultado]=useState(null),[erro,setErro]=useState(''),[progresso,status]=useState('Lendo o manifesto…'),[vez,repetir]=useState(0);
   const [filtros,setFiltros]=useState(inicial),[ocupado,ocupadoEm]=useState(false),[filtrosAbertos,abrirFiltros]=useState(false);
+  const controles = useRef(null);
+  useEffect(() => {
+    if (!filtrosAbertos) return;
+    const fora = e => { if (!controles.current?.contains(e.target)) abrirFiltros(false); };
+    const tecla = e => {
+      if (e.key === 'Escape') {
+        abrirFiltros(false);
+        controles.current?.querySelector('.bi-abrir-filtros')?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', fora);
+    document.addEventListener('keydown', tecla);
+    return () => {
+      document.removeEventListener('pointerdown', fora);
+      document.removeEventListener('keydown', tecla);
+    };
+  }, [filtrosAbertos]);
+
   useEffect(()=>{const ctrl=new AbortController();let dados;
     abrirDados(caminho,estudo.id,ctrl.signal,status).then(d=>{dados=d;if(ctrl.signal.aborted)d.fechar();else setFonte(d);}).catch(e=>{if(!ctrl.signal.aborted)setErro(e.message);});
     return ()=>{ctrl.abort();dados?.fechar();};
@@ -64,7 +82,7 @@ function Painel({estudo,caminho}){
         : <a key={id} href={linkPagina(id)} target="_blank" rel="noopener">{nome}</a>)}</Menu>
         <a className="btn" href={estudo.link} target="_blank" rel="noopener">Relatório completo no Power BI</a></div>}
     </div>
-    {fonte && <div className="bi-controles">
+    {fonte && <div className="bi-controles" ref={controles}>
       <button className="bi-abrir-filtros btn" aria-label={filtrosAbertos ? "Fechar filtros" : "Abrir filtros"} title="Filtros" aria-expanded={filtrosAbertos} aria-controls="filtros-do-painel"
         onClick={() => abrirFiltros(aberto => !aberto)}><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5h16l-6.5 7.5V19l-3 1v-7.5L4 5Z"/></svg></button>
       {ativos.length > 0 && <div className="bi-chips">{ativos.map(x => <button key={x.key+x.id}
@@ -75,13 +93,17 @@ function Painel({estudo,caminho}){
             ? setFiltros(f => ({...f,subgrupo:[],procedimento:[]}))
             : mudar(x.key,x.id)}>{x.titulo} ×</button>)}
         <button className="bi-limpar" onClick={limpar}>Remover filtros</button></div>}
-      {filtrosAbertos && <div className="bi-filtros" id="filtros-do-painel">
-        {Object.entries(chaves).map(([key,titulo]) => <Menu key={key}
-          titulo={key === 'meses' ? 'Competência' : titulo} resumo={filtros[key].length || 'Todos'}>
-          {fonte.opcoes[key].map(([id,texto]) => <label key={id}><input type="checkbox"
-            checked={filtros[key].includes(id)} onChange={() => mudar(key,id)}/>{texto}</label>)}
-        </Menu>)}
-      </div>}
+      {filtrosAbertos && <aside className="bi-filtros" id="filtros-do-painel" aria-label="Filtros">
+        <div className="bi-filtros-cabecalho"><h2>Filtros</h2><button aria-label="Fechar filtros"
+          onClick={() => abrirFiltros(false)}>×</button></div>
+        {Object.entries(chaves).map(([key,titulo]) => <div className="bi-campo" key={key}>
+          <span>{titulo}</span><Menu titulo={filtros[key].length ? filtros[key].length + ' selecionado(s)' : 'Todos'}>
+            {fonte.opcoes[key].map(([id,texto]) => <label key={id}><input type="checkbox"
+              checked={filtros[key].includes(id)} onChange={() => mudar(key,id)}/>{texto}</label>)}
+          </Menu>
+        </div>)}
+        <button className="bi-limpar-modal" onClick={limpar}>Limpar filtros</button>
+      </aside>}
     </div>}
     {erro?<div role="alert">Falha ao abrir o painel. <button onClick={()=>{setFonte(null);setResultado(null);setErro('');repetir(v=>v+1);}}>Tentar novamente</button></div>:!e?<p role="status">{fonte?'Calculando indicadores…':progresso}</p>:
     <div aria-busy={ocupado}><div className="bi-cards">{kpis.map(([key,label,tipo]) => <div key={key} className="bi-box">
