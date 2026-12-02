@@ -94,3 +94,160 @@ export function consultasHospital(filtros) {
     procedimentos: ranking('procedimento_codigo','procedimento')
   };
 }
+
+export function consultasRegional(filtros) {
+  const meses = filtros.meses || [];
+  const condicao = meses.length ? ' WHERE competencia IN (' + meses.map(() => '?').join(',') + ')' : '';
+  const base = 'WITH recorte AS (SELECT * FROM fluxo' + condicao + ') ';
+  const q = sql => ({ sql: base + sql, parametros: meses });
+  const janela = meses.length ? '' : ' AND competencia IN (SELECT competencia FROM serie WHERE ultimos_12_sih)';
+  const medida = (tipo, sentido) => `SUM(CASE WHEN tipo = '${tipo}' AND sentido = '${sentido}' THEN quantidade ELSE 0 END)`;
+  const he = medida('Hospitalar','evasao'), hi = medida('Hospitalar','invasao'), hl = medida('Hospitalar','local');
+  const ae = medida('Ambulatorial','evasao'), ai = medida('Ambulatorial','invasao'), al = medida('Ambulatorial','local');
+  const agrupado = `SELECT competencia, ${he} AS he, ${hi} AS hi, ${hl} AS hl,
+    ${ae} AS ae, ${ai} AS ai, ${al} AS al FROM recorte GROUP BY 1`;
+  const mensal = colunas => q(`SELECT s.competencia AS id, s.rotulo AS nome, ${colunas}
+    FROM serie s LEFT JOIN (${agrupado}) m USING (competencia)
+    WHERE s.na_janela_sih${condicao ? ' AND s.competencia IN (' + meses.map(() => '?').join(',') + ')' : ''}
+    ORDER BY s.competencia`);
+  function serieMensal(colunas) {
+    const item = mensal(colunas);
+    if (meses.length) item.parametros = [...meses, ...meses];
+    return item;
+  }
+  const ranking = (tipo, sentido, codigo, nome) => q(`SELECT ${codigo} AS id, ${nome} AS nome,
+    SUM(quantidade) AS qtd FROM recorte WHERE tipo = '${tipo}' AND sentido = '${sentido}'${janela}
+    GROUP BY 1, 2`);
+  const alerta = { sql: 'SELECT competencia, titulo, mensagem, severidade FROM alertas_regional' + condicao + ' ORDER BY competencia DESC', parametros: meses };
+  return {
+    cartoes: q(`SELECT 100 * ${he} / NULLIF(${he} + ${hl},0) AS evasaoHosp,
+      100 * ${hi} / NULLIF(${hi} + ${hl},0) AS invasaoHosp,
+      ${hi} - ${he} AS saldo, 100 * ${ae} / NULLIF(${ae} + ${al},0) AS evasaoAmb,
+      100 * ${ai} / NULLIF(${ai} + ${al},0) AS invasaoAmb FROM recorte`),
+    hospitalar: serieMensal('100 * m.he / NULLIF(m.he + m.hl,0) AS evasao, 100 * m.hi / NULLIF(m.hi + m.hl,0) AS invasao'),
+    ambulatorial: serieMensal('100 * m.ae / NULLIF(m.ae + m.al,0) AS evasao, 100 * m.ai / NULLIF(m.ai + m.al,0) AS invasao'),
+    saldo: serieMensal('m.hi - m.he AS qtd'),
+    saidasHosp: ranking('Hospitalar','evasao','destino_codigo','destino'),
+    entradasHosp: ranking('Hospitalar','invasao','origem_codigo','origem'),
+    saidasAmb: ranking('Ambulatorial','evasao','destino_codigo','destino'),
+    hospitaisReferencia: ranking('Hospitalar','evasao','cnes','hospital'),
+    alertas: alerta
+  };
+}
+
+export function consultasFinanceiro(filtros) {
+  const meses = filtros.meses || [];
+  const condicao = meses.length ? ' WHERE competencia IN (' + meses.map(() => '?').join(',') + ')' : '';
+  const base = 'WITH selecionados AS (SELECT * FROM financas_mensal' + condicao + ') ';
+  const q = sql => ({ sql: base + sql, parametros: meses });
+  const rotulo = "RIGHT(f.competencia, 2) || '/' || LEFT(f.competencia, 4)";
+  return {
+    cartoes: q(`SELECT (SELECT valor_anual FROM financas_teto WHERE componente = 'Teto MAC') AS tetoAnual,
+      MAX(utilizacao_12m) AS utilizacao12m, SUM(producao) AS producao,
+      SUM(repasse) AS repasse,
+      (SELECT SUM(c.amb_faec) FROM financas_componentes c JOIN selecionados s USING (competencia)) AS faec
+      FROM selecionados`),
+    producaoTeto: q(`SELECT f.competencia AS id, ${rotulo} AS nome,
+      f.producao AS producao, f.teto FROM selecionados f ORDER BY f.competencia`),
+    utilizacao: q(`SELECT f.competencia AS id, ${rotulo} AS nome, f.utilizacao AS qtd
+      FROM selecionados f ORDER BY f.competencia`),
+    utilizacao12m: q(`SELECT f.competencia AS id, ${rotulo} AS nome, f.utilizacao_12m AS qtd
+      FROM selecionados f ORDER BY f.competencia`),
+    componentes: q(`SELECT f.competencia AS id, ${rotulo} AS nome,
+      c.amb_mac, c.hosp_mac, c.amb_faec, c.hosp_faec
+      FROM selecionados f LEFT JOIN financas_componentes c USING (competencia) ORDER BY f.competencia`),
+    evolucao: { sql: `SELECT CAST(ano AS VARCHAR) AS id, CAST(ano AS VARCHAR) AS nome,
+      teto_anual AS qtd FROM financas_evolucao ORDER BY ano`, parametros: [] },
+    composicao: { sql: `SELECT componente AS id, componente AS nome, valor_anual AS qtd
+      FROM financas_teto WHERE componente <> 'Teto MAC' ORDER BY valor_anual DESC`, parametros: [] },
+    repasses: q(`SELECT f.competencia AS id, ${rotulo} AS nome, f.repasse AS qtd
+      FROM selecionados f ORDER BY f.competencia`)
+  };
+}
+
+export function consultasAPS(filtros) {
+  const meses = filtros.meses || [];
+  const condicao = meses.length ? ' WHERE competencia IN (' + meses.map(() => '?').join(',') + ')' : '';
+  const base = 'WITH selecionados AS (SELECT * FROM aps_mensal' + condicao + ') ';
+  const q = sql => ({ sql: base + sql, parametros: meses });
+  const rotulo = "RIGHT(f.competencia, 2) || '/' || LEFT(f.competencia, 4)";
+  const mensal = campos => q(`SELECT f.competencia AS id, ${rotulo} AS nome, ${campos}
+    FROM selecionados f ORDER BY f.competencia`);
+  const ultimo = coluna => `(SELECT ${coluna} FROM aps_mensal
+    WHERE competencia <= (SELECT MAX(competencia) FROM selecionados) AND ${coluna} IS NOT NULL
+    ORDER BY competencia DESC LIMIT 1)`;
+  const ultimoMes = coluna => `(SELECT competencia FROM aps_mensal
+    WHERE competencia <= (SELECT MAX(competencia) FROM selecionados) AND ${coluna} IS NOT NULL
+    ORDER BY competencia DESC LIMIT 1)`;
+  const taxa = (campo, numerador, denominador) => meses.length
+    ? `(SELECT 100 * SUM(${numerador}) / NULLIF(SUM(${denominador}),0) FROM selecionados)`
+    : ultimo(campo);
+  const taxaMes = campo => meses.length
+    ? `(SELECT MAX(competencia) FROM selecionados WHERE ${campo} IS NOT NULL)` : ultimoMes(campo);
+  return {
+    cartoes: q(`SELECT ${ultimo('cobertura')} AS cobertura, ${ultimo('saude_bucal')} AS saudeBucal,
+      ${ultimo('acs')} AS acs, ${ultimoMes('cobertura')} AS coberturaMes,
+      (SELECT SUM(pago) FROM aps_equipes WHERE componente IN ('eSF','eAP')
+        AND parcela = (SELECT MAX(parcela) FROM aps_equipes
+          WHERE parcela <= (SELECT MAX(competencia) FROM selecionados))) AS equipes,
+      (SELECT MAX(parcela) FROM aps_equipes
+          WHERE parcela <= (SELECT MAX(competencia) FROM selecionados)) AS equipesMes,
+      ${taxa('sisab','sisab_aprovados','sisab_enviados')} AS sisab,
+      ${taxaMes('sisab')} AS sisabMes,
+      ${taxa('icsap','icsap_casos','icsap_internacoes')} AS icsap,
+      ${taxaMes('icsap')} AS icsapMes`),
+    cobertura: mensal('f.cobertura, f.saude_bucal AS saudeBucal, f.acs'),
+    atendimentos: mensal('f.atendimentos AS qtd'),
+    visitas: mensal('f.visitas, f.odontologia'),
+    profissionais: q(`SELECT p.nome AS id, p.nome, SUM(p.atendimentos) AS qtd
+      FROM aps_profissionais p JOIN selecionados s ON s.competencia = p.competencia
+      ${meses.length ? '' : "WHERE p.competencia >= strftime(strptime((SELECT MAX(competencia) FROM aps_mensal),'%Y%m') - INTERVAL '11 months','%Y%m')"}
+      GROUP BY p.nome`),
+    equipes: q(`SELECT componente AS id, componente AS nome, teto, credenciado, pago
+      FROM aps_equipes WHERE parcela = (SELECT MAX(parcela) FROM aps_equipes
+        WHERE parcela <= (SELECT MAX(competencia) FROM selecionados))
+      ORDER BY CASE componente WHEN 'ACS (direto)' THEN 1
+        WHEN 'eSB carga horária diferenciada' THEN 2 WHEN 'eAP' THEN 3
+        WHEN 'eMulti' THEN 4 WHEN 'eSB 40h' THEN 5 WHEN 'eSF' THEN 6 ELSE 7 END`),
+    repasse: mensal('f.repasse AS qtd'),
+    sisab: mensal('f.sisab AS qtd'),
+    icsap: mensal('f.icsap AS qtd')
+  };
+}
+
+export function consultasProcedimentosAPS(filtros) {
+  const meses = filtros.meses || [];
+  const periodo = meses.length ? ' WHERE competencia IN (' + meses.map(() => '?').join(',') + ')' : '';
+  const base = 'WITH recorte AS (SELECT * FROM aps_procedimentos' + periodo + ') ';
+  const q = sql => ({sql:base+sql,parametros:meses});
+  const serie = campo => q(`SELECT competencia AS id, RIGHT(competencia,2) || '/' || LEFT(competencia,4) AS nome,
+    ${campo} AS qtd FROM recorte GROUP BY competencia ORDER BY competencia`);
+  return {
+    cartoes:q(`SELECT SUM(quantidade) AS total, COUNT(DISTINCT CASE WHEN com_codigo THEN codigo END) AS distintos,
+      100 * SUM(CASE WHEN NOT com_codigo THEN quantidade ELSE 0 END) / NULLIF(SUM(quantidade),0) AS semSigtap,
+      SUM(CASE WHEN codigo='0301100039' THEN quantidade ELSE 0 END) AS pressao,
+      SUM(CASE WHEN codigo='0214010015' THEN quantidade ELSE 0 END) AS glicemia,
+      SUM(CASE WHEN codigo='0201020033' THEN quantidade ELSE 0 END) AS citopatologico FROM recorte`),
+    hierarquia:q(`SELECT grupo, subgrupo, codigo, procedimento, SUM(quantidade) AS qtd
+      FROM recorte GROUP BY ALL`),
+    distintos:serie('COUNT(DISTINCT CASE WHEN com_codigo THEN codigo END)'),
+    grupos:q(`SELECT competencia AS id, RIGHT(competencia,2) || '/' || LEFT(competencia,4) AS nome,
+      grupo, SUM(quantidade) AS qtd FROM recorte GROUP BY competencia, grupo ORDER BY competencia, grupo`),
+    acompanhados:q(`SELECT competencia AS id, RIGHT(competencia,2) || '/' || LEFT(competencia,4) AS nome,
+      SUM(CASE WHEN codigo='0301100039' THEN quantidade ELSE 0 END) AS pressao,
+      SUM(CASE WHEN codigo='0214010015' THEN quantidade ELSE 0 END) AS glicemia,
+      SUM(CASE WHEN codigo='0201020033' THEN quantidade ELSE 0 END) AS citopatologico
+      FROM recorte GROUP BY competencia ORDER BY competencia`),
+    comparativo:q(`, contexto AS (SELECT MAX(competencia) AS mes FROM recorte),
+      totais AS (SELECT codigo, procedimento, grupo,
+        SUM(quantidade) FILTER (WHERE competencia=(SELECT mes FROM contexto)) AS ultimo,
+        SUM(quantidade) FILTER (WHERE competencia=strftime(strptime((SELECT mes FROM contexto),'%Y%m') - INTERVAL '1 month','%Y%m')) AS anterior,
+        SUM(quantidade) FILTER (WHERE competencia BETWEEN strftime(strptime((SELECT mes FROM contexto),'%Y%m') - INTERVAL '11 months','%Y%m') AND (SELECT mes FROM contexto)) AS total
+        FROM aps_procedimentos GROUP BY ALL)
+      SELECT codigo, procedimento, grupo, COALESCE(ultimo,0) AS ultimo,
+        COALESCE(anterior,0) AS anterior,
+        CASE WHEN anterior>0 THEN 100.0*(COALESCE(ultimo,0)-anterior)/anterior END AS variacao,
+        ROUND(COALESCE(total,0)/12.0,1) AS media, COALESCE(total,0) AS total
+      FROM totais WHERE ultimo IS NOT NULL OR anterior IS NOT NULL ORDER BY ultimo DESC, procedimento`)
+  };
+}

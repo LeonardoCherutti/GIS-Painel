@@ -8,6 +8,13 @@ import './style.css';
 
 const chaves = {meses:'Mês',unidades:'Estabelecimento',financiamento:'Financiamento',instrumento:'Instrumento de registro'};
 const chavesHospital = {meses:'Mês',unidades:'Hospital',financiamento:'Financiamento',especialidade:'Especialidade',carater:'Caráter da internação'};
+const chavesRegional = {meses:'Mês'};
+const chavesFinanceiro = {meses:'Mês'};
+const chavesAPS = {meses:'Mês'};
+const chavesProcedimentosAPS = {meses:'Mês'};
+const rotasNativas = {'Financiamento MAC':'/financeiro','Produção ambulatorial':'',
+  'Produção hospitalar':'/hospitalar','Regionalização e acesso':'/regional','Atenção Primária':'/aps',
+  'Procedimentos da APS':'/aps-procedimentos'};
 const alternar=(itens,id)=>itens.includes(id)?itens.filter(x=>x!==id):[...itens,id];
 const mes = competencia => competencia.slice(4) + '/' + competencia.slice(0, 4);
 
@@ -38,9 +45,48 @@ function Menu({ titulo, resumo, children }) {
 }
 const kpis=[['qtd','Procedimentos ambulatoriais MAC aprovados'],['valor','Valor aprovado da produção ambulatorial MAC','moeda'],['taxa','Taxa de aprovação da produção ambulatorial','taxa'],['glosa','Valor ambulatorial não aprovado (glosa)','moeda'],['oci','Procedimentos de Ofertas de Cuidados Integrados (OCI) aprovados']];
 const kpisHospital=[['qtd','Internações MAC aprovadas (AIH)'],['valor','Valor aprovado da produção hospitalar MAC','moeda'],['permanencia','Permanência média','dias'],['mortalidade','Taxa de mortalidade hospitalar','taxa'],['eletivas','Cirurgias eletivas realizadas'],['rejeicao','Taxa de rejeição de AIH','taxa']];
+const kpisRegional=[['evasaoHosp','Taxa de evasão hospitalar','taxa'],['invasaoHosp','Taxa de invasão hospitalar','taxa'],['saldo','Saldo de deslocamento hospitalar'],['evasaoAmb','Taxa de evasão ambulatorial (BPA-I, APAC e RAAS)','taxa'],['invasaoAmb','Taxa de invasão ambulatorial (BPA-I, APAC e RAAS)','taxa']];
+const kpisFinanceiro=[['tetoAnual','Teto MAC anual vigente','moeda'],['utilizacao12m','Índice de utilização do teto MAC (12 meses)','taxa'],
+  ['producao','Produção MAC aprovada (ambulatorial + hospitalar)','moeda'],['repasse','Repasse do FNS à MAC (sem FAEC)','moeda'],
+  ['faec','Valor aprovado FAEC ambulatorial','moeda']];
+const kpisAPS=[['cobertura','Cobertura da Atenção Primária (publicada)','taxa','coberturaMes'],
+  ['saudeBucal','Cobertura de saúde bucal (publicada)','taxaPublicada','coberturaMes'],
+  ['acs','Cobertura de agentes comunitários (publicada)','taxa','coberturaMes'],
+  ['equipes','Equipes eSF e eAP pagas',null,'equipesMes'],
+  ['sisab','Registros aprovados no SISAB','taxa','sisabMes'],
+  ['icsap','Internações por condições sensíveis à APS','taxa','icsapMes']];
+const kpisProcedimentosAPS=[['total','Procedimentos registrados na APS'],
+  ['distintos','Procedimentos SIGTAP diferentes realizados na APS'],
+  ['semSigtap','Procedimentos da APS sem código SIGTAP','taxa'],
+  ['pressao','Aferições de pressão arterial na APS'],['glicemia','Glicemias capilares na APS'],
+  ['citopatologico','Coletas de citopatológico do colo do útero na APS']];
+
+function ComparativoProcedimentos({itens}) {
+  const [ordem,ordenar]=useState('ultimo'),[desc,decrescente]=useState(true);
+  const colunas=[['codigo','Código'],['procedimento','Procedimento'],['grupo','Grupo de procedimentos'],
+    ['ultimo','Último mês'],['anterior','Mês anterior'],['variacao','Variação'],['media','Média mensal (12 meses)'],['total','Total em 12 meses']];
+  const linhas=[...itens].sort((a,b)=>{
+    const x=a[ordem],y=b[ordem];const c=typeof x==='number'&&typeof y==='number' ? x-y : String(x??'').localeCompare(String(y??''),'pt-BR');
+    return (desc?-c:c)||b.ultimo-a.ultimo;
+  });
+  return <section className="bi-box bi-full bi-comparativo"><h2>O que mudou no último mês</h2>
+    <p>Procedimentos do mês mais recente, comparados ao mês anterior e à média mensal dos últimos 12 meses. Ordene pelas colunas para identificar quedas e aumentos.</p>
+    <div className="bi-table-scroll"><table><thead><tr>{colunas.map(([chave,nome])=><th key={chave} scope="col" aria-sort={ordem===chave?(desc?'descending':'ascending'):'none'}>
+      <button onClick={()=>{if(ordem===chave)decrescente(v=>!v);else{ordenar(chave);decrescente(['ultimo','anterior','variacao','media','total'].includes(chave));}}}>{nome}{ordem===chave?(desc?' ↓':' ↑'):''}</button>
+    </th>)}</tr></thead><tbody>{linhas.map(x=><tr key={x.codigo}>
+      <td>{x.codigo}</td><td>{x.procedimento}</td><td>{x.grupo}</td><td>{fmt(x.ultimo)}</td><td>{fmt(x.anterior)}</td>
+      <td>{x.variacao==null?'—':(x.variacao>0?'+':'')+fmt(x.variacao,'taxa')}</td>
+      <td>{Number(x.media).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})}</td><td>{fmt(x.total)}</td>
+    </tr>)}</tbody></table></div></section>;
+}
 function Painel({estudo,caminho,pagina}){
   const hospitalar = pagina === 'hospitalar';
+  const regional = pagina === 'regional';
+  const financeiro = pagina === 'financeiro';
+  const aps = pagina === 'aps';
+  const apsProcedimentos = pagina === 'aps_procedimentos';
   const [fonte,setFonte]=useState(null),[resultado,setResultado]=useState(null),[erro,setErro]=useState(''),[progresso,status]=useState('Lendo o manifesto…'),[vez,repetir]=useState(0);
+  const [grupoSerie,selecionarGrupoSerie]=useState('');
   const [filtros,setFiltros]=useState(inicial),[ocupado,ocupadoEm]=useState(false),[filtrosAbertos,abrirFiltros]=useState(false);
   const controles = useRef(null);
   useEffect(() => {
@@ -72,18 +118,21 @@ function Painel({estudo,caminho,pagina}){
   const limpar=()=>{setFiltros(inicial);abrirFiltros(false);};
   const nivel=filtros.subgrupo.length?'procedimento':filtros.grupo.length?'subgrupo':'grupo';
   const subir=()=>setFiltros(f=>({...f,...(f.subgrupo.length?{}:{grupo:[]}),subgrupo:[],procedimento:[]}));
-  const ativos=Object.entries(filtros).flatMap(([key,lista])=>lista.map(id=>({key,id,titulo:(key === 'meses' ? fonte?.opcoes.meses : hospitalar ? fonte?.opcoes.hospital?.[key] : fonte?.opcoes[key])?.find(x=>x[0]===id)?.[1]||id})));
+  const ativos=Object.entries(filtros).flatMap(([key,lista])=>lista.map(id=>({key,id,titulo:(key === 'meses' ? aps ? fonte?.opcoes.aps : financeiro ? fonte?.opcoes.financas : fonte?.opcoes.meses : hospitalar ? fonte?.opcoes.hospital?.[key] : fonte?.opcoes[key])?.find(x=>x[0]===id)?.[1]||id})));
   function linkPagina(id){const url=new URL(estudo.link);url.searchParams.set('pageName',id);return url.href;}
   const e=resultado;
-  const referencia = fonte && (filtros.meses.length ? [...filtros.meses].sort() : fonte.manifesto[hospitalar ? 'janela_sih' : 'janela_sia']).map(mes).join(' – ');
+  const referencia = fonte && (filtros.meses.length ? [...filtros.meses].sort() : aps || apsProcedimentos || financeiro
+    ? [(apsProcedimentos ? fonte.opcoes.apsProcedimentos : aps ? fonte.opcoes.aps : fonte.opcoes.financas)[0][0],
+       (apsProcedimentos ? fonte.opcoes.apsProcedimentos : aps ? fonte.opcoes.aps : fonte.opcoes.financas).at(-1)[0]]
+    : fonte.manifesto[hospitalar || regional ? 'janela_sih' : 'janela_sia']).map(mes).join(' – ');
   return <article className="bi">
     <div className="bi-heading">
-      <div><div className="eyebrow">Monitoramento · {hospitalar ? 'SIH/SUS' : 'SIA/SUS'}</div><h1>Produção {hospitalar ? 'hospitalar' : 'ambulatorial'}</h1>
+      <div><div className="eyebrow">Monitoramento · {apsProcedimentos ? 'APS · SIAPS · SIGTAP' : aps ? 'APS · SIAPS · SISAB' : financeiro ? 'SISMAC · SIA/SIH · FNS' : regional ? 'SIH/SUS e SIA/SUS' : hospitalar ? 'SIH/SUS' : 'SIA/SUS'}</div><h1>{apsProcedimentos ? 'Procedimentos da Atenção Primária (SIGTAP)' : aps ? 'Atenção Primária à Saúde' : financeiro ? 'Financiamento e teto MAC' : regional ? 'Regionalização e acesso' : 'Produção ' + (hospitalar ? 'hospitalar' : 'ambulatorial')}</h1>
         <p>{estudo.titulo} · {estudo.uf}{fonte && '　|　' + referencia}</p></div>
-      {estudo.link && <div className="bi-links"><Menu titulo="Páginas do relatório">{paginas.map(([nome,id]) => nome === (hospitalar ? 'Produção hospitalar' : 'Produção ambulatorial')
+      {estudo.link && <div className="bi-links"><Menu titulo="Páginas do relatório">{paginas.map(([nome,id]) => nome === (apsProcedimentos ? 'Procedimentos da APS' : aps ? 'Atenção Primária' : financeiro ? 'Financiamento MAC' : regional ? 'Regionalização e acesso' : hospitalar ? 'Produção hospitalar' : 'Produção ambulatorial')
         ? <span key={id} aria-current="page">{nome}</span>
-        : nome === 'Produção ambulatorial' || nome === 'Produção hospitalar'
-          ? <a key={id} href={'#/mon/' + estudo.id + (nome === 'Produção hospitalar' ? '/hospitalar' : '')}>{nome}</a>
+        : Object.hasOwn(rotasNativas,nome)
+          ? <a key={id} href={'#/mon/' + estudo.id + rotasNativas[nome]}>{nome}</a>
         : <a key={id} href={linkPagina(id)} target="_blank" rel="noopener">{nome}</a>)}</Menu>
         <a className="btn" href={estudo.link} target="_blank" rel="noopener">Relatório completo no Power BI</a></div>}
     </div>
@@ -101,9 +150,9 @@ function Painel({estudo,caminho,pagina}){
       {filtrosAbertos && <aside className="bi-filtros" id="filtros-do-painel" aria-label="Filtros">
         <div className="bi-filtros-cabecalho"><h2>Filtros</h2><button aria-label="Fechar filtros"
           onClick={() => abrirFiltros(false)}>×</button></div>
-        {Object.entries(hospitalar ? chavesHospital : chaves).map(([key,titulo]) => <div className="bi-campo" key={key}>
+        {Object.entries(apsProcedimentos ? chavesProcedimentosAPS : aps ? chavesAPS : financeiro ? chavesFinanceiro : regional ? chavesRegional : hospitalar ? chavesHospital : chaves).map(([key,titulo]) => <div className="bi-campo" key={key}>
           <span>{titulo}</span><Menu titulo={filtros[key].length ? filtros[key].length + ' selecionado(s)' : 'Todos'}>
-            {(key === 'meses' ? fonte.opcoes.meses : hospitalar ? fonte.opcoes.hospital[key] : fonte.opcoes[key]).map(([id,texto]) => <label key={id}><input type="checkbox"
+            {(key === 'meses' ? apsProcedimentos ? fonte.opcoes.apsProcedimentos : aps ? fonte.opcoes.aps : financeiro ? fonte.opcoes.financas : fonte.opcoes.meses : hospitalar ? fonte.opcoes.hospital[key] : fonte.opcoes[key]).map(([id,texto]) => <label key={id}><input type="checkbox"
               checked={filtros[key].includes(id)} onChange={() => mudar(key,id)}/>{texto}</label>)}
           </Menu>
         </div>)}
@@ -111,11 +160,124 @@ function Painel({estudo,caminho,pagina}){
       </aside>}
     </div>}
     {erro?<div role="alert">Falha ao abrir o painel. <button onClick={()=>{setFonte(null);setResultado(null);setErro('');repetir(v=>v+1);}}>Tentar novamente</button></div>:!e?<p role="status">{fonte?'Calculando indicadores…':progresso}</p>:
-    <div aria-busy={ocupado}><div className={'bi-cards' + (hospitalar ? ' bi-cards-six' : '')}>{(hospitalar ? kpisHospital : kpis).map(([key,label,tipo]) => <div key={key} className="bi-box">
-      <span>{label}</span><strong>{fmt(e.cartoes[0][key],tipo)}</strong><small>Período {referencia}</small>
+    <div aria-busy={ocupado}><div className={'bi-cards' + (hospitalar || aps || apsProcedimentos ? ' bi-cards-six' : financeiro ? ' bi-cards-finance' : '')}>{(apsProcedimentos ? kpisProcedimentosAPS : aps ? kpisAPS : financeiro ? kpisFinanceiro : regional ? kpisRegional : hospitalar ? kpisHospital : kpis).map(([key,label,tipo,mesChave]) => <div key={key} className="bi-box">
+      <span>{label}</span><strong>{financeiro && key === 'utilizacao12m' && e.cartoes[0][key] == null ? 'Sem dado' : fmt(e.cartoes[0][key],tipo)}</strong>
+      <small>{apsProcedimentos ? 'Período ' + referencia : aps ? e.cartoes[0][mesChave] ? (filtros.meses.length > 1 && ['sisab','icsap'].includes(key) ? 'Período ' + referencia : 'Referência ' + mes(e.cartoes[0][mesChave])) : 'Sem publicação no recorte'
+        : financeiro && key === 'tetoAnual' ? 'Teto vigente' : financeiro && key === 'utilizacao12m' ? 'Série de 12 meses indisponível' : 'Período ' + (financeiro && key !== 'repasse' && !filtros.meses.length ? '09/2025 – 09/2026' : referencia)}</small>
     </div>)}</div>
+    {regional && e.alertas.length > 0 && <aside className="bi-insight" aria-label="Alerta de regionalização">
+      <span>{e.alertas[0].severidade} · {mes(e.alertas[0].competencia)}</span>
+      <strong>{e.alertas[0].titulo}</strong><p>{e.alertas[0].mensagem}</p>
+    </aside>}
     <div className="bi-grids">
-    {hospitalar ? <>
+    {apsProcedimentos ? <>
+    <Grafico inicial="qtd" alternavel={false} classe="bi-pair bi-aps-proc-pair"
+      titulos={['Procedimentos da APS por grupo, subgrupo e procedimento (12 meses)']}
+      subtitulo={[...filtros.grupo,...filtros.subgrupo].join(' › ')}
+      itens={Object.entries(e.hierarquia.filter(x=>(!filtros.grupo.length||filtros.grupo.includes(x.grupo))&&(!filtros.subgrupo.length||filtros.subgrupo.includes(x.subgrupo)))
+        .reduce((acc,x)=>{const nome=filtros.subgrupo.length?x.procedimento:filtros.grupo.length?x.subgrupo:x.grupo;acc[nome]=(acc[nome]||0)+x.qtd;return acc;},{}))
+        .map(([nome,qtd])=>({id:nome,nome,qtd}))}
+      selecionar={x=>filtros.subgrupo.length?null:filtros.grupo.length?setFiltros(f=>({...f,subgrupo:[x.nome]})):setFiltros(f=>({...f,grupo:[x.nome]}))}
+      voltar={filtros.grupo.length?subir:null}/>
+    <Grafico inicial="qtd" alternavel={false} tipo="linha" classe="bi-pair bi-aps-proc-pair"
+      titulos={['Procedimentos SIGTAP diferentes realizados']}
+      subtitulo="Variedade mensal de procedimentos com código SIGTAP."
+      itens={e.distintos} selecionar={x=>mudar('meses',x.id)}/>
+    <Grafico inicial="qtd" alternavel={false} tipo="aps-grupos" classe="bi-full bi-aps-proc-full"
+      titulos={['Procedimentos da APS por mês e grupo']}
+      controle={<label className="bi-chart-filter">Grupo de procedimentos<select value={grupoSerie} onChange={ev=>selecionarGrupoSerie(ev.target.value)}>
+        <option value="">Todos</option>{[...new Set(e.grupos.map(x=>x.grupo))].sort((a,b)=>a.localeCompare(b,'pt-BR')).map(g=><option key={g}>{g}</option>)}
+      </select></label>}
+      itens={e.grupos.filter(x=>!grupoSerie||x.grupo===grupoSerie)}/>
+    <Grafico inicial="qtd" alternavel={false} tipo="aps-acompanhados" classe="bi-full bi-aps-proc-full"
+      titulos={['Procedimentos acompanhados']}
+      subtitulo="Pressão arterial, glicemia capilar e citopatológico do colo do útero."
+      itens={e.acompanhados} selecionar={x=>mudar('meses',x.id)}/>
+    <ComparativoProcedimentos itens={e.comparativo}/>
+    </> : aps ? <>
+    <Grafico inicial="qtd" alternavel={false} unidadeFixa="taxa" tipo="aps-cobertura" classe="bi-full bi-aps-full"
+      titulos={['Cobertura publicada (%)']} subtitulo="Percentuais publicados pelo Ministério da Saúde, limitados a 100%."
+      itens={e.cobertura} selecionar={x=>mudar('meses',x.id)}/>
+    <Grafico inicial="qtd" alternavel={false} tipo="linha" classe="bi-full bi-aps-full"
+      titulos={['Atendimentos individuais na APS']} subtitulo="Soma das categorias profissionais (SIAPS)."
+      itens={e.atendimentos} selecionar={x=>mudar('meses',x.id)}/>
+    <Grafico inicial="qtd" alternavel={false} tipo="aps-visitas" classe="bi-pair bi-aps-pair"
+      titulos={['Visitas domiciliares e atendimentos odontológicos']}
+      itens={e.visitas} selecionar={x=>mudar('meses',x.id)}/>
+    <Grafico inicial="qtd" alternavel={false} classe="bi-pair bi-aps-pair"
+      titulos={['Atendimentos individuais por categoria profissional (12 meses)']}
+      itens={e.profissionais}/>
+    <Grafico inicial="qtd" alternavel={false} tipo="aps-equipes" classe="bi-pair bi-aps-pair"
+      titulos={['Equipes: teto, credenciadas e pagas']}
+      subtitulo="Última parcela de pagamento disponível no recorte."
+      itens={e.equipes}/>
+    <Grafico inicial="qtd" alternavel={false} unidadeFixa="moeda" tipo="linha" classe="bi-pair bi-aps-pair"
+      titulos={['Repasse efetivo da APS']}
+      subtitulo="Por parcela de pagamento, todos os planos orçamentários."
+      itens={e.repasse} selecionar={x=>mudar('meses',x.id)}/>
+    <Grafico inicial="qtd" alternavel={false} unidadeFixa="taxa" tipo="linha" classe="bi-pair bi-aps-pair"
+      titulos={['Registros aprovados no SISAB (%)']} subtitulo="Aprovados ÷ enviados, todas as fichas."
+      itens={e.sisab} selecionar={x=>mudar('meses',x.id)}/>
+    <Grafico inicial="qtd" alternavel={false} unidadeFixa="taxa" tipo="linha-alerta" classe="bi-pair bi-aps-pair"
+      titulos={['Internações por condições sensíveis à APS (%)']}
+      subtitulo="Residentes, sem obstetrícia. Alta persistente sugere baixa resolutividade da Atenção Primária."
+      itens={e.icsap} selecionar={x=>mudar('meses',x.id)}/>
+    </> : financeiro ? <>
+    <Grafico inicial="qtd" alternavel={false} unidadeFixa="moeda" tipo="teto-linhas" classe="bi-full bi-finance-line"
+      titulos={['Produção MAC aprovada e teto MAC mensal']}
+      subtitulo="Produção ambulatorial + hospitalar aprovada com financiamento MAC, sob gestão municipal, comparada ao teto anual ÷ 12."
+      itens={e.producaoTeto} selecionar={x=>mudar('meses',x.id)}/>
+    <Grafico inicial="qtd" alternavel={false} unidadeFixa="taxa" tipo="colunas-simples" classe="bi-pair bi-finance-small"
+      titulos={['Utilização do teto MAC no mês (%)']}
+      subtitulo="Referência gerencial: abaixo de 80% pode indicar subutilização; acima de 100%, produção acima do teto. Não é parâmetro oficial."
+      itens={e.utilizacao} selecionar={x=>mudar('meses',x.id)}/>
+    <Grafico inicial="qtd" alternavel={false} unidadeFixa="taxa" tipo="colunas-simples" classe="bi-pair bi-finance-small"
+      titulos={['Utilização do teto MAC em 12 meses (%)']}
+      subtitulo="Produção dos 12 meses terminados no mês ÷ teto dos mesmos meses. Sem dados calculados na fonte recebida."
+      itens={e.utilizacao12m} mensagemVazia="Série de 12 meses indisponível na base recebida." selecionar={x=>mudar('meses',x.id)}/>
+    <Grafico inicial="qtd" alternavel={false} unidadeFixa="moeda" tipo="componentes" classe="bi-full bi-finance-line"
+      titulos={['Valor aprovado por componente']}
+      subtitulo="MAC ambulatorial e hospitalar (dentro do teto) e FAEC (financiamento próprio, fora do teto)."
+      itens={e.componentes} selecionar={x=>mudar('meses',x.id)}/>
+    <Grafico inicial="qtd" alternavel={false} unidadeFixa="moeda" tipo="colunas-simples" classe="bi-pair bi-finance-small"
+      titulos={['Evolução do teto MAC']} subtitulo="Teto financeiro anual da gestão municipal no SISMAC."
+      itens={e.evolucao}/>
+    <Grafico inicial="qtd" alternavel={false} unidadeFixa="moeda" classe="bi-pair bi-finance-small"
+      titulos={['Composição do teto vigente']}
+      subtitulo="Parcela sem incentivos e incentivos incorporados ao teto (valores anuais)."
+      itens={e.composicao}/>
+    <Grafico inicial="qtd" alternavel={false} unidadeFixa="moeda" tipo="colunas-simples" classe="bi-full bi-finance-line"
+      titulos={['Repasse do FNS à MAC por mês (sem FAEC)']}
+      subtitulo="Valor líquido repassado pelo Fundo Nacional de Saúde ao grupo de Média e Alta Complexidade. Repasse não é teto."
+      itens={e.repasses} selecionar={x=>mudar('meses',x.id)}/>
+    </> : regional ? <>
+    <Grafico inicial="qtd" alternavel={false} unidadeFixa="taxa" tipo="duas-linhas"
+      titulos={['Evasão e invasão hospitalar (%)']} subtitulo="Evasão: residentes internados fora. Invasão: internações de não residentes no município."
+      classe="bi-pair bi-regional-series" itens={e.hospitalar} selecionar={x=>mudar('meses',x.id)}/>
+    <Grafico inicial="qtd" alternavel={false} unidadeFixa="taxa" tipo="duas-linhas"
+      titulos={['Evasão e invasão ambulatorial (%)']} subtitulo="Só BPA-I, APAC e RAAS: o BPA consolidado não informa residência."
+      classe="bi-pair bi-regional-series" itens={e.ambulatorial} selecionar={x=>mudar('meses',x.id)}/>
+    <Grafico inicial="qtd" alternavel={false} limite={10}
+      titulos={['Para onde vão os residentes (internações, 12 meses)']}
+      subtitulo="Municípios que mais internam residentes: referências de que o município depende."
+      classe="bi-pair bi-regional-ranking" itens={e.saidasHosp}/>
+    <Grafico inicial="qtd" alternavel={false} limite={10}
+      titulos={['De onde vêm os pacientes atendidos (internações, 12 meses)']}
+      subtitulo="Municípios de residência dos pacientes internados no município."
+      classe="bi-pair bi-regional-ranking" itens={e.entradasHosp}/>
+    <Grafico inicial="qtd" alternavel={false} limite={10}
+      titulos={['Para onde vão os residentes (ambulatorial, 12 meses)']}
+      subtitulo="Procedimentos individualizados de residentes feitos em outros municípios."
+      classe="bi-pair bi-regional-ranking" itens={e.saidasAmb}/>
+    <Grafico inicial="qtd" alternavel={false} limite={10}
+      titulos={['Hospitais de referência dos residentes (12 meses)']}
+      subtitulo="Estabelecimentos de outros municípios que mais internam residentes."
+      classe="bi-pair bi-regional-ranking" itens={e.hospitaisReferencia}/>
+    <Grafico inicial="qtd" alternavel={false} tipo="saldo" classe="bi-full bi-regional-saldo"
+      titulos={['Saldo de deslocamento hospitalar']}
+      subtitulo="Internações de não residentes − internações de residentes fora. Saldo positivo indica município de referência."
+      itens={e.saldo} selecionar={x=>mudar('meses',x.id)}/>
+    </> : hospitalar ? <>
     <Grafico inicial="qtd" tipo="linha" classe="bi-full bi-line"
       titulos={['Internações MAC aprovadas','Valor aprovado das internações MAC']}
       subtitulo="AIH aprovadas por competência (financiamento MAC, gestão municipal)." itens={e.linhas}
@@ -160,11 +322,12 @@ function Painel({estudo,caminho,pagina}){
     <Grafico titulos={['Procedimentos mais frequentes (12 meses)','Procedimentos de maior valor (12 meses)']} limite={20}
       subtitulo="Os 20 procedimentos com maior produção na medida selecionada." classe="bi-full bi-last" itens={e.procedimentos} selecionar={x=>mudar('procedimento',x.nome)}/>
     </>}
-    </div><p className="bi-credit">Fonte dos dados: {hospitalar ? 'SIH/SUS' : 'SIA/SUS'} (DATASUS). Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p></div>}
+    </div><p className="bi-credit">Fonte dos dados: {apsProcedimentos ? 'SIAPS, Ficha de Procedimentos (quantidade por código SIGTAP; sem estabelecimento nem equipe)' : aps ? 'Relatório APS (cobertura, equipes e pagamento), SIAPS (produção), SISAB (validação) e SIH (ICSAP)' : financeiro ? 'SISMAC (teto), SIA/SIH (produção aprovada) e FNS (repasses)' : regional ? 'SIH/SUS e SIA/SUS (residência × atendimento)' : hospitalar ? 'SIH/SUS (DATASUS)' : 'SIA/SUS (DATASUS)'}. {regional && 'Indicadores de regulação dependem de dados informados pela secretaria. '}Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p></div>}
   </article>;
 }
 export function montar(alvo,estudo,caminho){
   if(!document.querySelector('link[data-painel-css]')){const link=document.createElement('link');link.rel='stylesheet';link.href=new URL('./app.css',import.meta.url);link.dataset.painelCss='';document.head.append(link);}
-  const pagina = location.hash.split('/')[3] === 'hospitalar' ? 'hospitalar' : 'ambulatorial';
+  const subtela = location.hash.split('/')[3];
+  const pagina = subtela === 'aps-procedimentos' ? 'aps_procedimentos' : subtela === 'aps' ? 'aps' : subtela === 'financeiro' ? 'financeiro' : subtela === 'regional' ? 'regional' : subtela === 'hospitalar' ? 'hospitalar' : 'ambulatorial';
   document.body.classList.add('bi-aberto');const root=createRoot(alvo);root.render(<Painel estudo={estudo} caminho={caminho} pagina={pagina}/>);return ()=>{document.body.classList.remove('bi-aberto');root.unmount();};
 }

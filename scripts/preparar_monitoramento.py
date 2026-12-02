@@ -11,8 +11,73 @@ import duckdb
 DESTINO = Path(__file__).resolve().parents[1] / "dados" / "mon-421150"
 TABELAS = ("dim_competencia", "dim_estabelecimento", "dim_procedimento", "dim_cbo", "dim_instrumento",
            "dim_financiamento", "dim_complexidade_sia", "fato_sia", "fato_sih",
-           "fato_sih_rejeitada", "dim_especialidade_leito", "dim_carater")
+           "fato_sih_rejeitada", "dim_especialidade_leito", "dim_carater",
+           "fato_fluxo", "dim_municipio_destino", "dim_municipio_origem",
+           "fato_alerta", "fato_cnes_estabelecimento", "fato_indicador_mensal",
+           "fato_mac_teto_resumo", "fato_mac_teto_evolucao", "fato_aps_producao",
+           "fato_aps_equipe_pagamento", "fato_aps_sigtap")
 CONSULTAS = {
+    "aps_procedimentos": """
+        SELECT s.competencia, s.procedimento AS codigo,
+          COALESCE(d.descricao, 'Procedimentos sem código SIGTAP (códigos próprios do e-SUS APS)') AS procedimento,
+          COALESCE(d.grupo_desc, 'Sem código SIGTAP') AS grupo,
+          COALESCE(d.subgrupo_desc, 'Sem código SIGTAP') AS subgrupo,
+          SUM(s.quantidade) AS quantidade, bool_or(s.com_codigo) AS com_codigo
+        FROM fato_aps_sigtap s LEFT JOIN dim_procedimento d USING (procedimento)
+        GROUP BY 1, 2, 3, 4, 5 ORDER BY 1, 2""",
+    "aps_mensal": """
+        SELECT competencia,
+          MAX(valor) FILTER (WHERE codigo = 'APS_COBERTURA') AS cobertura,
+          MAX(valor) FILTER (WHERE codigo = 'APS_COBERTURA_SB') AS saude_bucal,
+          MAX(valor) FILTER (WHERE codigo = 'APS_COBERTURA_ACS') AS acs,
+          MAX(valor) FILTER (WHERE codigo = 'APS_ATEND_INDIVIDUAIS') AS atendimentos,
+          MAX(valor) FILTER (WHERE codigo = 'APS_VISITAS') AS visitas,
+          MAX(valor) FILTER (WHERE codigo = 'APS_ATEND_ODONTO') AS odontologia,
+          MAX(valor) FILTER (WHERE codigo = 'APS_REPASSE') AS repasse,
+          MAX(valor) FILTER (WHERE codigo = 'APS_SISAB_APROVACAO') AS sisab,
+          MAX(valor) FILTER (WHERE codigo = 'APS_ICSAP') AS icsap,
+          MAX(numerador) FILTER (WHERE codigo = 'APS_SISAB_APROVACAO') AS sisab_aprovados,
+          MAX(denominador) FILTER (WHERE codigo = 'APS_SISAB_APROVACAO') AS sisab_enviados,
+          MAX(numerador) FILTER (WHERE codigo = 'APS_ICSAP') AS icsap_casos,
+          MAX(denominador) FILTER (WHERE codigo = 'APS_ICSAP') AS icsap_internacoes
+        FROM fato_indicador_mensal WHERE starts_with(codigo, 'APS_')
+        GROUP BY competencia ORDER BY competencia""",
+    "aps_profissionais": """
+        SELECT competencia, categoria AS nome, SUM(valor) AS atendimentos
+        FROM fato_aps_producao WHERE modelo = 'ATENDIMENTO_INDIVIDUAL'
+          AND medida = 'QTD_ATENDIMENTOS' AND dimensao = 'categoriaProfissional'
+        GROUP BY competencia, categoria ORDER BY competencia, categoria""",
+    "aps_equipes": """
+        SELECT parcela, componente, teto, credenciado, pago
+        FROM fato_aps_equipe_pagamento ORDER BY parcela, componente""",
+    "financas_mensal": """
+        SELECT competencia,
+          MAX(valor) FILTER (WHERE codigo = 'MAC_TETO_MENSAL') AS teto,
+          MAX(valor) FILTER (WHERE codigo = 'MAC_PRODUCAO_TOTAL') AS producao,
+          MAX(valor) FILTER (WHERE codigo = 'MAC_TETO_UTIL') AS utilizacao,
+          MAX(valor) FILTER (WHERE codigo = 'MAC_TETO_UTIL_12M') AS utilizacao_12m,
+          MAX(valor) FILTER (WHERE codigo = 'MAC_FNS_REPASSE') AS repasse
+        FROM fato_indicador_mensal
+        WHERE codigo IN ('MAC_TETO_MENSAL','MAC_PRODUCAO_TOTAL','MAC_TETO_UTIL',
+                         'MAC_TETO_UTIL_12M','MAC_FNS_REPASSE')
+        GROUP BY competencia ORDER BY competencia""",
+    "financas_componentes": """
+        SELECT competencia,
+          SUM(valor) FILTER (WHERE origem = 'Ambulatorial' AND financiamento = '06') AS amb_mac,
+          SUM(valor) FILTER (WHERE origem = 'Hospitalar' AND financiamento = '06') AS hosp_mac,
+          SUM(valor) FILTER (WHERE origem = 'Ambulatorial' AND financiamento = '04') AS amb_faec,
+          SUM(valor) FILTER (WHERE origem = 'Hospitalar' AND financiamento = '04') AS hosp_faec
+        FROM (
+          SELECT competencia, 'Ambulatorial' AS origem, financiamento,
+                 SUM(valor_aprovado) AS valor FROM fato_sia
+          WHERE gestao_municipal AND financiamento IN ('04','06') GROUP BY ALL
+          UNION ALL
+          SELECT competencia, 'Hospitalar' AS origem, financiamento,
+                 SUM(valor_total) AS valor FROM fato_sih
+          WHERE gestao_municipal AND NOT longa_permanencia AND financiamento IN ('04','06') GROUP BY ALL
+        ) GROUP BY competencia ORDER BY competencia""",
+    "financas_teto": """SELECT componente, valor_anual FROM fato_mac_teto_resumo""",
+    "financas_evolucao": """SELECT ano, teto_anual FROM fato_mac_teto_evolucao ORDER BY ano""",
     "producao": """
         SELECT f.competencia, f.cnes, COALESCE(e.nome, f.cnes) AS estabelecimento,
                COALESCE(p.grupo_desc, '(Em branco)') AS grupo,
@@ -60,6 +125,29 @@ CONSULTAS = {
                SUM(aih) AS aih, SUM(valor_total) AS valor
         FROM fato_sih_rejeitada WHERE gestao_municipal
         GROUP BY ALL ORDER BY ALL""",
+    "fluxo": """
+        SELECT f.competencia, f.tipo,
+               CASE WHEN starts_with(f.sentido, 'Residente atendido em outro') THEN 'evasao'
+                    WHEN starts_with(f.sentido, 'Não residente') THEN 'invasao' ELSE 'local' END AS sentido,
+               f.municipio_residencia AS origem_codigo,
+               COALESCE(o.rotulo, f.municipio_residencia) AS origem,
+               f.municipio_atendimento AS destino_codigo,
+               COALESCE(d.rotulo, f.municipio_atendimento) AS destino,
+               f.cnes, COALESCE(e.nome, f.cnes) AS hospital,
+               SUM(f.quantidade) AS quantidade
+        FROM fato_fluxo f
+        LEFT JOIN dim_municipio_origem o ON o.ibge6 = f.municipio_residencia
+        LEFT JOIN dim_municipio_destino d ON d.ibge6 = f.municipio_atendimento
+        LEFT JOIN dim_estabelecimento e USING (cnes)
+        WHERE f.tipo IN ('Hospitalar', 'Ambulatorial')
+        GROUP BY ALL ORDER BY ALL""",
+    "alertas_regional": """
+        SELECT competencia, severidade, titulo, mensagem FROM fato_alerta
+        WHERE regra = 'A11' AND EXISTS (
+          SELECT 1 FROM fato_cnes_estabelecimento c
+          WHERE c.competencia = (SELECT MAX(competencia) FROM fato_cnes_estabelecimento)
+            AND c.atende_internacao AND c.vinculo_sus)
+        ORDER BY competencia DESC""",
 }
 
 

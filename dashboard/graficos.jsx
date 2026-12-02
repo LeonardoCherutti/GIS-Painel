@@ -7,7 +7,9 @@ import { CanvasRenderer } from 'echarts/renderers';
 echarts.use([LineChart, BarChart, PieChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer]);
 const num = new Intl.NumberFormat('pt-BR', {maximumFractionDigits:0});
 const brl = new Intl.NumberFormat('pt-BR', {style:'currency',currency:'BRL'});
+const taxaPublicada = new Intl.NumberFormat('pt-BR', {minimumFractionDigits:1,maximumFractionDigits:1,roundingMode:'halfEven'});
 export const fmt = (v, tipo) => v == null ? '—' : tipo === 'moeda' ? brl.format(v) :
+  tipo === 'taxaPublicada' ? taxaPublicada.format(v)+'%' :
   tipo === 'taxa' ? Number(v).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%' :
   tipo === 'dias' ? Number(v).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+' dias' : num.format(v);
 const breve = (v,tipo) => v == null ? '—' : tipo === 'taxa' ? Number(v).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%' :
@@ -67,12 +69,92 @@ function opcoes(tipo, itens, unidade, largura, cores) {
     tooltip:{trigger:'item',renderMode:'richText',confine:true,valueFormatter:v=>fmt(v,unidade)}};
   const cats=itens.map(x=>x.nome);
   const labels={show:true,color:texto,fontSize:12,fontWeight:600,formatter:p=>breve(p.value,unidade)};
-  if (tipo === 'linha') return { ...comum, grid: { left: 10, right: 10, top: 32, bottom: 40 },
+  if (tipo === 'aps-grupos' || tipo === 'aps-acompanhados') {
+    const grupos = tipo === 'aps-grupos' ? [...new Set(itens.map(x=>x.grupo))] : ['pressao','glicemia','citopatologico'];
+    const meses = [...new Map(itens.map(x=>[x.id,x.nome])).entries()];
+    const nomes = {pressao:'Pressão arterial',glicemia:'Glicemia capilar',citopatologico:'Citopatológico do colo do útero'};
+    const coresSerie = [cores.mon,cores.basica,cores.alerta,'#d7ad25','#8065aa','#ba6b96','#718b91'];
+    return {...comum,legend:{top:0,left:0,type:'scroll',icon:'circle',itemWidth:9,itemHeight:9,textStyle:{color:texto}},
+      tooltip:{...comum.tooltip,trigger:'axis'},grid:{left:12,right:14,top:52,bottom:38},
+      xAxis:{...eixo,type:'category',data:meses.map(x=>x[1]),axisLabel:{color:texto,hideOverlap:true}},
+      yAxis:{...eixo,type:'value',show:false},
+      series:grupos.map((g,i)=>({name:nomes[g]||g,type:'line',smooth:.3,smoothMonotone:'x',symbol:'circle',symbolSize:7,
+        lineStyle:{width:2.5,color:coresSerie[i%coresSerie.length]},itemStyle:{color:coresSerie[i%coresSerie.length],borderWidth:0},
+        label:{show:tipo==='aps-acompanhados',position:'top',distance:6,color:texto,fontSize:11,fontWeight:600,
+          formatter:p=>breve(p.value,'')},
+        data:meses.map(([id])=>({name:id,value:tipo==='aps-grupos'
+          ? (itens.find(x=>x.id===id&&x.grupo===g)?.qtd??null)
+          : itens.find(x=>x.id===id)?.[g]??null}))}))};
+  }
+  if (tipo === 'aps-cobertura' || tipo === 'aps-visitas') {
+    const series = tipo === 'aps-cobertura'
+      ? [['Atenção Primária',cores.mon,'cobertura'],['Saúde bucal',cores.basica,'saudeBucal'],['Agentes comunitários','#188f68','acs']]
+      : [['Visitas domiciliares',cores.mon,'visitas'],['Atendimentos odontológicos',cores.basica,'odontologia']];
+    return {...comum,legend:{top:0,left:0,type:'scroll',icon:'circle',itemWidth:9,itemHeight:9,textStyle:{color:texto}},
+      grid:{left:12,right:12,top:55,bottom:38},
+      tooltip:{...comum.tooltip,trigger:'axis',valueFormatter:v=>fmt(v,unidade)},
+      xAxis:{...eixo,type:'category',data:cats,axisLabel:{color:texto,hideOverlap:true}},
+      yAxis:{...eixo,type:'value',show:false},
+      series:series.map(([name,color,key])=>({name,type:'line',smooth:0.3,smoothMonotone:'x',
+        symbol:'circle',symbolSize:7,lineStyle:{width:2.5,color},itemStyle:{color,borderWidth:0},
+        label:{show:tipo==='aps-visitas' || key==='saudeBucal',position:key==='odontologia'?'bottom':'top',
+          distance:7,color:texto,fontSize:11,fontWeight:600,
+          formatter:p=>tipo==='aps-cobertura' && p.value===100?'':breve(p.value,unidade)},
+        data:itens.map(x=>({name:x.id,value:x[key]}))}))};
+  }
+  if (tipo === 'aps-equipes') return {...comum,
+    legend:{top:0,left:0,icon:'circle',itemWidth:9,itemHeight:9,textStyle:{color:texto}},
+    grid:{left:Math.min(210,largura*.36),right:45,top:43,bottom:14},
+    tooltip:{...comum.tooltip,trigger:'axis',axisPointer:{type:'shadow'}},
+    xAxis:{...eixo,type:'value',show:false},
+    yAxis:{...eixo,type:'category',inverse:true,data:cats,
+      axisLabel:{color:texto,width:Math.min(195,largura*.32),overflow:'truncate'}},
+    series:[['Teto',cores.neutro,'teto'],['Credenciadas',cores.basica,'credenciado'],['Pagas',cores.mon,'pago']]
+      .map(([name,color,key])=>({name,type:'bar',barMaxWidth:16,itemStyle:{color},
+        label:{show:true,position:'right',color:texto,fontSize:11,formatter:p=>p.value==null?'':num.format(p.value)},
+        data:itens.map(x=>({name:x.id,value:x[key]}))}))};
+  if (tipo === 'teto-linhas' || tipo === 'componentes') {
+    const series = tipo === 'teto-linhas'
+      ? [['Produção MAC aprovada',cores.mon,'producao'],['Teto MAC mensal',cores.alerta,'teto']]
+      : [['MAC ambulatorial',cores.mon,'amb_mac'],['MAC hospitalar',cores.basica,'hosp_mac'],
+         ['FAEC ambulatorial','#d5ab25','amb_faec'],['FAEC hospitalar',cores.alerta,'hosp_faec']];
+    return {...comum,
+      legend:{top:0,left:0,type:'scroll',icon:'circle',itemWidth:9,itemHeight:9,textStyle:{color:texto}},
+      grid:{left:12,right:12,top:50,bottom:38},
+      tooltip:{...comum.tooltip,trigger:'axis',valueFormatter:v=>fmt(v,'moeda')},
+      xAxis:{...eixo,type:'category',data:cats,axisLabel:{color:texto,hideOverlap:true}},
+      yAxis:{...eixo,type:'value',show:false},
+      series:series.map(([name,color,key])=>({name,type:'line',smooth:0.3,smoothMonotone:'x',
+        connectNulls:false,symbol:'circle',symbolSize:7,lineStyle:{width:2.5,color},
+        itemStyle:{color,borderWidth:0},
+        label:{show:tipo==='teto-linhas',position:key==='teto'?'top':'bottom',distance:7,
+          color:texto,fontSize:11,fontWeight:600,formatter:p=>breve(p.value,'moeda')},
+        data:itens.map(x=>({name:x.id,value:x[key]}))}))};
+  }
+  if (tipo === 'duas-linhas') return { ...comum,
+    legend:{top:0,left:0,icon:'circle',itemWidth:9,itemHeight:9,textStyle:{color:texto}},
+    grid:{left:12,right:12,top:52,bottom:42},
+    tooltip:{...comum.tooltip,trigger:'axis',valueFormatter:v=>fmt(v,'taxa')},
+    xAxis:{...eixo,type:'category',data:cats,axisLabel:{color:texto,hideOverlap:true}},
+    yAxis:{...eixo,type:'value',show:false},
+    series:[['Evasão',cores.alerta,'evasao'],['Invasão',cores.mon,'invasao']].map(([name,color,key])=>({
+      name,type:'line',smooth:0.3,smoothMonotone:'x',symbol:'circle',symbolSize:8,
+      lineStyle:{width:2.5,color},itemStyle:{color,borderWidth:0},
+      label:{show:true,position:key==='evasao'?'top':'bottom',distance:7,color:texto,fontSize:11,fontWeight:600,
+        formatter:p=>breve(p.value,'taxa')},
+      data:itens.map(x=>({name:x.id,value:x[key]}))
+    }))};
+  if (tipo === 'saldo') return {...comum,grid:{left:10,right:10,top:30,bottom:42},
+    xAxis:{...eixo,type:'category',data:cats,axisLabel:{color:texto,hideOverlap:true}},
+    yAxis:{...eixo,type:'value',show:false},
+    series:[{type:'bar',barMaxWidth:72,itemStyle:{color:cores.mon,borderRadius:3},
+      label:{...labels,position:'bottom',distance:6},data:itens.map(x=>({name:x.id,value:x.valor}))}]};
+  if (tipo === 'linha' || tipo === 'linha-alerta') return { ...comum, grid: { left: 10, right: 10, top: 32, bottom: 40 },
     tooltip: { ...comum.tooltip, trigger: 'axis' },
     xAxis: { ...eixo, type: 'category', data: cats, axisLabel: { color: texto, hideOverlap: true } },
     yAxis: { ...eixo, type: 'value', show: false },
     series: [{ type: 'line', smooth: 0.3, smoothMonotone: 'x', symbol: 'circle', symbolSize: 8,
-      itemStyle: { color: paleta[0], borderWidth: 0 }, label: { ...labels, position: 'top', distance: 7 }, areaStyle: { opacity: 0.09 }, data: itens.map(x => ({ name: x.id || x.nome, value: x.valor })) }] };
+      itemStyle: { color: tipo==='linha-alerta'?cores.alerta:paleta[0], borderWidth: 0 }, label: { ...labels, position: 'top', distance: 7 }, areaStyle: { opacity: 0.09 }, data: itens.map(x => ({ name: x.id || x.nome, value: x.valor })) }] };
   if (tipo === 'colunas-simples') return { ...comum, grid: {left: 10,right: 10,top: 35,bottom: 40},
     xAxis: { ...eixo,type:'category',data:cats,axisLabel:{color:texto,hideOverlap:true}},
     yAxis: { ...eixo,type:'value',show:false },
@@ -90,8 +172,17 @@ function opcoes(tipo, itens, unidade, largura, cores) {
 }
 
 function dadosDaMedida(linhas, medida, tipo, limite) {
-  const dados = linhas.map(item => ({ ...item, valor: item[medida] == null ? null : Number(item[medida]) }));
-  if (tipo === 'linha' || tipo === 'colunas' || tipo === 'colunas-simples') return dados;
+  const dados = linhas.map(item => ({ ...item, valor: tipo === 'aps-cobertura'
+    ? (item.cobertura ?? item.saudeBucal ?? item.acs ?? null) : tipo === 'aps-grupos'
+      ? item.qtd : tipo === 'aps-acompanhados'
+      ? (item.pressao ?? item.glicemia ?? item.citopatologico ?? null) : tipo === 'aps-visitas'
+      ? (item.visitas ?? item.odontologia ?? null) : tipo === 'aps-equipes'
+        ? (item.teto ?? item.credenciado ?? item.pago ?? null) : tipo === 'duas-linhas'
+    ? (item.evasao ?? item.invasao ?? null) : tipo === 'teto-linhas'
+      ? (item.producao ?? item.teto ?? null) : tipo === 'componentes'
+        ? (item.amb_mac ?? item.hosp_mac ?? item.amb_faec ?? item.hosp_faec ?? null)
+          : item[medida] == null ? null : Number(item[medida]) }));
+  if (['linha','linha-alerta','colunas','colunas-simples','saldo','duas-linhas','teto-linhas','componentes','aps-cobertura','aps-visitas','aps-equipes','aps-grupos','aps-acompanhados'].includes(tipo)) return dados;
   const ranking = dados.filter(item => item.valor != null && item.valor !== 0)
     .sort((a, b) => b.valor - a.valor || a.nome.localeCompare(b.nome, 'pt-BR'));
   if (!limite) return ranking;
@@ -100,7 +191,7 @@ function dadosDaMedida(linhas, medida, tipo, limite) {
   return corte == null ? ranking : ranking.filter(item => item.valor >= corte);
 }
 
-export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, inicial = 'valor', limite, classe, selecionar, voltar, unidadeFixa, alternavel = true }) {
+export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, inicial = 'valor', limite, classe, selecionar, voltar, controle, unidadeFixa, alternavel = true, mensagemVazia }) {
   const ref = useRef(null), atualizar = useRef(null), atual = useRef(null);
   const [medida, setMedida] = useState(inicial);
   const moeda = medida === 'valor';
@@ -129,7 +220,8 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
       const cor = nome => estilo.getPropertyValue(nome).trim();
       const config = opcoes(tipo, itens, unidade, w, {
         texto: cor('--ink-2'), divisao: cor('--line'), alta: cor('--c-mac'),
-        media: cor('--accent'), basica: cor('--c-mon'), neutro: cor('--ink-3')
+        media: cor('--accent'), basica: cor('--c-mon'), neutro: cor('--ink-3'),
+        alerta:cor('--c-alerta'),mon:cor('--c-mon')
       });
       chart.setOption({ ...config, animation: mudouDados && !movimento.matches,
         animationDuration: 850, animationEasing: 'cubicOut',
@@ -163,15 +255,15 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
   useEffect(() => { atualizar.current?.(); }, [itens, temDados]);
   const proxima = moeda ? 'Ver quantidade' : 'Ver valor';
   const plot = <div className="bi-plot" ref={ref} role="img" aria-label={titulo}
-    style={tipo === 'linha' || tipo === 'colunas-simples' ? { minWidth: itens.length * (moeda ? 88 : 58) } :
+    style={['linha','linha-alerta','colunas-simples','duas-linhas','saldo','teto-linhas','componentes','aps-cobertura','aps-visitas','aps-grupos','aps-acompanhados'].includes(tipo) ? { minWidth: (tipo==='aps-grupos'?new Set(itens.map(x=>x.id)).size:itens.length) * (moeda ? 88 : 68) } :
       tipo === 'barras' ? { minHeight: Math.max(230, itens.length * 36 + 32) } : undefined}/>;
   return <section className={'bi-box bi-chart '+classe} aria-label={titulo}>
     <div className="bi-chart-head"><div><h2>{titulo}</h2>{subtitulo && <p>{subtitulo}</p>}</div>
-      <div className="bi-actions">{voltar && <button onClick={voltar}>Subir um nível</button>}
+      <div className="bi-actions">{controle}{voltar && <button onClick={voltar}>Subir um nível</button>}
         {alternavel && <button aria-label={proxima + ' neste gráfico'} onClick={() => setMedida(moeda ? 'qtd' : 'valor')}>{proxima}</button>}
       </div>
     </div>
-    {temDados ? (tipo === 'linha' || tipo === 'colunas-simples' ? <div className="bi-plot-scroll">{plot}</div> :
-      tipo === 'barras' ? <div className="bi-bar-scroll">{plot}</div> : plot) : <p className="bi-empty">Sem dados para os filtros selecionados.</p>}
+    {temDados ? (['linha','linha-alerta','colunas-simples','duas-linhas','saldo','teto-linhas','componentes','aps-cobertura','aps-visitas','aps-grupos','aps-acompanhados'].includes(tipo) ? <div className="bi-plot-scroll">{plot}</div> :
+      tipo === 'barras' ? <div className="bi-bar-scroll">{plot}</div> : plot) : <p className="bi-empty">{mensagemVazia || 'Sem dados para os filtros selecionados.'}</p>}
   </section>;
 }

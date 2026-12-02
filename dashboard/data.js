@@ -1,4 +1,4 @@
-import { consultas, consultasHospital } from './modelo.js';
+import { consultas, consultasHospital, consultasRegional, consultasFinanceiro, consultasAPS, consultasProcedimentosAPS } from './modelo.js';
 import { AsyncDuckDB, VoidLogger } from '@duckdb/duckdb-wasm';
 
 async function buscar(url, opcoes) {
@@ -31,7 +31,9 @@ export async function abrirDados(caminho, estudo, signal, progresso) {
     progresso('Carregando o leitor Parquet…');
     await con.query('LOAD parquet');
     progresso('Conferindo os arquivos de produção…');
-    for (const nome of ['producao', 'serie', 'hospital', 'rejeitadas']) {
+    for (const nome of ['producao', 'serie', 'hospital', 'rejeitadas', 'fluxo', 'alertas_regional',
+      'financas_mensal', 'financas_componentes', 'financas_teto', 'financas_evolucao',
+      'aps_mensal', 'aps_profissionais', 'aps_equipes', 'aps_procedimentos']) {
       const arquivo = manifesto.tabelas[nome];
       const alvo = new URL(manifesto.versao + '/' + arquivo.arquivo, url);
       const buffer = await (await buscar(alvo, { signal })).arrayBuffer();
@@ -43,6 +45,12 @@ export async function abrirDados(caminho, estudo, signal, progresso) {
     }
     const meses = linhas(await con.query('SELECT competencia, rotulo FROM serie ORDER BY competencia'));
     const opcoes = { meses: meses.map(m => [m.competencia, m.rotulo]) };
+    opcoes.financas = linhas(await con.query("SELECT competencia, RIGHT(competencia, 2) || '/' || LEFT(competencia, 4) AS rotulo FROM financas_mensal ORDER BY competencia"))
+      .map(m => [m.competencia, m.rotulo]);
+    opcoes.aps = linhas(await con.query("SELECT competencia, RIGHT(competencia, 2) || '/' || LEFT(competencia, 4) AS rotulo FROM aps_mensal ORDER BY competencia"))
+      .map(m => [m.competencia, m.rotulo]);
+    opcoes.apsProcedimentos = linhas(await con.query("SELECT DISTINCT competencia, RIGHT(competencia,2) || '/' || LEFT(competencia,4) AS rotulo FROM aps_procedimentos ORDER BY competencia"))
+      .map(m => [m.competencia,m.rotulo]);
     opcoes.unidades = linhas(await con.query('SELECT DISTINCT cnes, estabelecimento FROM producao ORDER BY estabelecimento, cnes')).map(u => [u.cnes, u.estabelecimento]);
     for (const campo of ['financiamento', 'instrumento']) {
       opcoes[campo] = linhas(await con.query('SELECT DISTINCT ' + campo + ' AS valor FROM producao ORDER BY 1')).map(x => [x.valor, x.valor]);
@@ -72,7 +80,10 @@ async function consultar(con, sql, parametros) {
 
 export async function analisar(con, filtros, pagina = 'ambulatorial') {
   const resultado = {};
-  const consultasPagina = pagina === 'hospitalar' ? consultasHospital(filtros) : consultas(filtros);
+  const consultasPagina = pagina === 'aps_procedimentos' ? consultasProcedimentosAPS(filtros) : pagina === 'aps' ? consultasAPS(filtros) :
+    pagina === 'financeiro' ? consultasFinanceiro(filtros) :
+    pagina === 'regional' ? consultasRegional(filtros) :
+    pagina === 'hospitalar' ? consultasHospital(filtros) : consultas(filtros);
   for (const [nome, { sql, parametros }] of Object.entries(consultasPagina)) {
     resultado[nome] = await consultar(con, sql, parametros);
   }
