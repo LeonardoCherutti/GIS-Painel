@@ -15,8 +15,16 @@ TABELAS = ("dim_competencia", "dim_estabelecimento", "dim_procedimento", "dim_cb
            "fato_fluxo", "dim_municipio_destino", "dim_municipio_origem",
            "fato_alerta", "fato_cnes_estabelecimento", "fato_indicador_mensal",
            "fato_mac_teto_resumo", "fato_mac_teto_evolucao", "fato_aps_producao",
-           "fato_aps_equipe_pagamento")
+           "fato_aps_equipe_pagamento", "fato_aps_sigtap")
 CONSULTAS = {
+    "aps_procedimentos": """
+        SELECT s.competencia, s.procedimento AS codigo,
+          COALESCE(d.descricao, 'Procedimentos sem código SIGTAP (códigos próprios do e-SUS APS)') AS procedimento,
+          COALESCE(d.grupo_desc, 'Sem código SIGTAP') AS grupo,
+          COALESCE(d.subgrupo_desc, 'Sem código SIGTAP') AS subgrupo,
+          SUM(s.quantidade) AS quantidade, bool_or(s.com_codigo) AS com_codigo
+        FROM fato_aps_sigtap s LEFT JOIN dim_procedimento d USING (procedimento)
+        GROUP BY 1, 2, 3, 4, 5 ORDER BY 1, 2""",
     "aps_mensal": """
         SELECT competencia,
           MAX(valor) FILTER (WHERE codigo = 'APS_COBERTURA') AS cobertura,

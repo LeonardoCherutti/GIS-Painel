@@ -11,8 +11,10 @@ const chavesHospital = {meses:'Mês',unidades:'Hospital',financiamento:'Financia
 const chavesRegional = {meses:'Mês'};
 const chavesFinanceiro = {meses:'Mês'};
 const chavesAPS = {meses:'Mês'};
+const chavesProcedimentosAPS = {meses:'Mês'};
 const rotasNativas = {'Financiamento MAC':'/financeiro','Produção ambulatorial':'',
-  'Produção hospitalar':'/hospitalar','Regionalização e acesso':'/regional','Atenção Primária':'/aps'};
+  'Produção hospitalar':'/hospitalar','Regionalização e acesso':'/regional','Atenção Primária':'/aps',
+  'Procedimentos da APS':'/aps-procedimentos'};
 const alternar=(itens,id)=>itens.includes(id)?itens.filter(x=>x!==id):[...itens,id];
 const mes = competencia => competencia.slice(4) + '/' + competencia.slice(0, 4);
 
@@ -53,12 +55,38 @@ const kpisAPS=[['cobertura','Cobertura da Atenção Primária (publicada)','taxa
   ['equipes','Equipes eSF e eAP pagas',null,'equipesMes'],
   ['sisab','Registros aprovados no SISAB','taxa','sisabMes'],
   ['icsap','Internações por condições sensíveis à APS','taxa','icsapMes']];
+const kpisProcedimentosAPS=[['total','Procedimentos registrados na APS'],
+  ['distintos','Procedimentos SIGTAP diferentes realizados na APS'],
+  ['semSigtap','Procedimentos da APS sem código SIGTAP','taxa'],
+  ['pressao','Aferições de pressão arterial na APS'],['glicemia','Glicemias capilares na APS'],
+  ['citopatologico','Coletas de citopatológico do colo do útero na APS']];
+
+function ComparativoProcedimentos({itens}) {
+  const [ordem,ordenar]=useState('ultimo'),[desc,decrescente]=useState(true);
+  const colunas=[['codigo','Código'],['procedimento','Procedimento'],['grupo','Grupo de procedimentos'],
+    ['ultimo','Último mês'],['anterior','Mês anterior'],['variacao','Variação'],['media','Média mensal (12 meses)'],['total','Total em 12 meses']];
+  const linhas=[...itens].sort((a,b)=>{
+    const x=a[ordem],y=b[ordem];const c=typeof x==='number'&&typeof y==='number' ? x-y : String(x??'').localeCompare(String(y??''),'pt-BR');
+    return (desc?-c:c)||b.ultimo-a.ultimo;
+  });
+  return <section className="bi-box bi-full bi-comparativo"><h2>O que mudou no último mês</h2>
+    <p>Procedimentos do mês mais recente, comparados ao mês anterior e à média mensal dos últimos 12 meses. Ordene pelas colunas para identificar quedas e aumentos.</p>
+    <div className="bi-table-scroll"><table><thead><tr>{colunas.map(([chave,nome])=><th key={chave} scope="col" aria-sort={ordem===chave?(desc?'descending':'ascending'):'none'}>
+      <button onClick={()=>{if(ordem===chave)decrescente(v=>!v);else{ordenar(chave);decrescente(['ultimo','anterior','variacao','media','total'].includes(chave));}}}>{nome}{ordem===chave?(desc?' ↓':' ↑'):''}</button>
+    </th>)}</tr></thead><tbody>{linhas.map(x=><tr key={x.codigo}>
+      <td>{x.codigo}</td><td>{x.procedimento}</td><td>{x.grupo}</td><td>{fmt(x.ultimo)}</td><td>{fmt(x.anterior)}</td>
+      <td>{x.variacao==null?'—':(x.variacao>0?'+':'')+fmt(x.variacao,'taxa')}</td>
+      <td>{Number(x.media).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})}</td><td>{fmt(x.total)}</td>
+    </tr>)}</tbody></table></div></section>;
+}
 function Painel({estudo,caminho,pagina}){
   const hospitalar = pagina === 'hospitalar';
   const regional = pagina === 'regional';
   const financeiro = pagina === 'financeiro';
   const aps = pagina === 'aps';
+  const apsProcedimentos = pagina === 'aps_procedimentos';
   const [fonte,setFonte]=useState(null),[resultado,setResultado]=useState(null),[erro,setErro]=useState(''),[progresso,status]=useState('Lendo o manifesto…'),[vez,repetir]=useState(0);
+  const [grupoSerie,selecionarGrupoSerie]=useState('');
   const [filtros,setFiltros]=useState(inicial),[ocupado,ocupadoEm]=useState(false),[filtrosAbertos,abrirFiltros]=useState(false);
   const controles = useRef(null);
   useEffect(() => {
@@ -93,14 +121,15 @@ function Painel({estudo,caminho,pagina}){
   const ativos=Object.entries(filtros).flatMap(([key,lista])=>lista.map(id=>({key,id,titulo:(key === 'meses' ? aps ? fonte?.opcoes.aps : financeiro ? fonte?.opcoes.financas : fonte?.opcoes.meses : hospitalar ? fonte?.opcoes.hospital?.[key] : fonte?.opcoes[key])?.find(x=>x[0]===id)?.[1]||id})));
   function linkPagina(id){const url=new URL(estudo.link);url.searchParams.set('pageName',id);return url.href;}
   const e=resultado;
-  const referencia = fonte && (filtros.meses.length ? [...filtros.meses].sort() : aps || financeiro
-    ? [(aps ? fonte.opcoes.aps : fonte.opcoes.financas)[0][0],(aps ? fonte.opcoes.aps : fonte.opcoes.financas).at(-1)[0]]
+  const referencia = fonte && (filtros.meses.length ? [...filtros.meses].sort() : aps || apsProcedimentos || financeiro
+    ? [(apsProcedimentos ? fonte.opcoes.apsProcedimentos : aps ? fonte.opcoes.aps : fonte.opcoes.financas)[0][0],
+       (apsProcedimentos ? fonte.opcoes.apsProcedimentos : aps ? fonte.opcoes.aps : fonte.opcoes.financas).at(-1)[0]]
     : fonte.manifesto[hospitalar || regional ? 'janela_sih' : 'janela_sia']).map(mes).join(' – ');
   return <article className="bi">
     <div className="bi-heading">
-      <div><div className="eyebrow">Monitoramento · {aps ? 'APS · SIAPS · SISAB' : financeiro ? 'SISMAC · SIA/SIH · FNS' : regional ? 'SIH/SUS e SIA/SUS' : hospitalar ? 'SIH/SUS' : 'SIA/SUS'}</div><h1>{aps ? 'Atenção Primária à Saúde' : financeiro ? 'Financiamento e teto MAC' : regional ? 'Regionalização e acesso' : 'Produção ' + (hospitalar ? 'hospitalar' : 'ambulatorial')}</h1>
+      <div><div className="eyebrow">Monitoramento · {apsProcedimentos ? 'APS · SIAPS · SIGTAP' : aps ? 'APS · SIAPS · SISAB' : financeiro ? 'SISMAC · SIA/SIH · FNS' : regional ? 'SIH/SUS e SIA/SUS' : hospitalar ? 'SIH/SUS' : 'SIA/SUS'}</div><h1>{apsProcedimentos ? 'Procedimentos da Atenção Primária (SIGTAP)' : aps ? 'Atenção Primária à Saúde' : financeiro ? 'Financiamento e teto MAC' : regional ? 'Regionalização e acesso' : 'Produção ' + (hospitalar ? 'hospitalar' : 'ambulatorial')}</h1>
         <p>{estudo.titulo} · {estudo.uf}{fonte && '　|　' + referencia}</p></div>
-      {estudo.link && <div className="bi-links"><Menu titulo="Páginas do relatório">{paginas.map(([nome,id]) => nome === (aps ? 'Atenção Primária' : financeiro ? 'Financiamento MAC' : regional ? 'Regionalização e acesso' : hospitalar ? 'Produção hospitalar' : 'Produção ambulatorial')
+      {estudo.link && <div className="bi-links"><Menu titulo="Páginas do relatório">{paginas.map(([nome,id]) => nome === (apsProcedimentos ? 'Procedimentos da APS' : aps ? 'Atenção Primária' : financeiro ? 'Financiamento MAC' : regional ? 'Regionalização e acesso' : hospitalar ? 'Produção hospitalar' : 'Produção ambulatorial')
         ? <span key={id} aria-current="page">{nome}</span>
         : Object.hasOwn(rotasNativas,nome)
           ? <a key={id} href={'#/mon/' + estudo.id + rotasNativas[nome]}>{nome}</a>
@@ -121,9 +150,9 @@ function Painel({estudo,caminho,pagina}){
       {filtrosAbertos && <aside className="bi-filtros" id="filtros-do-painel" aria-label="Filtros">
         <div className="bi-filtros-cabecalho"><h2>Filtros</h2><button aria-label="Fechar filtros"
           onClick={() => abrirFiltros(false)}>×</button></div>
-        {Object.entries(aps ? chavesAPS : financeiro ? chavesFinanceiro : regional ? chavesRegional : hospitalar ? chavesHospital : chaves).map(([key,titulo]) => <div className="bi-campo" key={key}>
+        {Object.entries(apsProcedimentos ? chavesProcedimentosAPS : aps ? chavesAPS : financeiro ? chavesFinanceiro : regional ? chavesRegional : hospitalar ? chavesHospital : chaves).map(([key,titulo]) => <div className="bi-campo" key={key}>
           <span>{titulo}</span><Menu titulo={filtros[key].length ? filtros[key].length + ' selecionado(s)' : 'Todos'}>
-            {(key === 'meses' ? aps ? fonte.opcoes.aps : financeiro ? fonte.opcoes.financas : fonte.opcoes.meses : hospitalar ? fonte.opcoes.hospital[key] : fonte.opcoes[key]).map(([id,texto]) => <label key={id}><input type="checkbox"
+            {(key === 'meses' ? apsProcedimentos ? fonte.opcoes.apsProcedimentos : aps ? fonte.opcoes.aps : financeiro ? fonte.opcoes.financas : fonte.opcoes.meses : hospitalar ? fonte.opcoes.hospital[key] : fonte.opcoes[key]).map(([id,texto]) => <label key={id}><input type="checkbox"
               checked={filtros[key].includes(id)} onChange={() => mudar(key,id)}/>{texto}</label>)}
           </Menu>
         </div>)}
@@ -131,9 +160,9 @@ function Painel({estudo,caminho,pagina}){
       </aside>}
     </div>}
     {erro?<div role="alert">Falha ao abrir o painel. <button onClick={()=>{setFonte(null);setResultado(null);setErro('');repetir(v=>v+1);}}>Tentar novamente</button></div>:!e?<p role="status">{fonte?'Calculando indicadores…':progresso}</p>:
-    <div aria-busy={ocupado}><div className={'bi-cards' + (hospitalar || aps ? ' bi-cards-six' : financeiro ? ' bi-cards-finance' : '')}>{(aps ? kpisAPS : financeiro ? kpisFinanceiro : regional ? kpisRegional : hospitalar ? kpisHospital : kpis).map(([key,label,tipo,mesChave]) => <div key={key} className="bi-box">
+    <div aria-busy={ocupado}><div className={'bi-cards' + (hospitalar || aps || apsProcedimentos ? ' bi-cards-six' : financeiro ? ' bi-cards-finance' : '')}>{(apsProcedimentos ? kpisProcedimentosAPS : aps ? kpisAPS : financeiro ? kpisFinanceiro : regional ? kpisRegional : hospitalar ? kpisHospital : kpis).map(([key,label,tipo,mesChave]) => <div key={key} className="bi-box">
       <span>{label}</span><strong>{financeiro && key === 'utilizacao12m' && e.cartoes[0][key] == null ? 'Sem dado' : fmt(e.cartoes[0][key],tipo)}</strong>
-      <small>{aps ? e.cartoes[0][mesChave] ? (filtros.meses.length > 1 && ['sisab','icsap'].includes(key) ? 'Período ' + referencia : 'Referência ' + mes(e.cartoes[0][mesChave])) : 'Sem publicação no recorte'
+      <small>{apsProcedimentos ? 'Período ' + referencia : aps ? e.cartoes[0][mesChave] ? (filtros.meses.length > 1 && ['sisab','icsap'].includes(key) ? 'Período ' + referencia : 'Referência ' + mes(e.cartoes[0][mesChave])) : 'Sem publicação no recorte'
         : financeiro && key === 'tetoAnual' ? 'Teto vigente' : financeiro && key === 'utilizacao12m' ? 'Série de 12 meses indisponível' : 'Período ' + (financeiro && key !== 'repasse' && !filtros.meses.length ? '09/2025 – 09/2026' : referencia)}</small>
     </div>)}</div>
     {regional && e.alertas.length > 0 && <aside className="bi-insight" aria-label="Alerta de regionalização">
@@ -141,7 +170,31 @@ function Painel({estudo,caminho,pagina}){
       <strong>{e.alertas[0].titulo}</strong><p>{e.alertas[0].mensagem}</p>
     </aside>}
     <div className="bi-grids">
-    {aps ? <>
+    {apsProcedimentos ? <>
+    <Grafico inicial="qtd" alternavel={false} classe="bi-pair bi-aps-proc-pair"
+      titulos={['Procedimentos da APS por grupo, subgrupo e procedimento (12 meses)']}
+      subtitulo={[...filtros.grupo,...filtros.subgrupo].join(' › ')}
+      itens={Object.entries(e.hierarquia.filter(x=>(!filtros.grupo.length||filtros.grupo.includes(x.grupo))&&(!filtros.subgrupo.length||filtros.subgrupo.includes(x.subgrupo)))
+        .reduce((acc,x)=>{const nome=filtros.subgrupo.length?x.procedimento:filtros.grupo.length?x.subgrupo:x.grupo;acc[nome]=(acc[nome]||0)+x.qtd;return acc;},{}))
+        .map(([nome,qtd])=>({id:nome,nome,qtd}))}
+      selecionar={x=>filtros.subgrupo.length?null:filtros.grupo.length?setFiltros(f=>({...f,subgrupo:[x.nome]})):setFiltros(f=>({...f,grupo:[x.nome]}))}
+      voltar={filtros.grupo.length?subir:null}/>
+    <Grafico inicial="qtd" alternavel={false} tipo="linha" classe="bi-pair bi-aps-proc-pair"
+      titulos={['Procedimentos SIGTAP diferentes realizados']}
+      subtitulo="Variedade mensal de procedimentos com código SIGTAP."
+      itens={e.distintos} selecionar={x=>mudar('meses',x.id)}/>
+    <Grafico inicial="qtd" alternavel={false} tipo="aps-grupos" classe="bi-full bi-aps-proc-full"
+      titulos={['Procedimentos da APS por mês e grupo']}
+      controle={<label className="bi-chart-filter">Grupo de procedimentos<select value={grupoSerie} onChange={ev=>selecionarGrupoSerie(ev.target.value)}>
+        <option value="">Todos</option>{[...new Set(e.grupos.map(x=>x.grupo))].sort((a,b)=>a.localeCompare(b,'pt-BR')).map(g=><option key={g}>{g}</option>)}
+      </select></label>}
+      itens={e.grupos.filter(x=>!grupoSerie||x.grupo===grupoSerie)}/>
+    <Grafico inicial="qtd" alternavel={false} tipo="aps-acompanhados" classe="bi-full bi-aps-proc-full"
+      titulos={['Procedimentos acompanhados']}
+      subtitulo="Pressão arterial, glicemia capilar e citopatológico do colo do útero."
+      itens={e.acompanhados} selecionar={x=>mudar('meses',x.id)}/>
+    <ComparativoProcedimentos itens={e.comparativo}/>
+    </> : aps ? <>
     <Grafico inicial="qtd" alternavel={false} unidadeFixa="taxa" tipo="aps-cobertura" classe="bi-full bi-aps-full"
       titulos={['Cobertura publicada (%)']} subtitulo="Percentuais publicados pelo Ministério da Saúde, limitados a 100%."
       itens={e.cobertura} selecionar={x=>mudar('meses',x.id)}/>
@@ -269,12 +322,12 @@ function Painel({estudo,caminho,pagina}){
     <Grafico titulos={['Procedimentos mais frequentes (12 meses)','Procedimentos de maior valor (12 meses)']} limite={20}
       subtitulo="Os 20 procedimentos com maior produção na medida selecionada." classe="bi-full bi-last" itens={e.procedimentos} selecionar={x=>mudar('procedimento',x.nome)}/>
     </>}
-    </div><p className="bi-credit">Fonte dos dados: {aps ? 'Relatório APS (cobertura, equipes e pagamento), SIAPS (produção), SISAB (validação) e SIH (ICSAP)' : financeiro ? 'SISMAC (teto), SIA/SIH (produção aprovada) e FNS (repasses)' : regional ? 'SIH/SUS e SIA/SUS (residência × atendimento)' : hospitalar ? 'SIH/SUS (DATASUS)' : 'SIA/SUS (DATASUS)'}. {regional && 'Indicadores de regulação dependem de dados informados pela secretaria. '}Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p></div>}
+    </div><p className="bi-credit">Fonte dos dados: {apsProcedimentos ? 'SIAPS, Ficha de Procedimentos (quantidade por código SIGTAP; sem estabelecimento nem equipe)' : aps ? 'Relatório APS (cobertura, equipes e pagamento), SIAPS (produção), SISAB (validação) e SIH (ICSAP)' : financeiro ? 'SISMAC (teto), SIA/SIH (produção aprovada) e FNS (repasses)' : regional ? 'SIH/SUS e SIA/SUS (residência × atendimento)' : hospitalar ? 'SIH/SUS (DATASUS)' : 'SIA/SUS (DATASUS)'}. {regional && 'Indicadores de regulação dependem de dados informados pela secretaria. '}Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p></div>}
   </article>;
 }
 export function montar(alvo,estudo,caminho){
   if(!document.querySelector('link[data-painel-css]')){const link=document.createElement('link');link.rel='stylesheet';link.href=new URL('./app.css',import.meta.url);link.dataset.painelCss='';document.head.append(link);}
   const subtela = location.hash.split('/')[3];
-  const pagina = subtela === 'aps' ? 'aps' : subtela === 'financeiro' ? 'financeiro' : subtela === 'regional' ? 'regional' : subtela === 'hospitalar' ? 'hospitalar' : 'ambulatorial';
+  const pagina = subtela === 'aps-procedimentos' ? 'aps_procedimentos' : subtela === 'aps' ? 'aps' : subtela === 'financeiro' ? 'financeiro' : subtela === 'regional' ? 'regional' : subtela === 'hospitalar' ? 'hospitalar' : 'ambulatorial';
   document.body.classList.add('bi-aberto');const root=createRoot(alvo);root.render(<Painel estudo={estudo} caminho={caminho} pagina={pagina}/>);return ()=>{document.body.classList.remove('bi-aberto');root.unmount();};
 }

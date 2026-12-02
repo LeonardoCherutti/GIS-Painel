@@ -69,6 +69,23 @@ function opcoes(tipo, itens, unidade, largura, cores) {
     tooltip:{trigger:'item',renderMode:'richText',confine:true,valueFormatter:v=>fmt(v,unidade)}};
   const cats=itens.map(x=>x.nome);
   const labels={show:true,color:texto,fontSize:12,fontWeight:600,formatter:p=>breve(p.value,unidade)};
+  if (tipo === 'aps-grupos' || tipo === 'aps-acompanhados') {
+    const grupos = tipo === 'aps-grupos' ? [...new Set(itens.map(x=>x.grupo))] : ['pressao','glicemia','citopatologico'];
+    const meses = [...new Map(itens.map(x=>[x.id,x.nome])).entries()];
+    const nomes = {pressao:'Pressão arterial',glicemia:'Glicemia capilar',citopatologico:'Citopatológico do colo do útero'};
+    const coresSerie = [cores.mon,cores.basica,cores.alerta,'#d7ad25','#8065aa','#ba6b96','#718b91'];
+    return {...comum,legend:{top:0,left:0,type:'scroll',icon:'circle',itemWidth:9,itemHeight:9,textStyle:{color:texto}},
+      tooltip:{...comum.tooltip,trigger:'axis'},grid:{left:12,right:14,top:52,bottom:38},
+      xAxis:{...eixo,type:'category',data:meses.map(x=>x[1]),axisLabel:{color:texto,hideOverlap:true}},
+      yAxis:{...eixo,type:'value',show:false},
+      series:grupos.map((g,i)=>({name:nomes[g]||g,type:'line',smooth:.3,smoothMonotone:'x',symbol:'circle',symbolSize:7,
+        lineStyle:{width:2.5,color:coresSerie[i%coresSerie.length]},itemStyle:{color:coresSerie[i%coresSerie.length],borderWidth:0},
+        label:{show:tipo==='aps-acompanhados',position:'top',distance:6,color:texto,fontSize:11,fontWeight:600,
+          formatter:p=>breve(p.value,'')},
+        data:meses.map(([id])=>({name:id,value:tipo==='aps-grupos'
+          ? (itens.find(x=>x.id===id&&x.grupo===g)?.qtd??null)
+          : itens.find(x=>x.id===id)?.[g]??null}))}))};
+  }
   if (tipo === 'aps-cobertura' || tipo === 'aps-visitas') {
     const series = tipo === 'aps-cobertura'
       ? [['Atenção Primária',cores.mon,'cobertura'],['Saúde bucal',cores.basica,'saudeBucal'],['Agentes comunitários','#188f68','acs']]
@@ -156,14 +173,16 @@ function opcoes(tipo, itens, unidade, largura, cores) {
 
 function dadosDaMedida(linhas, medida, tipo, limite) {
   const dados = linhas.map(item => ({ ...item, valor: tipo === 'aps-cobertura'
-    ? (item.cobertura ?? item.saudeBucal ?? item.acs ?? null) : tipo === 'aps-visitas'
+    ? (item.cobertura ?? item.saudeBucal ?? item.acs ?? null) : tipo === 'aps-grupos'
+      ? item.qtd : tipo === 'aps-acompanhados'
+      ? (item.pressao ?? item.glicemia ?? item.citopatologico ?? null) : tipo === 'aps-visitas'
       ? (item.visitas ?? item.odontologia ?? null) : tipo === 'aps-equipes'
         ? (item.teto ?? item.credenciado ?? item.pago ?? null) : tipo === 'duas-linhas'
     ? (item.evasao ?? item.invasao ?? null) : tipo === 'teto-linhas'
       ? (item.producao ?? item.teto ?? null) : tipo === 'componentes'
         ? (item.amb_mac ?? item.hosp_mac ?? item.amb_faec ?? item.hosp_faec ?? null)
           : item[medida] == null ? null : Number(item[medida]) }));
-  if (['linha','linha-alerta','colunas','colunas-simples','saldo','duas-linhas','teto-linhas','componentes','aps-cobertura','aps-visitas','aps-equipes'].includes(tipo)) return dados;
+  if (['linha','linha-alerta','colunas','colunas-simples','saldo','duas-linhas','teto-linhas','componentes','aps-cobertura','aps-visitas','aps-equipes','aps-grupos','aps-acompanhados'].includes(tipo)) return dados;
   const ranking = dados.filter(item => item.valor != null && item.valor !== 0)
     .sort((a, b) => b.valor - a.valor || a.nome.localeCompare(b.nome, 'pt-BR'));
   if (!limite) return ranking;
@@ -172,7 +191,7 @@ function dadosDaMedida(linhas, medida, tipo, limite) {
   return corte == null ? ranking : ranking.filter(item => item.valor >= corte);
 }
 
-export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, inicial = 'valor', limite, classe, selecionar, voltar, unidadeFixa, alternavel = true, mensagemVazia }) {
+export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, inicial = 'valor', limite, classe, selecionar, voltar, controle, unidadeFixa, alternavel = true, mensagemVazia }) {
   const ref = useRef(null), atualizar = useRef(null), atual = useRef(null);
   const [medida, setMedida] = useState(inicial);
   const moeda = medida === 'valor';
@@ -236,15 +255,15 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
   useEffect(() => { atualizar.current?.(); }, [itens, temDados]);
   const proxima = moeda ? 'Ver quantidade' : 'Ver valor';
   const plot = <div className="bi-plot" ref={ref} role="img" aria-label={titulo}
-    style={['linha','linha-alerta','colunas-simples','duas-linhas','saldo','teto-linhas','componentes','aps-cobertura','aps-visitas'].includes(tipo) ? { minWidth: itens.length * (moeda ? 88 : 68) } :
+    style={['linha','linha-alerta','colunas-simples','duas-linhas','saldo','teto-linhas','componentes','aps-cobertura','aps-visitas','aps-grupos','aps-acompanhados'].includes(tipo) ? { minWidth: (tipo==='aps-grupos'?new Set(itens.map(x=>x.id)).size:itens.length) * (moeda ? 88 : 68) } :
       tipo === 'barras' ? { minHeight: Math.max(230, itens.length * 36 + 32) } : undefined}/>;
   return <section className={'bi-box bi-chart '+classe} aria-label={titulo}>
     <div className="bi-chart-head"><div><h2>{titulo}</h2>{subtitulo && <p>{subtitulo}</p>}</div>
-      <div className="bi-actions">{voltar && <button onClick={voltar}>Subir um nível</button>}
+      <div className="bi-actions">{controle}{voltar && <button onClick={voltar}>Subir um nível</button>}
         {alternavel && <button aria-label={proxima + ' neste gráfico'} onClick={() => setMedida(moeda ? 'qtd' : 'valor')}>{proxima}</button>}
       </div>
     </div>
-    {temDados ? (['linha','linha-alerta','colunas-simples','duas-linhas','saldo','teto-linhas','componentes','aps-cobertura','aps-visitas'].includes(tipo) ? <div className="bi-plot-scroll">{plot}</div> :
+    {temDados ? (['linha','linha-alerta','colunas-simples','duas-linhas','saldo','teto-linhas','componentes','aps-cobertura','aps-visitas','aps-grupos','aps-acompanhados'].includes(tipo) ? <div className="bi-plot-scroll">{plot}</div> :
       tipo === 'barras' ? <div className="bi-bar-scroll">{plot}</div> : plot) : <p className="bi-empty">{mensagemVazia || 'Sem dados para os filtros selecionados.'}</p>}
   </section>;
 }

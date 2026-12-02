@@ -214,3 +214,40 @@ export function consultasAPS(filtros) {
     icsap: mensal('f.icsap AS qtd')
   };
 }
+
+export function consultasProcedimentosAPS(filtros) {
+  const meses = filtros.meses || [];
+  const periodo = meses.length ? ' WHERE competencia IN (' + meses.map(() => '?').join(',') + ')' : '';
+  const base = 'WITH recorte AS (SELECT * FROM aps_procedimentos' + periodo + ') ';
+  const q = sql => ({sql:base+sql,parametros:meses});
+  const serie = campo => q(`SELECT competencia AS id, RIGHT(competencia,2) || '/' || LEFT(competencia,4) AS nome,
+    ${campo} AS qtd FROM recorte GROUP BY competencia ORDER BY competencia`);
+  return {
+    cartoes:q(`SELECT SUM(quantidade) AS total, COUNT(DISTINCT CASE WHEN com_codigo THEN codigo END) AS distintos,
+      100 * SUM(CASE WHEN NOT com_codigo THEN quantidade ELSE 0 END) / NULLIF(SUM(quantidade),0) AS semSigtap,
+      SUM(CASE WHEN codigo='0301100039' THEN quantidade ELSE 0 END) AS pressao,
+      SUM(CASE WHEN codigo='0214010015' THEN quantidade ELSE 0 END) AS glicemia,
+      SUM(CASE WHEN codigo='0201020033' THEN quantidade ELSE 0 END) AS citopatologico FROM recorte`),
+    hierarquia:q(`SELECT grupo, subgrupo, codigo, procedimento, SUM(quantidade) AS qtd
+      FROM recorte GROUP BY ALL`),
+    distintos:serie('COUNT(DISTINCT CASE WHEN com_codigo THEN codigo END)'),
+    grupos:q(`SELECT competencia AS id, RIGHT(competencia,2) || '/' || LEFT(competencia,4) AS nome,
+      grupo, SUM(quantidade) AS qtd FROM recorte GROUP BY competencia, grupo ORDER BY competencia, grupo`),
+    acompanhados:q(`SELECT competencia AS id, RIGHT(competencia,2) || '/' || LEFT(competencia,4) AS nome,
+      SUM(CASE WHEN codigo='0301100039' THEN quantidade ELSE 0 END) AS pressao,
+      SUM(CASE WHEN codigo='0214010015' THEN quantidade ELSE 0 END) AS glicemia,
+      SUM(CASE WHEN codigo='0201020033' THEN quantidade ELSE 0 END) AS citopatologico
+      FROM recorte GROUP BY competencia ORDER BY competencia`),
+    comparativo:q(`, contexto AS (SELECT MAX(competencia) AS mes FROM recorte),
+      totais AS (SELECT codigo, procedimento, grupo,
+        SUM(quantidade) FILTER (WHERE competencia=(SELECT mes FROM contexto)) AS ultimo,
+        SUM(quantidade) FILTER (WHERE competencia=strftime(strptime((SELECT mes FROM contexto),'%Y%m') - INTERVAL '1 month','%Y%m')) AS anterior,
+        SUM(quantidade) FILTER (WHERE competencia BETWEEN strftime(strptime((SELECT mes FROM contexto),'%Y%m') - INTERVAL '11 months','%Y%m') AND (SELECT mes FROM contexto)) AS total
+        FROM aps_procedimentos GROUP BY ALL)
+      SELECT codigo, procedimento, grupo, COALESCE(ultimo,0) AS ultimo,
+        COALESCE(anterior,0) AS anterior,
+        CASE WHEN anterior>0 THEN 100.0*(COALESCE(ultimo,0)-anterior)/anterior END AS variacao,
+        ROUND(COALESCE(total,0)/12.0,1) AS media, COALESCE(total,0) AS total
+      FROM totais WHERE ultimo IS NOT NULL OR anterior IS NOT NULL ORDER BY ultimo DESC, procedimento`)
+  };
+}
