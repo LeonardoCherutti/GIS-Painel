@@ -66,3 +66,11 @@ body.bi-aberto main#app{width:100%;max-width:none;padding:0}
   .bi-select[open]>.bi-opcoes{animation:bi-entrada 150ms ease-out}
   .bi button,.bi summary{transition:background-color 160ms ease,color 160ms ease,border-color 160ms ease}
 }
+
+.bi-controles{margin:1.2rem 0}
+.bi-abrir-filtros{font-size:.9rem}
+.bi-controles .bi-filtros{margin:.7rem 0 0;justify-content:flex-start}
+.bi-controles .bi-chips{display:inline-flex;margin:0 0 0 .65rem;vertical-align:middle}
+.bi-controles .bi-limpar{padding:.4rem .6rem}
+.bi-abrir-filtros{width:38px;height:38px;justify-content:center;padding:0;color:var(--accent)}
+.bi-abrir-filtros svg{width:19px;height:19px;stroke:currentColor}

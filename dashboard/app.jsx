@@ -38,7 +38,7 @@ function Menu({ titulo, resumo, children }) {
 const kpis=[['qtd','Procedimentos ambulatoriais MAC aprovados'],['valor','Valor aprovado da produção ambulatorial MAC','moeda'],['taxa','Taxa de aprovação da produção ambulatorial','taxa'],['glosa','Valor ambulatorial não aprovado (glosa)','moeda'],['oci','Procedimentos de Ofertas de Cuidados Integrados (OCI) aprovados']];
 function Painel({estudo,caminho}){
   const [fonte,setFonte]=useState(null),[resultado,setResultado]=useState(null),[erro,setErro]=useState(''),[progresso,status]=useState('Lendo o manifesto…'),[vez,repetir]=useState(0);
-  const [filtros,setFiltros]=useState(inicial),[ocupado,ocupadoEm]=useState(false);
+  const [filtros,setFiltros]=useState(inicial),[ocupado,ocupadoEm]=useState(false),[filtrosAbertos,abrirFiltros]=useState(false);
   useEffect(()=>{const ctrl=new AbortController();let dados;
     abrirDados(caminho,estudo.id,ctrl.signal,status).then(d=>{dados=d;if(ctrl.signal.aborted)d.fechar();else setFonte(d);}).catch(e=>{if(!ctrl.signal.aborted)setErro(e.message);});
     return ()=>{ctrl.abort();dados?.fechar();};
@@ -48,13 +48,13 @@ function Painel({estudo,caminho}){
     return ()=>{ativo=false;};
   },[fonte,filtros]);
   const mudar=(key,id)=>setFiltros(f=>({...f,[key]:alternar(f[key],id)}));
-  const limpar=()=>setFiltros(inicial);
+  const limpar=()=>{setFiltros(inicial);abrirFiltros(false);};
   const nivel=filtros.subgrupo.length?'procedimento':filtros.grupo.length?'subgrupo':'grupo';
   const subir=()=>setFiltros(f=>({...f,...(f.subgrupo.length?{}:{grupo:[]}),subgrupo:[],procedimento:[]}));
   const ativos=Object.entries(filtros).flatMap(([key,lista])=>lista.map(id=>({key,id,titulo:fonte?.opcoes[key]?.find(x=>x[0]===id)?.[1]||id})));
   function linkPagina(id){const url=new URL(estudo.link);url.searchParams.set('pageName',id);return url.href;}
   const e=resultado;
-  const referencia = fonte && mes(filtros.meses.length ? [...filtros.meses].sort().at(-1) : fonte.manifesto.janela_sia[1]);
+  const referencia = fonte && (filtros.meses.length ? [...filtros.meses].sort() : fonte.manifesto.janela_sia).map(mes).join(' – ');
   return <article className="bi">
     <div className="bi-heading">
       <div><div className="eyebrow">Monitoramento · SIA/SUS</div><h1>Produção ambulatorial</h1>
@@ -64,16 +64,28 @@ function Painel({estudo,caminho}){
         : <a key={id} href={linkPagina(id)} target="_blank" rel="noopener">{nome}</a>)}</Menu>
         <a className="btn" href={estudo.link} target="_blank" rel="noopener">Relatório completo no Power BI</a></div>}
     </div>
-    {fonte && <div className="bi-filtros">
-      {Object.entries(chaves).map(([key,titulo]) => <Menu key={key} titulo={key === 'meses' ? 'Competência' : titulo} resumo={filtros[key].length || 'Todos'}>
-        {fonte.opcoes[key].map(([id,texto]) => <label key={id}><input type="checkbox" checked={filtros[key].includes(id)} onChange={() => mudar(key,id)}/>{texto}</label>)}
-      </Menu>)}
-      <button className="bi-limpar" onClick={limpar}>Limpar filtros</button>
+    {fonte && <div className="bi-controles">
+      <button className="bi-abrir-filtros btn" aria-label={filtrosAbertos ? "Fechar filtros" : "Abrir filtros"} title="Filtros" aria-expanded={filtrosAbertos} aria-controls="filtros-do-painel"
+        onClick={() => abrirFiltros(aberto => !aberto)}><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5h16l-6.5 7.5V19l-3 1v-7.5L4 5Z"/></svg></button>
+      {ativos.length > 0 && <div className="bi-chips">{ativos.map(x => <button key={x.key+x.id}
+        aria-label={'Remover filtro ' + x.titulo}
+        onClick={() => x.key === 'grupo'
+          ? setFiltros(f => ({...f,grupo:[],subgrupo:[],procedimento:[]}))
+          : x.key === 'subgrupo'
+            ? setFiltros(f => ({...f,subgrupo:[],procedimento:[]}))
+            : mudar(x.key,x.id)}>{x.titulo} ×</button>)}
+        <button className="bi-limpar" onClick={limpar}>Remover filtros</button></div>}
+      {filtrosAbertos && <div className="bi-filtros" id="filtros-do-painel">
+        {Object.entries(chaves).map(([key,titulo]) => <Menu key={key}
+          titulo={key === 'meses' ? 'Competência' : titulo} resumo={filtros[key].length || 'Todos'}>
+          {fonte.opcoes[key].map(([id,texto]) => <label key={id}><input type="checkbox"
+            checked={filtros[key].includes(id)} onChange={() => mudar(key,id)}/>{texto}</label>)}
+        </Menu>)}
+      </div>}
     </div>}
-    {ativos.length>0&&<div className="bi-chips">{ativos.map(x=><button key={x.key+x.id} onClick={()=>x.key==='grupo'?setFiltros(f=>({...f,grupo:[],subgrupo:[],procedimento:[]})):x.key==='subgrupo'?setFiltros(f=>({...f,subgrupo:[],procedimento:[]})):mudar(x.key,x.id)}>{x.titulo} ×</button>)}</div>}
     {erro?<div role="alert">Falha ao abrir o painel. <button onClick={()=>{setFonte(null);setResultado(null);setErro('');repetir(v=>v+1);}}>Tentar novamente</button></div>:!e?<p role="status">{fonte?'Calculando indicadores…':progresso}</p>:
     <div aria-busy={ocupado}><div className="bi-cards">{kpis.map(([key,label,tipo]) => <div key={key} className="bi-box">
-      <span>{label}</span><strong>{fmt(e.cartoes[0][key],tipo)}</strong><small>Competência {referencia}</small>
+      <span>{label}</span><strong>{fmt(e.cartoes[0][key],tipo)}</strong><small>Período {referencia}</small>
     </div>)}</div>
     <div className="bi-grids">
     <Grafico inicial="qtd" tipo="linha" classe="bi-full bi-line"

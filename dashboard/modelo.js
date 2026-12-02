@@ -28,11 +28,10 @@ export function consultas(filtros) {
     return consulta('SELECT ' + campo + ' AS nome, SUM(valor) AS valor, SUM(quantidade) AS qtd FROM recorte' + janela + ' GROUP BY 1');
   }
   const nivel = filtros.subgrupo.length ? 'procedimento' : filtros.grupo.length ? 'subgrupo' : 'grupo';
-  // Os cartões de resumo usam a última competência da janela selecionada. Um mês sem registro fica vazio.
+  // Os cartões agregam todo o recorte selecionado, inclusive os meses sem produção.
   const cartoes = consulta('SELECT ' + quantidadeMac + ' AS qtd, ' + valorMac + ' AS valor, ' +
     '100 * SUM(valor) / NULLIF(SUM(apresentado), 0) AS taxa, SUM(apresentado) - SUM(valor) AS glosa, ' +
-    'SUM(CASE WHEN oci THEN quantidade ELSE 0 END) AS oci FROM recorte WHERE competencia = (SELECT MAX(competencia) FROM serie' + periodo.sql + ')');
-  cartoes.parametros = [...recorte.parametros, ...periodo.parametros];
+    'SUM(CASE WHEN oci THEN quantidade ELSE 0 END) AS oci FROM recorte');
   const linhas = consulta('SELECT s.competencia AS id, s.rotulo AS nome, m.qtd, m.valor FROM (SELECT * FROM serie' + periodo.sql +
     ') s LEFT JOIN (SELECT competencia, ' + quantidadeMac + ' AS qtd, ' + valorMac + ' AS valor FROM recorte GROUP BY 1) m USING (competencia) ORDER BY 1');
   linhas.parametros = [...recorte.parametros, ...periodo.parametros];
