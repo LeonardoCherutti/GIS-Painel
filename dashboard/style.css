@@ -36,6 +36,11 @@ body.bi-aberto main#app{width:100%;max-width:none;padding:0}
 .bi-panel-alerts table,.bi-panel-indicators table{min-width:980px;font-size:.8rem}
 .bi-panel-alerts th,.bi-panel-alerts td,.bi-panel-indicators th,.bi-panel-indicators td{text-align:left;padding:.45rem .5rem}
 .bi-panel-alerts td:last-child,.bi-panel-indicators td:nth-child(n+3){white-space:nowrap}
+.bi-panel-indicators .bi-variacao-alta{color:light-dark(#18794f,#75d4a4);font-weight:650}
+.bi-panel-indicators .bi-variacao-leve{color:light-dark(#946800,#f0cb67);font-weight:600}
+.bi-panel-indicators .bi-variacao-queda{color:var(--c-alerta);font-weight:650}
+.bi-panel-indicators .bi-variacao-estavel{color:var(--ink-2)}
+.bi-panel-indicators .bi-sem-dado{opacity:.48}
 .bi-panel-empty{padding:1rem;border:1px dashed var(--line);border-radius:10px;color:var(--ink-2);font-size:.9rem}
 .bi-cards-finance strong{font-size:clamp(1rem,1.45vw,1.85rem);overflow-wrap:normal;white-space:nowrap}
 @container (max-width:1000px){.bi-cards-finance{grid-template-columns:repeat(2,minmax(0,1fr))}.bi-cards-finance strong{font-size:clamp(1.25rem,2.7vw,2rem)}}

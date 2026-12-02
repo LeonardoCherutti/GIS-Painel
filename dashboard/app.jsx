@@ -21,6 +21,17 @@ const alternar=(itens,id)=>itens.includes(id)?itens.filter(x=>x!==id):[...itens,
 const mes = competencia => competencia.slice(4) + '/' + competencia.slice(0, 4);
 const fmtPainel = (valor, unidade) => valor == null ? 'Sem dado' : unidade === 'moeda' ? fmt(valor,'moeda') :
   unidade === 'taxa' ? fmt(valor,'taxa') : unidade === 'dias' ? fmt(valor,'dias') : fmt(valor);
+const unidadeValor = unidade => unidade==='moeda' ? 'Valor monetário em reais (R$).' : unidade==='taxa' ? 'Taxa expressa em percentual (%).' : unidade==='dias' ? 'Tempo médio expresso em dias.' : 'Quantidade absoluta do indicador.';
+const unidadeVariacao = unidade => unidade==='taxa'
+  ? 'p.p. significa pontos percentuais: diferença direta entre duas taxas. Exemplo: de 10% para 8% = -2 p.p. Isso não é uma variação relativa de -2%.'
+  : 'Variação percentual em relação ao valor do período de comparação.';
+const classeVariacao = (valor, unidade) => {
+  if (valor == null) return 'bi-sem-dado';
+  if (valor > 0) return 'bi-variacao-alta';
+  if (valor === 0) return 'bi-variacao-estavel';
+  return Math.abs(valor) >= (unidade==='taxa' ? 3 : 10) ? 'bi-variacao-queda' : 'bi-variacao-leve';
+};
+const classeTendencia = tendencia => tendencia==='Em alta' ? 'bi-variacao-alta' : tendencia==='Em queda' ? 'bi-variacao-queda' : tendencia==='Estável' ? 'bi-variacao-estavel' : 'bi-sem-dado';
 
 function PainelExecutivo({dados, estudo}) {
   const grupos = new Map();
@@ -64,12 +75,15 @@ function PainelExecutivo({dados, estudo}) {
         </tbody></table></div> : <div className="bi-panel-empty">Não há alertas estruturados disponíveis para esta tela na base publicada.</div>}
       </section>
       <section className="bi-box bi-full bi-panel-indicators"><h2>Quadro de indicadores</h2>
-        <p>Último valor disponível, variações calculadas quando há série comparável e média das competências disponíveis. Metas não fornecidas aparecem como “Sem dado”.</p>
+        <p>Último valor disponível, variações calculadas quando há série comparável e média das competências disponíveis. Metas não cadastradas aparecem como “Sem meta”.</p>
         <div className="bi-table-scroll"><table><thead><tr><th>Pilar</th><th>Indicador</th><th>Último mês</th><th>Valor</th><th>Var. mensal</th><th>Var. em 12 meses</th><th>Média 12 meses</th><th>Tendência</th><th>Avaliação</th><th>Meta definida</th><th>Situação da meta</th></tr></thead><tbody>
-          {linhas.map((x,i)=><tr key={i}><td>{x.pilar}</td><td>{x.indicador}</td><td>{mes(x.competencia)}</td><td>{fmtPainel(x.valor,x.unidade)}</td>
-            <td>{x.mensal==null?'—':x.unidade==='taxa'?`${x.mensal>0?'+':''}${Number(x.mensal).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})} p.p.`:fmt(x.mensal,'taxa')}</td>
-            <td>{x.anual==null?'—':x.unidade==='taxa'?`${x.anual>0?'+':''}${Number(x.anual).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})} p.p.`:fmt(x.anual,'taxa')}</td>
-            <td>{fmtPainel(x.media,x.unidade)}</td><td>{x.tendencia}</td><td>Sem parâmetro cadastrado</td><td>Sem dado</td><td>Sem dado</td></tr>)}
+          {linhas.map((x,i)=><tr key={i}><td>{x.pilar}</td><td>{x.indicador}</td><td>{mes(x.competencia)}</td>
+            <td className={x.valor==null?'bi-sem-dado':''} title={unidadeValor(x.unidade)}>{fmtPainel(x.valor,x.unidade)}</td>
+            <td className={classeVariacao(x.mensal,x.unidade)} title={unidadeVariacao(x.unidade)}>{x.mensal==null?'—':x.unidade==='taxa'?`${x.mensal>0?'+':''}${Number(x.mensal).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})} p.p.`:fmt(x.mensal,'taxa')}</td>
+            <td className={classeVariacao(x.anual,x.unidade)} title={unidadeVariacao(x.unidade)}>{x.anual==null?'—':x.unidade==='taxa'?`${x.anual>0?'+':''}${Number(x.anual).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})} p.p.`:fmt(x.anual,'taxa')}</td>
+            <td className={x.media==null?'bi-sem-dado':''} title={`Média aritmética dos valores disponíveis na janela de 12 meses. ${unidadeValor(x.unidade)}`}>{fmtPainel(x.media,x.unidade)}</td>
+            <td className={classeTendencia(x.tendencia)} title="Tendência baseada na variação mensal: alta acima de 1, queda abaixo de -1 e estável entre esses limites.">{x.tendencia}</td>
+            <td className="bi-sem-dado">Sem parâmetro cadastrado</td><td className="bi-sem-dado">Sem meta</td><td></td></tr>)}
         </tbody></table></div>
       </section>
     </div>
