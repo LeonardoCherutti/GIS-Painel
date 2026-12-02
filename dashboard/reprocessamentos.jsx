@@ -3,9 +3,8 @@ import { fmt } from './graficos.jsx';
 import { PaginasRelatorio } from './pages-menu.jsx';
 
 function CartoesReprocessamento({resumo}){
-  const temResumo=!!resumo&&Object.keys(resumo).length>0;
-  const rejeitadas=temResumo?Number(resumo.rejeitadas):null;
-  const valor=temResumo?Number(resumo.valor_rejeitado):null;
+  const rejeitadas=resumo?.rejeitadas==null?null:Number(resumo.rejeitadas);
+  const valor=resumo?.valor_rejeitado==null?null:Number(resumo.valor_rejeitado);
   const cards=[
     [rejeitadas==null?'Sem dado':fmt(rejeitadas),'AIH rejeitadas','bi-reprocess-card'],
     ['Sem dado','Taxa de reprocessamento','bi-reprocess-card bi-reprocess-alert'],
@@ -16,9 +15,9 @@ function CartoesReprocessamento({resumo}){
 }
 
 function Distribuicao({resumo}){
-  const total=resumo?.aprovadas==null?null:Number(resumo.aprovadas)+(Number(resumo.rejeitadas)||0);
+  const total=resumo?.aprovadas==null||resumo?.rejeitadas==null?null:Number(resumo.aprovadas)+Number(resumo.rejeitadas);
   return <div className="bi-reprocess-total"><strong>{total==null?'Sem dado':fmt(total)}</strong>
-    <span>{total==null?'Não há dados de AIH para o recorte selecionado.':'AIHs aprovadas ou rejeitadas no período consultado.'}</span>
+    <span>{total==null?'A base publicada não permite calcular o total para o período.':'AIHs aprovadas ou rejeitadas no período consultado.'}</span>
     <div className="bi-panel-empty">A base publicada não contém o estado do reprocessamento. A distribuição entre “reprocessada” e “não reprocessada” não pode ser calculada.</div></div>;
 }
 
@@ -35,7 +34,7 @@ export function TelaReprocessamentos({estudo,dados,meses=[]}){
     <div className="bi-grids bi-reprocess-grid">
       <section className="bi-box bi-reprocess-errors"><h2>Erros mais frequentes</h2><p>Erros das AIH rejeitadas com alta nos últimos seis meses.</p>
         {rejeitadas.length ? <div className="bi-panel-empty">A base não traz descrição dos erros de rejeição; o arquivo publicado contém apenas totais por competência, estabelecimento e financiamento.</div>
-          : <div className="bi-reprocess-empty">Não há AIHs rejeitadas na janela disponível.</div>}
+          : <div className="bi-reprocess-empty">Sem registros de rejeição na janela consultada. A base atual não permite distinguir ausência real de rejeições de ausência de carga dessa fonte.</div>}
       </section>
       <section className="bi-box bi-reprocess-status"><h2>Situação geral do processamento das AIHs</h2><p>Distribuição entre AIHs reprocessadas e não reprocessadas.</p>
         <Distribuicao resumo={resumo}/>
