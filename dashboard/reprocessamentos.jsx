@@ -3,20 +3,23 @@ import { fmt } from './graficos.jsx';
 import { PaginasRelatorio } from './pages-menu.jsx';
 
 function CartoesReprocessamento({resumo}){
-  const rejeitadas=Number(resumo?.rejeitadas)||0,valor=Number(resumo?.valor_rejeitado)||0;
+  const temResumo=!!resumo&&Object.keys(resumo).length>0;
+  const rejeitadas=temResumo?Number(resumo.rejeitadas):null;
+  const valor=temResumo?Number(resumo.valor_rejeitado):null;
   const cards=[
-    [fmt(rejeitadas),'AIH rejeitadas','bi-reprocess-card'],
+    [rejeitadas==null?'Sem dado':fmt(rejeitadas),'AIH rejeitadas','bi-reprocess-card'],
     ['Sem dado','Taxa de reprocessamento','bi-reprocess-card bi-reprocess-alert'],
-    [fmt(valor,'moeda'),'Valor rejeitado','bi-reprocess-card'],
-    [rejeitadas===0?fmt(0,'moeda'):'Sem dado','Diferença geral','bi-reprocess-card']
+    [valor==null?'Sem dado':fmt(valor,'moeda'),'Valor rejeitado','bi-reprocess-card'],
+    ['Sem dado','Diferença geral','bi-reprocess-card']
   ];
   return <div className="bi-cards bi-reprocess-cards">{cards.map(([valor,label,classe])=><div className={'bi-box '+classe} key={label}><strong>{valor}</strong><span>{label}</span></div>)}</div>;
 }
 
 function Distribuicao({resumo}){
-  const total=(Number(resumo?.aprovadas)||0)+(Number(resumo?.rejeitadas)||0);
-  return <div className="bi-reprocess-total"><div className="bi-reprocess-ring" aria-hidden="true"><div>{fmt(total)}<small>AIHs no recorte</small></div></div>
-    <span>A base não informa se as AIHs rejeitadas foram reprocessadas.</span></div>;
+  const total=resumo?.aprovadas==null?null:Number(resumo.aprovadas)+(Number(resumo.rejeitadas)||0);
+  return <div className="bi-reprocess-total"><strong>{total==null?'Sem dado':fmt(total)}</strong>
+    <span>{total==null?'Não há dados de AIH para o recorte selecionado.':'AIHs aprovadas ou rejeitadas no período consultado.'}</span>
+    <div className="bi-panel-empty">A base publicada não contém o estado do reprocessamento. A distribuição entre “reprocessada” e “não reprocessada” não pode ser calculada.</div></div>;
 }
 
 export function TelaReprocessamentos({estudo,dados,meses=[]}){
