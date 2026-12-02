@@ -19,7 +19,7 @@ const chavesFinanceiro = {meses:'Mês'};
 const chavesAPS = {meses:'Mês'};
 const chavesProcedimentosAPS = {meses:'Mês'};
 const alternar=(itens,id)=>itens.includes(id)?itens.filter(x=>x!==id):[...itens,id];
-const mes = competencia => competencia ? competencia.slice(4) + '/' + competencia.slice(0, 4) : '—';
+const mes = competencia => typeof competencia === 'string' && competencia.length >= 6 ? competencia.slice(4) + '/' + competencia.slice(0, 4) : '—';
 const fmtPainel = (valor, unidade) => valor == null ? 'Sem dado' : unidade === 'moeda' ? fmt(valor,'moeda') :
   unidade === 'taxa' ? fmt(valor,'taxa') : unidade === 'dias' ? fmt(valor,'dias') : fmt(valor);
 const unidadeValor = unidade => unidade==='moeda' ? 'Valor monetário em reais (R$).' : unidade==='taxa' ? 'Taxa expressa em percentual (%).' : unidade==='dias' ? 'Tempo médio expresso em dias.' : 'Quantidade absoluta do indicador.';
