@@ -61,7 +61,7 @@ Também existem --accent-2, --shadow e --shadow-h. O raio padrão --radius é 18
 
 ## Responsividade e acessibilidade
 
-Mantenha rótulos legíveis, foco visível, navegação por teclado e nomes acessíveis nos botões de ícone. Os controles recolhíveis expõem aria-expanded. Os cards de indicadores se adaptam à largura. No celular, a grade de gráficos vira uma coluna. Séries temporais extensas rolam horizontalmente dentro do card. Valide tema claro, escuro, desktop, móvel, dados ausentes e filtros.
+Mantenha rótulos legíveis, foco visível, navegação por teclado e nomes acessíveis nos botões de ícone. Os controles recolhíveis expõem aria-expanded. Os cards de indicadores se adaptam à largura. No celular, a grade de gráficos vira uma coluna. Séries temporais extensas rolam horizontalmente dentro do card. Gráficos de barras com muitas categorias mantêm cerca de 36 px por item e rolam verticalmente dentro do card. Valide tema claro, escuro, desktop, móvel, dados ausentes e filtros.
 
 ## Instrução para outra IA
 

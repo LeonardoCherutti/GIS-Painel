@@ -90,3 +90,6 @@ body.bi-aberto main#app{width:100%;max-width:none;padding:0}
 .bi-campo .bi-opcoes{position:relative;top:auto;left:auto;right:auto;min-width:0;width:100%;box-shadow:none;max-height:160px;margin:3px 0 0;border-radius:6px}
 .bi-limpar-modal{width:100%;margin-top:1.15rem;padding:.6rem;border-radius:8px;background:var(--surface-2);font-weight:650;font-size:.84rem;box-shadow:var(--shadow);color:var(--ink)}
 @media(max-width:760px){.bi-controles .bi-filtros{position:absolute;display:flex;grid-template-columns:none;max-width:calc(100vw - 32px)}}
+
+.bi-bar-scroll{width:100%;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable}
+.bi-bar-scroll>.bi-plot{height:100%;width:100%;flex:none}
