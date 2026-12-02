@@ -4,6 +4,9 @@ import { abrirDados, analisar } from './data.js';
 import { inicial } from './modelo.js';
 import { Grafico, fmt } from './graficos.jsx';
 import { paginas } from './paginas.js';
+import { rotasNativas, ordemInicio, PaginasRelatorio } from './pages-menu.jsx';
+import { TelaCNES } from './cnes.jsx';
+import { TelaReprocessamentos } from './reprocessamentos.jsx';
 import './style.css';
 
 const chaves = {meses:'Mês',unidades:'Estabelecimento',financiamento:'Financiamento',instrumento:'Instrumento de registro'};
@@ -12,11 +15,6 @@ const chavesRegional = {meses:'Mês'};
 const chavesFinanceiro = {meses:'Mês'};
 const chavesAPS = {meses:'Mês'};
 const chavesProcedimentosAPS = {meses:'Mês'};
-const rotasNativas = {'Painel':'/painel','Financiamento MAC':'/financeiro','Produção ambulatorial':'/ambulatorial',
-  'Produção hospitalar':'/hospitalar','Regionalização e acesso':'/regional','Atenção Primária':'/aps',
-  'Procedimentos da APS':'/aps-procedimentos'};
-const ordemInicio = ['Painel','Metas e problemas','Financiamento MAC','Produção ambulatorial',
-  'Produção hospitalar','Regionalização e acesso','Atenção Primária','Procedimentos da APS','CNES','Detalhe'];
 const alternar=(itens,id)=>itens.includes(id)?itens.filter(x=>x!==id):[...itens,id];
 const mes = competencia => competencia.slice(4) + '/' + competencia.slice(0, 4);
 const fmtPainel = (valor, unidade) => valor == null ? 'Sem dado' : unidade === 'moeda' ? fmt(valor,'moeda') :
@@ -184,43 +182,11 @@ function InicioMonitoramento({estudo,caminho}) {
   </section>;
 }
 
-function PaginasRelatorio({estudo,pagina}) {
-  const [aberto,setAberto]=useState(false),botao=useRef(null);
-  useEffect(()=>{
-    if(!aberto)return;
-    const fecharTeclado=e=>{if(e.key==='Escape'){setAberto(false);botao.current?.focus();}};
-    const overflow=document.body.style.overflow;
-    document.body.style.overflow='hidden';
-    document.addEventListener('keydown',fecharTeclado);
-    return()=>{document.body.style.overflow=overflow;document.removeEventListener('keydown',fecharTeclado);};
-  },[aberto]);
-  const atual=pagina==='painel'?'Painel':pagina==='financeiro'?'Financiamento MAC':pagina==='hospitalar'?'Produção hospitalar':pagina==='regional'?'Regionalização e acesso':pagina==='aps'?'Atenção Primária':pagina==='aps_procedimentos'?'Procedimentos da APS':'Produção ambulatorial';
-  return <>
-    <button ref={botao} className="bi-page-grid-button" type="button" aria-label="Abrir páginas do relatório" title="Páginas do relatório" aria-expanded={aberto}
-      onClick={()=>setAberto(true)}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="9.5" y="3" width="5" height="5" rx="1"/><rect x="16" y="3" width="5" height="5" rx="1"/><rect x="3" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><rect x="16" y="9.5" width="5" height="5" rx="1"/><rect x="3" y="16" width="5" height="5" rx="1"/><rect x="9.5" y="16" width="5" height="5" rx="1"/><rect x="16" y="16" width="5" height="5" rx="1"/></svg>
-    </button>
-    {aberto&&<div className="bi-page-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setAberto(false);}}>
-      <section className="bi-page-modal" role="dialog" aria-modal="true" aria-labelledby="bi-page-modal-title">
-        <div className="bi-page-modal-head"><h2 id="bi-page-modal-title">Páginas do relatório</h2>
-          <button type="button" className="bi-page-modal-close" aria-label="Fechar páginas do relatório" onClick={()=>{setAberto(false);botao.current?.focus();}}>×</button></div>
-        <nav className="bi-page-modal-grid" aria-label="Páginas do monitoramento">
-          {ordemInicio.map(nome=>{
-            const item=paginas.find(p=>p[0]===nome);if(!item)return null;
-            const [_,id]=item,nativa=Object.hasOwn(rotasNativas,nome);
-            const href=nativa?'#/mon/'+estudo.id+rotasNativas[nome]:estudo.link?(()=>{const url=new URL(estudo.link);url.searchParams.set('pageName',id);return url.href;})():null;
-            const props={className:'bi-inicio-tile bi-page-modal-tile'+(nome===atual?' atual':''),key:id,'aria-current':nome===atual?'page':undefined,onClick:()=>setAberto(false)};
-            return href?<a {...props} href={href} target={nativa?undefined:'_blank'} rel={nativa?undefined:'noopener'}>{nome}</a>:<span {...props} aria-disabled="true">{nome}</span>;
-          })}
-        </nav>
-      </section>
-    </div>}
-  </>;
-}
-
 function Painel({estudo,caminho,pagina}){
   const inicio = pagina === 'inicio';
   const monitoramento = pagina === 'painel';
+  const cnes = pagina === 'cnes';
+  const reprocessamentos = pagina === 'reprocessamentos';
   const hospitalar = pagina === 'hospitalar';
   const regional = pagina === 'regional';
   const financeiro = pagina === 'financeiro';
@@ -248,14 +214,14 @@ function Painel({estudo,caminho,pagina}){
   }, [filtrosAbertos]);
 
   useEffect(()=>{const ctrl=new AbortController();let dados;
-    if(inicio)return;
+    if(inicio||cnes||reprocessamentos)return;
     abrirDados(caminho,estudo.id,ctrl.signal,status).then(d=>{dados=d;if(ctrl.signal.aborted)d.fechar();else setFonte(d);}).catch(e=>{if(!ctrl.signal.aborted)setErro(e.message);});
     return ()=>{ctrl.abort();dados?.fechar();};
-  },[vez,caminho,estudo.id,inicio]);
-  useEffect(()=>{if(!fonte||inicio)return;let ativo=true;ocupadoEm(true);
+  },[vez,caminho,estudo.id,inicio,cnes,reprocessamentos]);
+  useEffect(()=>{if(!fonte||inicio||cnes||reprocessamentos)return;let ativo=true;ocupadoEm(true);
     analisar(fonte.con,filtros,pagina).then(r=>{if(ativo){setResultado(r);ocupadoEm(false);}}).catch(e=>{if(ativo)setErro(e.message);});
     return ()=>{ativo=false;};
-  },[fonte,filtros,pagina,inicio]);
+  },[fonte,filtros,pagina,inicio,cnes,reprocessamentos]);
   const mudar=(key,id)=>setFiltros(f=>({...f,[key]:alternar(f[key],id)}));
   const limpar=()=>{setFiltros(inicial);abrirFiltros(false);};
   const nivel=filtros.subgrupo.length?'procedimento':filtros.grupo.length?'subgrupo':'grupo';
@@ -267,6 +233,8 @@ function Painel({estudo,caminho,pagina}){
        (apsProcedimentos ? fonte.opcoes.apsProcedimentos : aps ? fonte.opcoes.aps : fonte.opcoes.financas).at(-1)[0]]
     : fonte.manifesto[hospitalar || regional ? 'janela_sih' : 'janela_sia']).map(mes).join(' – ');
   if(inicio)return <article className="bi"><InicioMonitoramento estudo={estudo} caminho={caminho}/></article>;
+  if(cnes)return <article className="bi"><TelaCNES estudo={estudo}/></article>;
+  if(reprocessamentos)return <article className="bi"><TelaReprocessamentos estudo={estudo}/></article>;
   return <article className="bi">
     <div className="bi-heading">
       <div><div className="eyebrow">Monitoramento · {monitoramento ? 'SIA/SIH · CNES · SIAPS · SISAB' : apsProcedimentos ? 'APS · SIAPS · SIGTAP' : aps ? 'APS · SIAPS · SISAB' : financeiro ? 'SISMAC · SIA/SIH · FNS' : regional ? 'SIH/SUS e SIA/SUS' : hospitalar ? 'SIH/SUS' : 'SIA/SUS'}</div><h1>{monitoramento ? 'Painel de monitoramento' : apsProcedimentos ? 'Procedimentos da Atenção Primária (SIGTAP)' : aps ? 'Atenção Primária à Saúde' : financeiro ? 'Financiamento e teto MAC' : regional ? 'Regionalização e acesso' : 'Produção ' + (hospitalar ? 'hospitalar' : 'ambulatorial')}</h1>
@@ -466,6 +434,6 @@ function Painel({estudo,caminho,pagina}){
 export function montar(alvo,estudo,caminho){
   if(!document.querySelector('link[data-painel-css]')){const link=document.createElement('link');link.rel='stylesheet';link.href=new URL('./app.css',import.meta.url);link.dataset.painelCss='';document.head.append(link);}
   const subtela = location.hash.split('/')[3];
-  const pagina = !subtela || subtela === 'inicio' ? 'inicio' : subtela === 'painel' ? 'painel' : subtela === 'aps-procedimentos' ? 'aps_procedimentos' : subtela === 'aps' ? 'aps' : subtela === 'financeiro' ? 'financeiro' : subtela === 'regional' ? 'regional' : subtela === 'hospitalar' ? 'hospitalar' : 'ambulatorial';
+  const pagina = !subtela || subtela === 'inicio' ? 'inicio' : subtela === 'painel' ? 'painel' : subtela === 'aps-procedimentos' ? 'aps_procedimentos' : subtela === 'aps' ? 'aps' : subtela === 'financeiro' ? 'financeiro' : subtela === 'regional' ? 'regional' : subtela === 'hospitalar' ? 'hospitalar' : subtela === 'cnes' ? 'cnes' : subtela === 'reprocessamentos' ? 'reprocessamentos' : 'ambulatorial';
   document.body.classList.add('bi-aberto');const root=createRoot(alvo);root.render(<Painel estudo={estudo} caminho={caminho} pagina={pagina}/>);return ()=>{document.body.classList.remove('bi-aberto');root.unmount();};
 }
