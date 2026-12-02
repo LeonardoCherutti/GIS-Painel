@@ -7,6 +7,7 @@ import { paginas } from './paginas.js';
 import { rotasNativas, ordemInicio, PaginasRelatorio } from './pages-menu.jsx';
 import { TelaCNES } from './cnes.jsx';
 import { TelaReprocessamentos } from './reprocessamentos.jsx';
+import { TelaDetalhe } from './detalhe.jsx';
 import './style.css';
 
 const chaves = {meses:'Mês',unidades:'Estabelecimento',financiamento:'Financiamento',instrumento:'Instrumento de registro'};
@@ -187,6 +188,7 @@ function Painel({estudo,caminho,pagina}){
   const monitoramento = pagina === 'painel';
   const cnes = pagina === 'cnes';
   const reprocessamentos = pagina === 'reprocessamentos';
+  const detalhe = pagina === 'detalhe';
   const hospitalar = pagina === 'hospitalar';
   const regional = pagina === 'regional';
   const financeiro = pagina === 'financeiro';
@@ -214,14 +216,14 @@ function Painel({estudo,caminho,pagina}){
   }, [filtrosAbertos]);
 
   useEffect(()=>{const ctrl=new AbortController();let dados;
-    if(inicio||cnes||reprocessamentos)return;
+    if(inicio||cnes)return;
     abrirDados(caminho,estudo.id,ctrl.signal,status).then(d=>{dados=d;if(ctrl.signal.aborted)d.fechar();else setFonte(d);}).catch(e=>{if(!ctrl.signal.aborted)setErro(e.message);});
     return ()=>{ctrl.abort();dados?.fechar();};
-  },[vez,caminho,estudo.id,inicio,cnes,reprocessamentos]);
-  useEffect(()=>{if(!fonte||inicio||cnes||reprocessamentos)return;let ativo=true;ocupadoEm(true);
+  },[vez,caminho,estudo.id,inicio,cnes]);
+  useEffect(()=>{if(!fonte||inicio||cnes)return;let ativo=true;ocupadoEm(true);
     analisar(fonte.con,filtros,pagina).then(r=>{if(ativo){setResultado(r);ocupadoEm(false);}}).catch(e=>{if(ativo)setErro(e.message);});
     return ()=>{ativo=false;};
-  },[fonte,filtros,pagina,inicio,cnes,reprocessamentos]);
+  },[fonte,filtros,pagina,inicio,cnes]);
   const mudar=(key,id)=>setFiltros(f=>({...f,[key]:alternar(f[key],id)}));
   const limpar=()=>{setFiltros(inicial);abrirFiltros(false);};
   const nivel=filtros.subgrupo.length?'procedimento':filtros.grupo.length?'subgrupo':'grupo';
@@ -234,7 +236,10 @@ function Painel({estudo,caminho,pagina}){
     : fonte.manifesto[hospitalar || regional ? 'janela_sih' : 'janela_sia']).map(mes).join(' – ');
   if(inicio)return <article className="bi"><InicioMonitoramento estudo={estudo} caminho={caminho}/></article>;
   if(cnes)return <article className="bi"><TelaCNES estudo={estudo}/></article>;
-  if(reprocessamentos)return <article className="bi"><TelaReprocessamentos estudo={estudo}/></article>;
+  if(erro)return <article className="bi"><div role="alert">Falha ao abrir o painel. <button onClick={()=>{setFonte(null);setResultado(null);setErro('');repetir(v=>v+1);}}>Tentar novamente</button></div></article>;
+  if(reprocessamentos||detalhe)return <article className="bi">{e ? (reprocessamentos
+    ? <TelaReprocessamentos estudo={estudo} dados={e} meses={fonte?.opcoes?.meses||[]}/>
+    : <TelaDetalhe estudo={estudo} dados={e}/>) : <p role="status">{fonte?'Calculando indicadores…':progresso}</p>}</article>;
   return <article className="bi">
     <div className="bi-heading">
       <div><div className="eyebrow">Monitoramento · {monitoramento ? 'SIA/SIH · CNES · SIAPS · SISAB' : apsProcedimentos ? 'APS · SIAPS · SIGTAP' : aps ? 'APS · SIAPS · SISAB' : financeiro ? 'SISMAC · SIA/SIH · FNS' : regional ? 'SIH/SUS e SIA/SUS' : hospitalar ? 'SIH/SUS' : 'SIA/SUS'}</div><h1>{monitoramento ? 'Painel de monitoramento' : apsProcedimentos ? 'Procedimentos da Atenção Primária (SIGTAP)' : aps ? 'Atenção Primária à Saúde' : financeiro ? 'Financiamento e teto MAC' : regional ? 'Regionalização e acesso' : 'Produção ' + (hospitalar ? 'hospitalar' : 'ambulatorial')}</h1>
@@ -434,6 +439,6 @@ function Painel({estudo,caminho,pagina}){
 export function montar(alvo,estudo,caminho){
   if(!document.querySelector('link[data-painel-css]')){const link=document.createElement('link');link.rel='stylesheet';link.href=new URL('./app.css',import.meta.url);link.dataset.painelCss='';document.head.append(link);}
   const subtela = location.hash.split('/')[3];
-  const pagina = !subtela || subtela === 'inicio' ? 'inicio' : subtela === 'painel' ? 'painel' : subtela === 'aps-procedimentos' ? 'aps_procedimentos' : subtela === 'aps' ? 'aps' : subtela === 'financeiro' ? 'financeiro' : subtela === 'regional' ? 'regional' : subtela === 'hospitalar' ? 'hospitalar' : subtela === 'cnes' ? 'cnes' : subtela === 'reprocessamentos' ? 'reprocessamentos' : 'ambulatorial';
+  const pagina = !subtela || subtela === 'inicio' ? 'inicio' : subtela === 'painel' ? 'painel' : subtela === 'aps-procedimentos' ? 'aps_procedimentos' : subtela === 'aps' ? 'aps' : subtela === 'financeiro' ? 'financeiro' : subtela === 'regional' ? 'regional' : subtela === 'hospitalar' ? 'hospitalar' : subtela === 'cnes' ? 'cnes' : subtela === 'reprocessamentos' ? 'reprocessamentos' : subtela === 'detalhe' ? 'detalhe' : 'ambulatorial';
   document.body.classList.add('bi-aberto');const root=createRoot(alvo);root.render(<Painel estudo={estudo} caminho={caminho} pagina={pagina}/>);return ()=>{document.body.classList.remove('bi-aberto');root.unmount();};
 }
