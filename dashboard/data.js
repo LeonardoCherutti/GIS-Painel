@@ -1,4 +1,4 @@
-import { consultas, consultasHospital } from './modelo.js';
+import { consultas, consultasHospital, consultasRegional } from './modelo.js';
 import { AsyncDuckDB, VoidLogger } from '@duckdb/duckdb-wasm';
 
 async function buscar(url, opcoes) {
@@ -31,7 +31,7 @@ export async function abrirDados(caminho, estudo, signal, progresso) {
     progresso('Carregando o leitor Parquet…');
     await con.query('LOAD parquet');
     progresso('Conferindo os arquivos de produção…');
-    for (const nome of ['producao', 'serie', 'hospital', 'rejeitadas']) {
+    for (const nome of ['producao', 'serie', 'hospital', 'rejeitadas', 'fluxo', 'alertas_regional']) {
       const arquivo = manifesto.tabelas[nome];
       const alvo = new URL(manifesto.versao + '/' + arquivo.arquivo, url);
       const buffer = await (await buscar(alvo, { signal })).arrayBuffer();
@@ -72,7 +72,8 @@ async function consultar(con, sql, parametros) {
 
 export async function analisar(con, filtros, pagina = 'ambulatorial') {
   const resultado = {};
-  const consultasPagina = pagina === 'hospitalar' ? consultasHospital(filtros) : consultas(filtros);
+  const consultasPagina = pagina === 'regional' ? consultasRegional(filtros) :
+    pagina === 'hospitalar' ? consultasHospital(filtros) : consultas(filtros);
   for (const [nome, { sql, parametros }] of Object.entries(consultasPagina)) {
     resultado[nome] = await consultar(con, sql, parametros);
   }

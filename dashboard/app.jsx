@@ -8,6 +8,7 @@ import './style.css';
 
 const chaves = {meses:'Mês',unidades:'Estabelecimento',financiamento:'Financiamento',instrumento:'Instrumento de registro'};
 const chavesHospital = {meses:'Mês',unidades:'Hospital',financiamento:'Financiamento',especialidade:'Especialidade',carater:'Caráter da internação'};
+const chavesRegional = {meses:'Mês'};
 const alternar=(itens,id)=>itens.includes(id)?itens.filter(x=>x!==id):[...itens,id];
 const mes = competencia => competencia.slice(4) + '/' + competencia.slice(0, 4);
 
@@ -38,8 +39,10 @@ function Menu({ titulo, resumo, children }) {
 }
 const kpis=[['qtd','Procedimentos ambulatoriais MAC aprovados'],['valor','Valor aprovado da produção ambulatorial MAC','moeda'],['taxa','Taxa de aprovação da produção ambulatorial','taxa'],['glosa','Valor ambulatorial não aprovado (glosa)','moeda'],['oci','Procedimentos de Ofertas de Cuidados Integrados (OCI) aprovados']];
 const kpisHospital=[['qtd','Internações MAC aprovadas (AIH)'],['valor','Valor aprovado da produção hospitalar MAC','moeda'],['permanencia','Permanência média','dias'],['mortalidade','Taxa de mortalidade hospitalar','taxa'],['eletivas','Cirurgias eletivas realizadas'],['rejeicao','Taxa de rejeição de AIH','taxa']];
+const kpisRegional=[['evasaoHosp','Taxa de evasão hospitalar','taxa'],['invasaoHosp','Taxa de invasão hospitalar','taxa'],['saldo','Saldo de deslocamento hospitalar'],['evasaoAmb','Taxa de evasão ambulatorial (BPA-I, APAC e RAAS)','taxa'],['invasaoAmb','Taxa de invasão ambulatorial (BPA-I, APAC e RAAS)','taxa']];
 function Painel({estudo,caminho,pagina}){
   const hospitalar = pagina === 'hospitalar';
+  const regional = pagina === 'regional';
   const [fonte,setFonte]=useState(null),[resultado,setResultado]=useState(null),[erro,setErro]=useState(''),[progresso,status]=useState('Lendo o manifesto…'),[vez,repetir]=useState(0);
   const [filtros,setFiltros]=useState(inicial),[ocupado,ocupadoEm]=useState(false),[filtrosAbertos,abrirFiltros]=useState(false);
   const controles = useRef(null);
@@ -75,15 +78,15 @@ function Painel({estudo,caminho,pagina}){
   const ativos=Object.entries(filtros).flatMap(([key,lista])=>lista.map(id=>({key,id,titulo:(key === 'meses' ? fonte?.opcoes.meses : hospitalar ? fonte?.opcoes.hospital?.[key] : fonte?.opcoes[key])?.find(x=>x[0]===id)?.[1]||id})));
   function linkPagina(id){const url=new URL(estudo.link);url.searchParams.set('pageName',id);return url.href;}
   const e=resultado;
-  const referencia = fonte && (filtros.meses.length ? [...filtros.meses].sort() : fonte.manifesto[hospitalar ? 'janela_sih' : 'janela_sia']).map(mes).join(' – ');
+  const referencia = fonte && (filtros.meses.length ? [...filtros.meses].sort() : fonte.manifesto[hospitalar || regional ? 'janela_sih' : 'janela_sia']).map(mes).join(' – ');
   return <article className="bi">
     <div className="bi-heading">
-      <div><div className="eyebrow">Monitoramento · {hospitalar ? 'SIH/SUS' : 'SIA/SUS'}</div><h1>Produção {hospitalar ? 'hospitalar' : 'ambulatorial'}</h1>
+      <div><div className="eyebrow">Monitoramento · {regional ? 'SIH/SUS e SIA/SUS' : hospitalar ? 'SIH/SUS' : 'SIA/SUS'}</div><h1>{regional ? 'Regionalização e acesso' : 'Produção ' + (hospitalar ? 'hospitalar' : 'ambulatorial')}</h1>
         <p>{estudo.titulo} · {estudo.uf}{fonte && '　|　' + referencia}</p></div>
-      {estudo.link && <div className="bi-links"><Menu titulo="Páginas do relatório">{paginas.map(([nome,id]) => nome === (hospitalar ? 'Produção hospitalar' : 'Produção ambulatorial')
+      {estudo.link && <div className="bi-links"><Menu titulo="Páginas do relatório">{paginas.map(([nome,id]) => nome === (regional ? 'Regionalização e acesso' : hospitalar ? 'Produção hospitalar' : 'Produção ambulatorial')
         ? <span key={id} aria-current="page">{nome}</span>
-        : nome === 'Produção ambulatorial' || nome === 'Produção hospitalar'
-          ? <a key={id} href={'#/mon/' + estudo.id + (nome === 'Produção hospitalar' ? '/hospitalar' : '')}>{nome}</a>
+        : ['Produção ambulatorial','Produção hospitalar','Regionalização e acesso'].includes(nome)
+          ? <a key={id} href={'#/mon/' + estudo.id + (nome === 'Produção hospitalar' ? '/hospitalar' : nome === 'Regionalização e acesso' ? '/regional' : '')}>{nome}</a>
         : <a key={id} href={linkPagina(id)} target="_blank" rel="noopener">{nome}</a>)}</Menu>
         <a className="btn" href={estudo.link} target="_blank" rel="noopener">Relatório completo no Power BI</a></div>}
     </div>
@@ -101,7 +104,7 @@ function Painel({estudo,caminho,pagina}){
       {filtrosAbertos && <aside className="bi-filtros" id="filtros-do-painel" aria-label="Filtros">
         <div className="bi-filtros-cabecalho"><h2>Filtros</h2><button aria-label="Fechar filtros"
           onClick={() => abrirFiltros(false)}>×</button></div>
-        {Object.entries(hospitalar ? chavesHospital : chaves).map(([key,titulo]) => <div className="bi-campo" key={key}>
+        {Object.entries(regional ? chavesRegional : hospitalar ? chavesHospital : chaves).map(([key,titulo]) => <div className="bi-campo" key={key}>
           <span>{titulo}</span><Menu titulo={filtros[key].length ? filtros[key].length + ' selecionado(s)' : 'Todos'}>
             {(key === 'meses' ? fonte.opcoes.meses : hospitalar ? fonte.opcoes.hospital[key] : fonte.opcoes[key]).map(([id,texto]) => <label key={id}><input type="checkbox"
               checked={filtros[key].includes(id)} onChange={() => mudar(key,id)}/>{texto}</label>)}
@@ -111,11 +114,42 @@ function Painel({estudo,caminho,pagina}){
       </aside>}
     </div>}
     {erro?<div role="alert">Falha ao abrir o painel. <button onClick={()=>{setFonte(null);setResultado(null);setErro('');repetir(v=>v+1);}}>Tentar novamente</button></div>:!e?<p role="status">{fonte?'Calculando indicadores…':progresso}</p>:
-    <div aria-busy={ocupado}><div className={'bi-cards' + (hospitalar ? ' bi-cards-six' : '')}>{(hospitalar ? kpisHospital : kpis).map(([key,label,tipo]) => <div key={key} className="bi-box">
+    <div aria-busy={ocupado}><div className={'bi-cards' + (hospitalar ? ' bi-cards-six' : '')}>{(regional ? kpisRegional : hospitalar ? kpisHospital : kpis).map(([key,label,tipo]) => <div key={key} className="bi-box">
       <span>{label}</span><strong>{fmt(e.cartoes[0][key],tipo)}</strong><small>Período {referencia}</small>
     </div>)}</div>
+    {regional && e.alertas.length > 0 && <aside className="bi-insight" aria-label="Alerta de regionalização">
+      <span>{e.alertas[0].severidade} · {mes(e.alertas[0].competencia)}</span>
+      <strong>{e.alertas[0].titulo}</strong><p>{e.alertas[0].mensagem}</p>
+    </aside>}
     <div className="bi-grids">
-    {hospitalar ? <>
+    {regional ? <>
+    <Grafico inicial="qtd" alternavel={false} unidadeFixa="taxa" tipo="duas-linhas"
+      titulos={['Evasão e invasão hospitalar (%)']} subtitulo="Evasão: residentes internados fora. Invasão: internações de não residentes no município."
+      classe="bi-pair bi-regional-series" itens={e.hospitalar} selecionar={x=>mudar('meses',x.id)}/>
+    <Grafico inicial="qtd" alternavel={false} unidadeFixa="taxa" tipo="duas-linhas"
+      titulos={['Evasão e invasão ambulatorial (%)']} subtitulo="Só BPA-I, APAC e RAAS: o BPA consolidado não informa residência."
+      classe="bi-pair bi-regional-series" itens={e.ambulatorial} selecionar={x=>mudar('meses',x.id)}/>
+    <Grafico inicial="qtd" alternavel={false} limite={10}
+      titulos={['Para onde vão os residentes (internações, 12 meses)']}
+      subtitulo="Municípios que mais internam residentes: referências de que o município depende."
+      classe="bi-pair bi-regional-ranking" itens={e.saidasHosp}/>
+    <Grafico inicial="qtd" alternavel={false} limite={10}
+      titulos={['De onde vêm os pacientes atendidos (internações, 12 meses)']}
+      subtitulo="Municípios de residência dos pacientes internados no município."
+      classe="bi-pair bi-regional-ranking" itens={e.entradasHosp}/>
+    <Grafico inicial="qtd" alternavel={false} limite={10}
+      titulos={['Para onde vão os residentes (ambulatorial, 12 meses)']}
+      subtitulo="Procedimentos individualizados de residentes feitos em outros municípios."
+      classe="bi-pair bi-regional-ranking" itens={e.saidasAmb}/>
+    <Grafico inicial="qtd" alternavel={false} limite={10}
+      titulos={['Hospitais de referência dos residentes (12 meses)']}
+      subtitulo="Estabelecimentos de outros municípios que mais internam residentes."
+      classe="bi-pair bi-regional-ranking" itens={e.hospitaisReferencia}/>
+    <Grafico inicial="qtd" alternavel={false} tipo="saldo" classe="bi-full bi-regional-saldo"
+      titulos={['Saldo de deslocamento hospitalar']}
+      subtitulo="Internações de não residentes − internações de residentes fora. Saldo positivo indica município de referência."
+      itens={e.saldo} selecionar={x=>mudar('meses',x.id)}/>
+    </> : hospitalar ? <>
     <Grafico inicial="qtd" tipo="linha" classe="bi-full bi-line"
       titulos={['Internações MAC aprovadas','Valor aprovado das internações MAC']}
       subtitulo="AIH aprovadas por competência (financiamento MAC, gestão municipal)." itens={e.linhas}
@@ -160,11 +194,12 @@ function Painel({estudo,caminho,pagina}){
     <Grafico titulos={['Procedimentos mais frequentes (12 meses)','Procedimentos de maior valor (12 meses)']} limite={20}
       subtitulo="Os 20 procedimentos com maior produção na medida selecionada." classe="bi-full bi-last" itens={e.procedimentos} selecionar={x=>mudar('procedimento',x.nome)}/>
     </>}
-    </div><p className="bi-credit">Fonte dos dados: {hospitalar ? 'SIH/SUS' : 'SIA/SUS'} (DATASUS). Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p></div>}
+    </div><p className="bi-credit">Fonte dos dados: {regional ? 'SIH/SUS e SIA/SUS (residência × atendimento)' : hospitalar ? 'SIH/SUS' : 'SIA/SUS'} (DATASUS). {regional && 'Indicadores de regulação dependem de dados informados pela secretaria. '}Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p></div>}
   </article>;
 }
 export function montar(alvo,estudo,caminho){
   if(!document.querySelector('link[data-painel-css]')){const link=document.createElement('link');link.rel='stylesheet';link.href=new URL('./app.css',import.meta.url);link.dataset.painelCss='';document.head.append(link);}
-  const pagina = location.hash.split('/')[3] === 'hospitalar' ? 'hospitalar' : 'ambulatorial';
+  const subtela = location.hash.split('/')[3];
+  const pagina = subtela === 'regional' ? 'regional' : subtela === 'hospitalar' ? 'hospitalar' : 'ambulatorial';
   document.body.classList.add('bi-aberto');const root=createRoot(alvo);root.render(<Painel estudo={estudo} caminho={caminho} pagina={pagina}/>);return ()=>{document.body.classList.remove('bi-aberto');root.unmount();};
 }

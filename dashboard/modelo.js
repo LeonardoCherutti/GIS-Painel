@@ -94,3 +94,43 @@ export function consultasHospital(filtros) {
     procedimentos: ranking('procedimento_codigo','procedimento')
   };
 }
+
+export function consultasRegional(filtros) {
+  const meses = filtros.meses || [];
+  const condicao = meses.length ? ' WHERE competencia IN (' + meses.map(() => '?').join(',') + ')' : '';
+  const base = 'WITH recorte AS (SELECT * FROM fluxo' + condicao + ') ';
+  const q = sql => ({ sql: base + sql, parametros: meses });
+  const janela = meses.length ? '' : ' AND competencia IN (SELECT competencia FROM serie WHERE ultimos_12_sih)';
+  const medida = (tipo, sentido) => `SUM(CASE WHEN tipo = '${tipo}' AND sentido = '${sentido}' THEN quantidade ELSE 0 END)`;
+  const he = medida('Hospitalar','evasao'), hi = medida('Hospitalar','invasao'), hl = medida('Hospitalar','local');
+  const ae = medida('Ambulatorial','evasao'), ai = medida('Ambulatorial','invasao'), al = medida('Ambulatorial','local');
+  const agrupado = `SELECT competencia, ${he} AS he, ${hi} AS hi, ${hl} AS hl,
+    ${ae} AS ae, ${ai} AS ai, ${al} AS al FROM recorte GROUP BY 1`;
+  const mensal = colunas => q(`SELECT s.competencia AS id, s.rotulo AS nome, ${colunas}
+    FROM serie s LEFT JOIN (${agrupado}) m USING (competencia)
+    WHERE s.na_janela_sih${condicao ? ' AND s.competencia IN (' + meses.map(() => '?').join(',') + ')' : ''}
+    ORDER BY s.competencia`);
+  function serieMensal(colunas) {
+    const item = mensal(colunas);
+    if (meses.length) item.parametros = [...meses, ...meses];
+    return item;
+  }
+  const ranking = (tipo, sentido, codigo, nome) => q(`SELECT ${codigo} AS id, ${nome} AS nome,
+    SUM(quantidade) AS qtd FROM recorte WHERE tipo = '${tipo}' AND sentido = '${sentido}'${janela}
+    GROUP BY 1, 2`);
+  const alerta = { sql: 'SELECT competencia, titulo, mensagem, severidade FROM alertas_regional' + condicao + ' ORDER BY competencia DESC', parametros: meses };
+  return {
+    cartoes: q(`SELECT 100 * ${he} / NULLIF(${he} + ${hl},0) AS evasaoHosp,
+      100 * ${hi} / NULLIF(${hi} + ${hl},0) AS invasaoHosp,
+      ${hi} - ${he} AS saldo, 100 * ${ae} / NULLIF(${ae} + ${al},0) AS evasaoAmb,
+      100 * ${ai} / NULLIF(${ai} + ${al},0) AS invasaoAmb FROM recorte`),
+    hospitalar: serieMensal('100 * m.he / NULLIF(m.he + m.hl,0) AS evasao, 100 * m.hi / NULLIF(m.hi + m.hl,0) AS invasao'),
+    ambulatorial: serieMensal('100 * m.ae / NULLIF(m.ae + m.al,0) AS evasao, 100 * m.ai / NULLIF(m.ai + m.al,0) AS invasao'),
+    saldo: serieMensal('m.hi - m.he AS qtd'),
+    saidasHosp: ranking('Hospitalar','evasao','destino_codigo','destino'),
+    entradasHosp: ranking('Hospitalar','invasao','origem_codigo','origem'),
+    saidasAmb: ranking('Ambulatorial','evasao','destino_codigo','destino'),
+    hospitaisReferencia: ranking('Hospitalar','evasao','cnes','hospital'),
+    alertas: alerta
+  };
+}

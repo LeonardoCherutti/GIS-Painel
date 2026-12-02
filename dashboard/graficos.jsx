@@ -67,6 +67,24 @@ function opcoes(tipo, itens, unidade, largura, cores) {
     tooltip:{trigger:'item',renderMode:'richText',confine:true,valueFormatter:v=>fmt(v,unidade)}};
   const cats=itens.map(x=>x.nome);
   const labels={show:true,color:texto,fontSize:12,fontWeight:600,formatter:p=>breve(p.value,unidade)};
+  if (tipo === 'duas-linhas') return { ...comum,
+    legend:{top:0,left:0,icon:'circle',itemWidth:9,itemHeight:9,textStyle:{color:texto}},
+    grid:{left:12,right:12,top:52,bottom:42},
+    tooltip:{...comum.tooltip,trigger:'axis',valueFormatter:v=>fmt(v,'taxa')},
+    xAxis:{...eixo,type:'category',data:cats,axisLabel:{color:texto,hideOverlap:true}},
+    yAxis:{...eixo,type:'value',show:false},
+    series:[['Evasão',cores.alerta,'evasao'],['Invasão',cores.mon,'invasao']].map(([name,color,key])=>({
+      name,type:'line',smooth:0.3,smoothMonotone:'x',symbol:'circle',symbolSize:8,
+      lineStyle:{width:2.5,color},itemStyle:{color,borderWidth:0},
+      label:{show:true,position:key==='evasao'?'top':'bottom',distance:7,color:texto,fontSize:11,fontWeight:600,
+        formatter:p=>breve(p.value,'taxa')},
+      data:itens.map(x=>({name:x.id,value:x[key]}))
+    }))};
+  if (tipo === 'saldo') return {...comum,grid:{left:10,right:10,top:30,bottom:42},
+    xAxis:{...eixo,type:'category',data:cats,axisLabel:{color:texto,hideOverlap:true}},
+    yAxis:{...eixo,type:'value',show:false},
+    series:[{type:'bar',barMaxWidth:72,itemStyle:{color:cores.mon,borderRadius:3},
+      label:{...labels,position:'bottom',distance:6},data:itens.map(x=>({name:x.id,value:x.valor}))}]};
   if (tipo === 'linha') return { ...comum, grid: { left: 10, right: 10, top: 32, bottom: 40 },
     tooltip: { ...comum.tooltip, trigger: 'axis' },
     xAxis: { ...eixo, type: 'category', data: cats, axisLabel: { color: texto, hideOverlap: true } },
@@ -90,8 +108,9 @@ function opcoes(tipo, itens, unidade, largura, cores) {
 }
 
 function dadosDaMedida(linhas, medida, tipo, limite) {
-  const dados = linhas.map(item => ({ ...item, valor: item[medida] == null ? null : Number(item[medida]) }));
-  if (tipo === 'linha' || tipo === 'colunas' || tipo === 'colunas-simples') return dados;
+  const dados = linhas.map(item => ({ ...item, valor: tipo === 'duas-linhas'
+    ? (item.evasao ?? item.invasao ?? null) : item[medida] == null ? null : Number(item[medida]) }));
+  if (tipo === 'linha' || tipo === 'colunas' || tipo === 'colunas-simples' || tipo === 'saldo' || tipo === 'duas-linhas') return dados;
   const ranking = dados.filter(item => item.valor != null && item.valor !== 0)
     .sort((a, b) => b.valor - a.valor || a.nome.localeCompare(b.nome, 'pt-BR'));
   if (!limite) return ranking;
@@ -129,7 +148,8 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
       const cor = nome => estilo.getPropertyValue(nome).trim();
       const config = opcoes(tipo, itens, unidade, w, {
         texto: cor('--ink-2'), divisao: cor('--line'), alta: cor('--c-mac'),
-        media: cor('--accent'), basica: cor('--c-mon'), neutro: cor('--ink-3')
+        media: cor('--accent'), basica: cor('--c-mon'), neutro: cor('--ink-3'),
+        alerta:cor('--c-alerta'),mon:cor('--c-mon')
       });
       chart.setOption({ ...config, animation: mudouDados && !movimento.matches,
         animationDuration: 850, animationEasing: 'cubicOut',
@@ -163,7 +183,7 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
   useEffect(() => { atualizar.current?.(); }, [itens, temDados]);
   const proxima = moeda ? 'Ver quantidade' : 'Ver valor';
   const plot = <div className="bi-plot" ref={ref} role="img" aria-label={titulo}
-    style={tipo === 'linha' || tipo === 'colunas-simples' ? { minWidth: itens.length * (moeda ? 88 : 58) } :
+    style={['linha','colunas-simples','duas-linhas','saldo'].includes(tipo) ? { minWidth: itens.length * (moeda ? 88 : 68) } :
       tipo === 'barras' ? { minHeight: Math.max(230, itens.length * 36 + 32) } : undefined}/>;
   return <section className={'bi-box bi-chart '+classe} aria-label={titulo}>
     <div className="bi-chart-head"><div><h2>{titulo}</h2>{subtitulo && <p>{subtitulo}</p>}</div>
@@ -171,7 +191,7 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
         {alternavel && <button aria-label={proxima + ' neste gráfico'} onClick={() => setMedida(moeda ? 'qtd' : 'valor')}>{proxima}</button>}
       </div>
     </div>
-    {temDados ? (tipo === 'linha' || tipo === 'colunas-simples' ? <div className="bi-plot-scroll">{plot}</div> :
+    {temDados ? (['linha','colunas-simples','duas-linhas','saldo'].includes(tipo) ? <div className="bi-plot-scroll">{plot}</div> :
       tipo === 'barras' ? <div className="bi-bar-scroll">{plot}</div> : plot) : <p className="bi-empty">Sem dados para os filtros selecionados.</p>}
   </section>;
 }

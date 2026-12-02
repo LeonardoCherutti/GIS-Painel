@@ -1,6 +1,6 @@
 # GIS Painel
 
-O catálogo abre o monitoramento nativo de Nova Trento em `#/mon/mon-421150`. A produção hospitalar está em `#/mon/mon-421150/hospitalar` e pode ser acessada pelo menu **Páginas do relatório**. Os demais estudos usam o visualizador existente. O relatório completo no Power BI continua acessível nas duas telas.
+O catálogo abre o monitoramento nativo de Nova Trento em `#/mon/mon-421150`. A produção hospitalar está em `#/mon/mon-421150/hospitalar` e Regionalização e acesso em `#/mon/mon-421150/regional`. O menu **Páginas do relatório** liga as três telas. Os demais estudos usam o visualizador existente. O relatório completo no Power BI continua acessível.
 
 ## Executar
 
@@ -19,5 +19,7 @@ Com Python e o pacote `duckdb`, execute `python scripts/preparar_monitoramento.p
 - A ausência de valor aparece como travessão. A quantidade de estabelecimentos considera os CNES distintos com registro de produção.
 - O detalhamento por grupo abre subgrupos. Os botões **Ver valor** e **Ver quantidade** alternam medidas dentro dos gráficos. O botão de limpar restaura o recorte inicial.
 - Na produção hospitalar, internações e valor MAC usam financiamento 06; permanência e mortalidade consideram todas as AIH aprovadas sob gestão municipal. As cirurgias eletivas combinam caráter 01 e procedimento cirúrgico. A rejeição usa AIH rejeitadas sobre apresentadas. Os rankings usam os últimos 12 meses sinalizados na dimensão temporal.
+- Em Regionalização, evasão = residentes atendidos fora ÷ todos os residentes atendidos; invasão = não residentes atendidos no município ÷ todos os atendidos no município. O saldo hospitalar é a diferença entre entradas de não residentes e saídas de residentes. Os indicadores de todo o período são calculados pelas somas dos numeradores e denominadores, e não pela média dos percentuais mensais.
+- Os rankings municipais e de hospitais mostram os últimos 12 meses sem filtro e o período escolhido quando há seleção. O alerta de dependência regional é proveniente da regra A11 do pacote de dados, condicionado à presença de estabelecimento que atende internações no CNES. Sua competência aparece no próprio alerta e ele é ocultado quando o filtro não inclui esse mês. Dados de regulação da secretaria ainda não constam no pacote recebido.
 
 A publicação de produção e a aprovação da mudança são etapas independentes da prévia de homologação.

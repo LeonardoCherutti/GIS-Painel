@@ -11,7 +11,9 @@ import duckdb
 DESTINO = Path(__file__).resolve().parents[1] / "dados" / "mon-421150"
 TABELAS = ("dim_competencia", "dim_estabelecimento", "dim_procedimento", "dim_cbo", "dim_instrumento",
            "dim_financiamento", "dim_complexidade_sia", "fato_sia", "fato_sih",
-           "fato_sih_rejeitada", "dim_especialidade_leito", "dim_carater")
+           "fato_sih_rejeitada", "dim_especialidade_leito", "dim_carater",
+           "fato_fluxo", "dim_municipio_destino", "dim_municipio_origem",
+           "fato_alerta", "fato_cnes_estabelecimento")
 CONSULTAS = {
     "producao": """
         SELECT f.competencia, f.cnes, COALESCE(e.nome, f.cnes) AS estabelecimento,
@@ -60,6 +62,29 @@ CONSULTAS = {
                SUM(aih) AS aih, SUM(valor_total) AS valor
         FROM fato_sih_rejeitada WHERE gestao_municipal
         GROUP BY ALL ORDER BY ALL""",
+    "fluxo": """
+        SELECT f.competencia, f.tipo,
+               CASE WHEN starts_with(f.sentido, 'Residente atendido em outro') THEN 'evasao'
+                    WHEN starts_with(f.sentido, 'Não residente') THEN 'invasao' ELSE 'local' END AS sentido,
+               f.municipio_residencia AS origem_codigo,
+               COALESCE(o.rotulo, f.municipio_residencia) AS origem,
+               f.municipio_atendimento AS destino_codigo,
+               COALESCE(d.rotulo, f.municipio_atendimento) AS destino,
+               f.cnes, COALESCE(e.nome, f.cnes) AS hospital,
+               SUM(f.quantidade) AS quantidade
+        FROM fato_fluxo f
+        LEFT JOIN dim_municipio_origem o ON o.ibge6 = f.municipio_residencia
+        LEFT JOIN dim_municipio_destino d ON d.ibge6 = f.municipio_atendimento
+        LEFT JOIN dim_estabelecimento e USING (cnes)
+        WHERE f.tipo IN ('Hospitalar', 'Ambulatorial')
+        GROUP BY ALL ORDER BY ALL""",
+    "alertas_regional": """
+        SELECT competencia, severidade, titulo, mensagem FROM fato_alerta
+        WHERE regra = 'A11' AND EXISTS (
+          SELECT 1 FROM fato_cnes_estabelecimento c
+          WHERE c.competencia = (SELECT MAX(competencia) FROM fato_cnes_estabelecimento)
+            AND c.atende_internacao AND c.vinculo_sus)
+        ORDER BY competencia DESC""",
 }
 
 
