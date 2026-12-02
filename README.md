@@ -15,8 +15,8 @@ Com Python e o pacote `duckdb`, execute `python scripts/preparar_monitoramento.p
 ## Regras desta tela
 
 - A produção considera os registros do SIA sob gestão municipal na janela informada no manifesto.
-- Competência, estabelecimento, grupo e subgrupo afetam a produção. O indicador municipal MAC recebe apenas o filtro de competência, conforme o modelo semântico.
+- Competência, estabelecimento, grupo e subgrupo afetam a produção. As duas séries MAC usam os registros de financiamento 06 do recorte ativo. Mês, estabelecimento, financiamento, instrumento e seleções entre gráficos recalculam os pontos mensais. Os cartões usam a última competência selecionada ou a última da janela.
 - A ausência de valor aparece como travessão. A quantidade de estabelecimentos considera os CNES distintos com registro de produção.
-- O detalhamento por grupo abre subgrupos. A pesquisa da tabela é local. O botão de limpar restaura o recorte inicial.
+- O detalhamento por grupo abre subgrupos. O detalhamento segue grupo, subgrupo e procedimento. O botão Valores permite consultar e selecionar categorias pelo teclado. O botão de limpar restaura o recorte inicial.
 
 A publicação de produção e a aprovação da mudança são etapas independentes da prévia de homologação.

@@ -1,3 +1,4 @@
+import { consultas } from './modelo.js';
 import { AsyncDuckDB, VoidLogger } from '@duckdb/duckdb-wasm';
 
 async function buscar(url, opcoes) {
@@ -11,7 +12,7 @@ const linhas = tabela => tabela.toArray().map(linha => linha.toJSON());
 export async function abrirDados(caminho, estudo, signal, progresso) {
   const url = new URL(caminho, document.baseURI);
   const manifesto = await (await buscar(url, { cache: 'no-cache', signal })).json();
-  if (manifesto.esquema !== 1 || manifesto.estudo !== estudo) throw new Error('Manifesto incompatível');
+  if (manifesto.esquema !== 2 || manifesto.estudo !== estudo) throw new Error('Manifesto incompatível');
   const base = new URL('./', import.meta.url);
   progresso("Baixando o motor analítico…");
   const wasm = await buscar(new URL('engine.gz', base), { signal });
@@ -41,8 +42,12 @@ export async function abrirDados(caminho, estudo, signal, progresso) {
       await con.query(`CREATE VIEW ${nome} AS SELECT * FROM read_parquet('${nome}.parquet')`);
     }
     const meses = linhas(await con.query('SELECT competencia, rotulo FROM serie ORDER BY competencia'));
-    const unidades = linhas(await con.query('SELECT DISTINCT cnes, estabelecimento FROM producao ORDER BY estabelecimento, cnes'));
-    return { con, manifesto, meses, unidades, fechar: () => db.terminate() };
+    const opcoes = { meses: meses.map(m => [m.competencia, m.rotulo]) };
+    opcoes.unidades = linhas(await con.query('SELECT DISTINCT cnes, estabelecimento FROM producao ORDER BY estabelecimento, cnes')).map(u => [u.cnes, u.estabelecimento]);
+    for (const campo of ['financiamento', 'instrumento']) {
+      opcoes[campo] = linhas(await con.query('SELECT DISTINCT ' + campo + ' AS valor FROM producao ORDER BY 1')).map(x => [x.valor, x.valor]);
+    }
+    return { con, manifesto, opcoes, fechar: () => db.terminate() };
   } catch (erro) {
     await db.terminate();
     throw erro;
@@ -57,26 +62,10 @@ async function consultar(con, sql, parametros) {
   finally { await stmt.close(); }
 }
 
-function condicoes(filtros) {
-  const termos = [], valores = [];
-  for (const [campo, itens] of filtros) {
-    if (!itens.length) continue;
-    termos.push(campo + ' IN (' + itens.map(() => '?').join(',') + ')');
-    valores.push(...itens);
+export async function analisar(con, filtros) {
+  const resultado = {};
+  for (const [nome, { sql, parametros }] of Object.entries(consultas(filtros))) {
+    resultado[nome] = await consultar(con, sql, parametros);
   }
-  return [termos.length ? ' WHERE ' + termos.join(' AND ') : '', valores];
-}
-
-export async function analisar(con, { meses, unidades, grupo, subgrupo }) {
-  const periodo = ['competencia', meses];
-  const filtros = [periodo, ['cnes', unidades], ['grupo', grupo ? [grupo] : []], ['subgrupo', subgrupo ? [subgrupo] : []]];
-  const [onde, params] = condicoes(filtros);
-  const [quando, mesesParams] = condicoes([periodo]);
-  const nivel = grupo ? 'subgrupo' : 'grupo';
-  const [totais] = await consultar(con, 'SELECT SUM(valor) AS valor, SUM(quantidade) AS qtd, COUNT(DISTINCT cnes)::INTEGER AS unidades FROM producao' + onde, params);
-  const detalhes = await consultar(con, 'SELECT ' + nivel + ' AS nome, SUM(valor) AS valor, SUM(quantidade) AS qtd FROM producao' + onde + ' GROUP BY 1 ORDER BY valor DESC, nome', params);
-  const ranking = await consultar(con, 'SELECT cnes, estabelecimento, SUM(valor) AS valor FROM producao' + onde + ' GROUP BY 1, 2 ORDER BY valor DESC, cnes', params);
-  // O indicador municipal não tem relação com CNES ou grupo de procedimento no modelo DAX.
-  const serie = await consultar(con, 'SELECT competencia, rotulo, procedimentos_municipais AS qtd FROM serie' + quando + ' ORDER BY competencia', mesesParams);
-  return { totais, detalhes, ranking, serie };
+  return resultado;
 }

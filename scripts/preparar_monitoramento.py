@@ -9,23 +9,33 @@ from tempfile import TemporaryDirectory
 import duckdb
 
 DESTINO = Path(__file__).resolve().parents[1] / "dados" / "mon-421150"
-TABELAS = ("dim_competencia", "dim_estabelecimento", "dim_procedimento", "fato_sia", "fato_indicador_mensal")
+TABELAS = ("dim_competencia", "dim_estabelecimento", "dim_procedimento", "dim_cbo", "dim_instrumento",
+           "dim_financiamento", "dim_complexidade_sia", "fato_sia")
 CONSULTAS = {
     "producao": """
-        SELECT f.competencia, f.cnes, e.nome AS estabelecimento, p.grupo_desc AS grupo,
-               p.subgrupo_desc AS subgrupo, SUM(f.valor_aprovado) AS valor,
+        SELECT f.competencia, f.cnes, COALESCE(e.nome, f.cnes) AS estabelecimento,
+               COALESCE(p.grupo_desc, '(Em branco)') AS grupo,
+               COALESCE(p.subgrupo_desc, '(Em branco)') AS subgrupo,
+               COALESCE(p.descricao, f.procedimento) AS procedimento,
+               COALESCE(o.descricao, '(Em branco)') AS ocupacao,
+               COALESCE(i.descricao, '(Em branco)') AS instrumento,
+               COALESCE(t.descricao, '(Em branco)') AS financiamento,
+               COALESCE(x.descricao, '(Em branco)') AS complexidade,
+               f.financiamento = '06' AS mac, starts_with(f.procedimento, '09') AS oci,
+               SUM(f.valor_aprovado) AS valor, SUM(f.valor_apresentado) AS apresentado,
                SUM(f.qtd_aprovada) AS quantidade
         FROM fato_sia f
         LEFT JOIN dim_estabelecimento e USING (cnes)
         LEFT JOIN dim_procedimento p USING (procedimento)
+        LEFT JOIN dim_cbo o USING (cbo)
+        LEFT JOIN dim_instrumento i ON i.codigo = f.instrumento
+        LEFT JOIN dim_financiamento t ON t.codigo = f.financiamento
+        LEFT JOIN dim_complexidade_sia x ON x.codigo = f.complexidade
         WHERE f.gestao_municipal
-        GROUP BY ALL ORDER BY 1, 2, 4, 5""",
+        GROUP BY ALL ORDER BY ALL""",
     "serie": """
-        SELECT c.competencia, c.rotulo, c.ultimos_12_sia,
-               SUM(i.valor) AS procedimentos_municipais
-        FROM dim_competencia c
-        LEFT JOIN fato_indicador_mensal i ON i.competencia = c.competencia AND i.codigo = 'MAC_AMB_QTD'
-        WHERE c.na_janela_sia GROUP BY ALL ORDER BY 1""",
+        SELECT competencia, rotulo, ultimos_12_sia FROM dim_competencia
+        WHERE na_janela_sia ORDER BY competencia""",
 }
 
 
@@ -49,7 +59,7 @@ def preparar(origem):
             destino.mkdir()
         for arquivo in arquivos.values():
             os.replace(Path(pasta) / arquivo["arquivo"], destino / arquivo["arquivo"])
-        manifesto = {"esquema": 1, "estudo": "mon-421150", "versao": versao,
+        manifesto = {"esquema": 2, "estudo": "mon-421150", "versao": versao,
                      "gerado_em": fonte["gerado_em"], "janela_sia": fonte["janelas"]["sia"], "tabelas": arquivos}
         ativo = Path(pasta) / "ativo.json"
         ativo.write_text(json.dumps(manifesto, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

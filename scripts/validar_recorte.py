@@ -30,8 +30,7 @@ cartoes = referencia["C01_cartoes"][0]
 valores("SELECT 'valor', SUM(valor) FROM producao", {"valor": cartoes["[valor_sia]"]})
 janela = "FROM producao JOIN serie USING (competencia) WHERE ultimos_12_sia"
 valores("SELECT 'qtd', SUM(quantidade) " + janela, {"qtd": cartoes["[qtd_sia_12]"]})
-for caso in ["C02_serie_indicador", "C03_serie_indicador_filtro_estab"]:
-    valores("SELECT rotulo, procedimentos_municipais FROM serie WHERE procedimentos_municipais IS NOT NULL", tabela(caso))
+valores("SELECT rotulo, SUM(CASE WHEN mac THEN quantidade ELSE 0 END) FROM producao JOIN serie USING (competencia) GROUP BY 1", tabela("C02_serie_indicador"))
 valores("SELECT estabelecimento, SUM(valor) " + janela + " GROUP BY 1 HAVING SUM(valor)>0", tabela("C04_top10_estab"))
 assert db.sql("SELECT SUM(valor) FROM producao WHERE competencia='202608'").fetchall()[0][0] is None
 print("Recorte publicado confere com o gabarito para total, quantidade em 12 meses, série municipal e ranking.")

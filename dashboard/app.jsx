@@ -1,93 +1,70 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import * as echarts from 'echarts/core';
-import { BarChart, LineChart } from 'echarts/charts';
-import { GridComponent, TooltipComponent } from 'echarts/components';
-import { CanvasRenderer } from 'echarts/renderers';
 import { abrirDados, analisar } from './data.js';
+import { inicial } from './modelo.js';
+import { Grafico, fmt } from './graficos.jsx';
+import { paginas } from './paginas.js';
 import './style.css';
 
-echarts.use([BarChart, LineChart, GridComponent, TooltipComponent, CanvasRenderer]);
-const inteiro = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
-const reais = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-const formatar = (v, formato = inteiro) => v == null ? '—' : formato.format(v);
-const inicial = { meses: [], unidades: [], grupo: '', subgrupo: '' };
-const alternar = (lista, valor) => lista.includes(valor) ? lista.filter(item => item !== valor) : [...lista, valor];
-const mes = v => v.slice(4) + '/' + v.slice(0, 4);
-
-function Selecao({ titulo, opcoes, selecionados, alterar }) {
-  return <details className="bi-select"><summary>{titulo} <b>{selecionados.length || 'Todos'}</b></summary>
-    <div className="bi-opcoes">{opcoes.map(([id, texto]) => <label key={id}><input type="checkbox" checked={selecionados.includes(id)} onChange={() => alterar(alternar(selecionados, id))}/>{texto}</label>)}</div>
-  </details>;
+const chaves = {meses:'Mês',unidades:'Estabelecimento',financiamento:'Financiamento',instrumento:'Instrumento de registro'};
+const alternar=(itens,id)=>itens.includes(id)?itens.filter(x=>x!==id):[...itens,id];
+function Icone({nome}){
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d={nome==='inicio'?'M3 11 12 3l9 8v10h-6v-7H9v7H3z':'M3 5h18l-7 8v6l-4 2v-8z'}/></svg>;
 }
-
-function Serie({ dados, selecionar }) {
-  const alvo = useRef(null);
-  useEffect(() => {
-    const grafico = echarts.init(alvo.current);
-    const texto = getComputedStyle(alvo.current).getPropertyValue('--ink-2').trim();
-    grafico.setOption({
-      animation: false, color: ['#138a99'], grid: { left: 55, right: 20, top: 18, bottom: 44 },
-      tooltip: { trigger: 'axis', renderMode: 'richText', valueFormatter: v => formatar(v) },
-      xAxis: { type: 'category', data: dados.map(x => x.rotulo), axisLabel: { color: texto, hideOverlap: true } },
-      yAxis: { type: 'value', axisLabel: { color: texto, formatter: v => inteiro.format(v) }, splitLine: { lineStyle: { opacity: 0.25 } } },
-      series: [{ name: 'Procedimentos', type: 'line', symbolSize: 8, showSymbol: true, connectNulls: false,
-        areaStyle: { opacity: 0.09 }, data: dados.map(x => x.qtd) }]
-    });
-    grafico.on('click', ev => selecionar(dados[ev.dataIndex].competencia));
-    const obs = new ResizeObserver(() => grafico.resize()); obs.observe(alvo.current);
-    return () => { obs.disconnect(); grafico.dispose(); };
-  }, [dados, selecionar]);
-  return <div className="bi-serie" ref={alvo} role="img" aria-label="Evolução mensal dos procedimentos ambulatoriais MAC. Os valores estão na tabela abaixo."/>;
+function Filtros({opcoes,filtros,alterar,limpar,fechar,botao}){
+  const ref=useRef(null);
+  useEffect(()=>{
+    ref.current.querySelector('button').focus();
+    const tecla=e=>{if(e.key==='Escape'){fechar();botao.current?.focus();}};
+    const fora=e=>{if(!ref.current.contains(e.target)&&!botao.current.contains(e.target))fechar();};
+    document.addEventListener('keydown',tecla);document.addEventListener('pointerdown',fora);
+    return ()=>{document.removeEventListener('keydown',tecla);document.removeEventListener('pointerdown',fora);};
+  },[]);
+  return <aside ref={ref} className="bi-filtros" id="filtros-bi" aria-label="Filtros"><div><h2>Filtros</h2><button aria-label="Fechar filtros" onClick={()=>{fechar();botao.current.focus();}}>×</button></div>
+    {Object.entries(chaves).map(([key,titulo])=><div className="bi-field" key={key}><span>{titulo}</span><details><summary>{filtros[key].length?filtros[key].length+' selecionado(s)':'Todos'}</summary><div>{opcoes[key].map(([id,texto])=><label className="bi-check" key={id}><input aria-label={texto} type="checkbox" checked={filtros[key].includes(id)} onChange={()=>alterar(key,id)}/>{texto}</label>)}</div></details></div>)}
+    <button className="bi-limpar" onClick={limpar}>Limpar filtros</button></aside>;
 }
-
-function Painel({ estudo, caminho }) {
-  const [fonte, setFonte] = useState(null), [resultado, setResultado] = useState(null);
-  const [progresso, setProgresso] = useState('Lendo o manifesto de Nova Trento…');
-  const [erro, setErro] = useState(''), [tentativa, repetir] = useState(0);
-  const [filtros, setFiltros] = useState(inicial), [busca, setBusca] = useState('');
-  useEffect(() => {
-    const ctrl = new AbortController(); let dados;
-    abrirDados(caminho, estudo.id, ctrl.signal, setProgresso).then(d => {
-      dados = d; if (ctrl.signal.aborted) d.fechar(); else setFonte(d);
-    }).catch(e => { if (!ctrl.signal.aborted) { console.error(e); setErro('Não foi possível abrir o motor analítico ou os dados desta versão.'); } });
-    return () => { ctrl.abort(); dados?.fechar(); };
-  }, [caminho, estudo.id, tentativa]);
-  useEffect(() => {
-    let atual = true; setResultado(null);
-    if (fonte) analisar(fonte.con, filtros).then(r => { if (atual) setResultado(r); })
-      .catch(e => { if (atual) { console.error(e); setErro('Falha ao consultar o recorte selecionado.'); } });
-    return () => { atual = false; };
-  }, [fonte, filtros]);
-  const altera = patch => setFiltros(f => ({ ...f, ...patch }));
-  const selecionarMes = React.useCallback(id => setFiltros(f => ({ ...f, meses: alternar(f.meses, id) })), []);
-  const reset = () => { setFiltros(inicial); setBusca(''); };
-  const rankMax = resultado?.ranking[0]?.valor || 1;
-  const detalhes = resultado?.detalhes.filter(x => (x.nome || '').toLocaleLowerCase('pt-BR').includes(busca.toLocaleLowerCase('pt-BR')));
-  return <section className="bi">
-    <div className="bi-heading"><div><div className="eyebrow">Monitoramento · SIA/SUS</div><h1>Produção ambulatorial</h1>
-      <p>{estudo.titulo} · {estudo.uf}{fonte && '　|　' + fonte.manifesto.janela_sia.map(mes).join(' – ')}</p></div>
-      {estudo.link && <a className="btn" href={estudo.link} target="_blank" rel="noopener">Relatório completo no Power BI</a>}</div>
-    {erro ? <div role="alert" className="bi-box">{erro} <button className="btn" onClick={() => { setErro(''); setFonte(null); repetir(v => v + 1); }}>Tentar novamente</button></div>
-    : !fonte ? <p className="bi-box" role="status">{progresso}</p> : <>
-    <div className="bi-filtros"><Selecao titulo="Competência" opcoes={fonte.meses.map(x => [x.competencia, x.rotulo])} selecionados={filtros.meses} alterar={meses => altera({ meses })}/>
-      <Selecao titulo="Estabelecimento" opcoes={fonte.unidades.map(x => [x.cnes, x.estabelecimento + ' · ' + x.cnes])} selecionados={filtros.unidades} alterar={unidades => altera({ unidades })}/>
-      {filtros.grupo && <button className="btn" onClick={() => altera({ grupo: '', subgrupo: '' })}>{filtros.grupo} ×</button>}
-      {filtros.subgrupo && <button className="btn" onClick={() => altera({ subgrupo: '' })}>{filtros.subgrupo} ×</button>}
-      <button className="bi-limpar" onClick={reset}>Limpar filtros</button></div>
-    {!resultado ? <p role="status">Consultando indicadores…</p> : <>
-    <div className="bi-cards">{[['Valor aprovado', formatar(resultado.totais.valor, reais)], ['Quantidade aprovada', formatar(resultado.totais.qtd)], ['Estabelecimentos com produção', formatar(resultado.totais.unidades)]].map(([label, v]) => <div key={label} className="bi-box"><span>{label}</span><strong>{v}</strong><small>Gestão municipal · SIA</small></div>)}</div>
-    <div className="bi-grid"><section className="bi-box"><h2>Procedimentos ambulatoriais MAC</h2><p>Indicador municipal por competência. O filtro de estabelecimento se aplica aos cartões e ao detalhamento.</p>
-      <Serie dados={resultado.serie} selecionar={selecionarMes}/><details><summary>Ver valores por competência</summary><table><thead><tr><th>Competência</th><th>Procedimentos</th></tr></thead><tbody>{resultado.serie.map(s => <tr key={s.competencia}><td><button onClick={() => selecionarMes(s.competencia)}>{s.rotulo}</button></td><td>{formatar(s.qtd)}</td></tr>)}</tbody></table></details></section>
-    <section className="bi-box"><h2>Valor por estabelecimento</h2><p>Selecione uma unidade para filtrar a produção.</p><div className="bi-ranking">{resultado.ranking.map(r => <button key={r.cnes} aria-pressed={filtros.unidades.includes(r.cnes)} onClick={() => altera({ unidades: alternar(filtros.unidades, r.cnes) })}><span>{r.estabelecimento || r.cnes}</span><b>{formatar(r.valor, reais)}</b><i style={{ width: Math.max(0, r.valor / rankMax * 100) + '%' }}/></button>)}{!resultado.ranking.length && 'Sem produção no recorte selecionado.'}</div></section></div>
-    <section className="bi-box"><div className="bi-heading"><div><h2>{filtros.grupo ? 'Subgrupos' : 'Grupos de procedimentos'}</h2><p>{filtros.grupo || 'Selecione um grupo para abrir seus subgrupos.'}</p></div><input type="search" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar nesta tabela" aria-label="Buscar nesta tabela"/></div>
-    <div className="bi-tabela"><table><thead><tr><th>{filtros.grupo ? 'Subgrupo' : 'Grupo'}</th><th>Quantidade aprovada</th><th>Valor aprovado</th></tr></thead><tbody>{detalhes.map(d => <tr key={d.nome}><td><button onClick={() => { setBusca(''); altera(filtros.grupo ? { subgrupo: filtros.subgrupo === d.nome ? '' : d.nome } : { grupo: d.nome, subgrupo: '' }); }}>{d.nome || 'Sem classificação'}</button></td><td>{formatar(d.qtd)}</td><td>{formatar(d.valor, reais)}</td></tr>)}</tbody></table>{!detalhes.length && <p>Nenhum resultado para a seleção.</p>}</div></section>
-    </>}</>}</section>;
+const kpis=[['qtd','Procedimentos ambulatoriais MAC aprovados'],['valor','Valor aprovado da produção ambulatorial MAC','moeda'],['taxa','Taxa de aprovação da produção ambulatorial','taxa'],['glosa','Valor ambulatorial não aprovado (glosa)','moeda'],['oci','Procedimentos de Ofertas de Cuidados Integrados (OCI) aprovados']];
+function Painel({estudo,caminho}){
+  const [fonte,setFonte]=useState(null),[resultado,setResultado]=useState(null),[erro,setErro]=useState(''),[progresso,status]=useState('Lendo o manifesto…'),[vez,repetir]=useState(0);
+  const [filtros,setFiltros]=useState(inicial),[aberto,abrir]=useState(false),[ocupado,ocupadoEm]=useState(false);const botao=useRef(null);
+  useEffect(()=>{const ctrl=new AbortController();let dados;
+    abrirDados(caminho,estudo.id,ctrl.signal,status).then(d=>{dados=d;if(ctrl.signal.aborted)d.fechar();else setFonte(d);}).catch(e=>{if(!ctrl.signal.aborted)setErro(e.message);});
+    return ()=>{ctrl.abort();dados?.fechar();};
+  },[vez,caminho,estudo.id]);
+  useEffect(()=>{if(!fonte)return;let ativo=true;ocupadoEm(true);
+    analisar(fonte.con,filtros).then(r=>{if(ativo){setResultado(r);ocupadoEm(false);}}).catch(e=>{if(ativo)setErro(e.message);});
+    return ()=>{ativo=false;};
+  },[fonte,filtros]);
+  const mudar=(key,id)=>setFiltros(f=>({...f,[key]:alternar(f[key],id)}));
+  const limpar=()=>setFiltros(inicial);
+  const nivel=filtros.subgrupo.length?'procedimento':filtros.grupo.length?'subgrupo':'grupo';
+  const subir=()=>setFiltros(f=>({...f,...(f.subgrupo.length?{}:{grupo:[]}),subgrupo:[],procedimento:[]}));
+  const ativos=Object.entries(filtros).flatMap(([key,lista])=>lista.map(id=>({key,id,titulo:fonte?.opcoes[key]?.find(x=>x[0]===id)?.[1]||id})));
+  function linkPagina(id){const url=new URL(estudo.link);url.searchParams.set('pageName',id);return url.href;}
+  const e=resultado;
+  return <article className="bi-relatorio">
+    <div className="bi-title"><h1>Produção ambulatorial</h1><button className="bi-brand" aria-label="Alternar tema do GIS Painel" title="Alternar tema" onClick={()=>document.getElementById("tema")?.click()}>GIS <small>Painel</small></button></div>
+    <div className="bi-command"><nav aria-label="Páginas do monitoramento"><a href="#/mon" aria-label="Voltar ao catálogo de monitoramentos"><Icone nome="inicio"/></a>
+      {paginas.map(([nome,id])=>nome==='Produção ambulatorial'?<span key={id} aria-current="page">{nome}</span>:<a key={id} href={linkPagina(id)} title={nome+' · abrir no Power BI'} target="_blank" rel="noopener">{nome}</a>)}
+      <button aria-label="Abrir filtros" aria-expanded={aberto} aria-controls="filtros-bi" ref={botao} disabled={!fonte} onClick={()=>abrir(!aberto)}><Icone nome="filtro"/>{ativos.length>0&&<b>{ativos.length}</b>}</button></nav>
+      {aberto&&fonte&&<Filtros filtros={filtros} opcoes={fonte.opcoes} alterar={mudar} limpar={limpar} fechar={()=>abrir(false)} botao={botao}/>}</div>
+    <p className="bi-source">{estudo.titulo} · {estudo.uf} · Fonte SIA/SUS (DATASUS), registros sob gestão municipal, competência de processamento.</p>
+    {ativos.length>0&&<div className="bi-chips">{ativos.map(x=><button key={x.key+x.id} onClick={()=>x.key==='grupo'?setFiltros(f=>({...f,grupo:[],subgrupo:[],procedimento:[]})):x.key==='subgrupo'?setFiltros(f=>({...f,subgrupo:[],procedimento:[]})):mudar(x.key,x.id)}>{x.titulo} ×</button>)}<button onClick={limpar}>Limpar filtros</button></div>}
+    {erro?<div role="alert">Falha ao abrir o painel. <button onClick={()=>{setFonte(null);setResultado(null);setErro('');repetir(v=>v+1);}}>Tentar novamente</button></div>:!e?<p role="status">{fonte?'Calculando indicadores…':progresso}</p>:
+    <div aria-busy={ocupado}><div className="bi-kpis">{kpis.map(([key,label,tipo])=><div key={key} title={'Competência de referência: '+(filtros.meses.length?[...filtros.meses].sort().at(-1):fonte.manifesto.janela_sia[1])}><strong>{fmt(e.cartoes[0][key],tipo)}</strong><span>{label}</span></div>)}</div>
+    <div className="bi-grids">
+    {[['qtd','Procedimentos ambulatoriais MAC aprovados','Quantidade aprovada por mês (financiamento MAC, gestão municipal).'],['valor','Valor aprovado da produção ambulatorial MAC','Valor aprovado por mês.']].map(([key,titulo,subtitulo])=><Grafico key={key} titulo={titulo} subtitulo={subtitulo} tipo="linha" unidade={key==='valor'?'moeda':''} classe="bi-full bi-line" itens={e.linhas.map(x=>({nome:x.rotulo,id:x.competencia,valor:x[key]}))} selecionar={x=>mudar('meses',x.id)}/>)}
+    <Grafico titulo="Valor aprovado" subtitulo={[...filtros.grupo,...filtros.subgrupo].join(' › ')} unidade="moeda" classe="bi-pair bi-deep" itens={e.grupos} voltar={nivel==='grupo'?null:subir} selecionar={x=>nivel==='procedimento'?mudar(nivel,x.nome):setFiltros(f=>({...f,[nivel]:[x.nome],procedimento:[]}))}/>
+    <Grafico titulo="Procedimentos por ocupação" subtitulo="As 15 ocupações (CBO) com mais procedimentos aprovados" classe="bi-pair bi-deep" itens={e.ocupacoes} selecionar={x=>mudar('ocupacao',x.nome)}/>
+    <Grafico titulo="Valor aprovado por estabelecimento (12 meses)" subtitulo="Os 10 estabelecimentos de maior valor" unidade="moeda" classe="bi-pair bi-middle" itens={e.estabelecimentos} selecionar={x=>mudar('unidades',x.id)}/>
+    <Grafico titulo="Instrumento de registro (12 meses)" subtitulo="BPA consolidado, BPA individualizado, APAC e RAAS" classe="bi-pair bi-middle" tipo="rosca" itens={e.instrumentos} selecionar={x=>mudar('instrumento',x.nome)}/>
+    <Grafico titulo="Valor aprovado por complexidade" subtitulo="Média e alta complexidade em cada mês (todos os financiamentos, gestão municipal)." tipo="colunas" unidade="moeda" classe="bi-full bi-complex" itens={e.complexidades.map(x=>({nome:x.complexidade,mes:x.competencia.slice(4)+'/'+x.competencia.slice(0,4),valor:x.valor}))} selecionar={x=>mudar('complexidade',x.nome)}/>
+    <Grafico titulo="Procedimentos de maior valor (12 meses)" subtitulo="Os 20 procedimentos com maior valor aprovado." unidade="moeda" classe="bi-full bi-last" itens={e.procedimentos} selecionar={x=>mudar('procedimento',x.nome)}/>
+    </div><p className="bi-credit">Fonte dos dados: SIA/SUS (DATASUS). Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p></div>}
+  </article>;
 }
-export function montar(alvo, estudo, caminho) {
-  if (!document.querySelector("link[data-painel-css]")) {
-    const link = document.createElement("link"); link.rel = "stylesheet"; link.href = new URL("./app.css", import.meta.url);
-    link.dataset.painelCss = ""; document.head.append(link);
-  }
-  const root = createRoot(alvo); root.render(<Painel estudo={estudo} caminho={caminho}/>); return () => root.unmount();
+export function montar(alvo,estudo,caminho){
+  if(!document.querySelector('link[data-painel-css]')){const link=document.createElement('link');link.rel='stylesheet';link.href=new URL('./app.css',import.meta.url);link.dataset.painelCss='';document.head.append(link);}
+  document.body.classList.add('bi-aberto');const root=createRoot(alvo);root.render(<Painel estudo={estudo} caminho={caminho}/>);return ()=>{document.body.classList.remove('bi-aberto');root.unmount();};
 }
