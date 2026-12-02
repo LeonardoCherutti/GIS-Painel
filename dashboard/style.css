@@ -44,6 +44,9 @@ body.bi-aberto main#app{width:100%;max-width:none;padding:0}
 .bi-panel-indicators .bi-variacao-queda{color:var(--c-alerta);font-weight:650}
 .bi-panel-indicators .bi-variacao-estavel{color:var(--ink-2)}
 .bi-panel-indicators .bi-sem-dado{opacity:.48}
+.bi-meta-atingida{color:light-dark(#18794f,#75d4a4);font-weight:650}.bi-meta-em-risco{color:light-dark(#946800,#f0cb67);font-weight:600}.bi-meta-não-atingida,.bi-meta-nao-atingida,.bi-meta-não-atingida-no-prazo{color:var(--c-alerta);font-weight:650}
+.bi-goal-cards{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:1rem}.bi-goal-cards .bi-box{background:var(--accent-soft);border:1px solid var(--line);text-align:center;min-height:100px}.bi-goal-cards .bi-box strong{font-weight:650}.bi-goal-table{margin:1rem 0;min-height:260px}.bi-goal-table table{min-width:920px;font-size:.84rem}.bi-goal-table th,.bi-goal-table td{text-align:left;padding:.55rem}.bi-goal-table p{color:var(--ink-2)}.bi-goal-filter{display:grid;gap:.4rem;width:min(600px,100%);margin:1.3rem 0 .8rem;font-weight:600}.bi-goal-filter select{width:100%;padding:.65rem .8rem;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font:inherit}.bi-goal-chart{min-height:350px}
+.bi-panel-alerts .bi-sev-crítico,.bi-panel-alerts .bi-sev-critico{color:var(--c-alerta);font-weight:650}.bi-panel-alerts .bi-sev-atenção,.bi-panel-alerts .bi-sev-atencao{color:light-dark(#946800,#f0cb67);font-weight:650}.bi-panel-alerts .bi-sev-informativo{color:var(--ink-3)}
 .bi-panel-empty{padding:1rem;border:1px dashed var(--line);border-radius:10px;color:var(--ink-2);font-size:.9rem}
 .bi-cnes-source{font-size:.75rem;color:var(--ink-2);margin:.25rem 0 .75rem!important}
 .bi-cnes-grid{margin-top:1rem}

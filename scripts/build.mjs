@@ -1,6 +1,7 @@
 import { build } from 'esbuild';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile, cp, rm, stat } from 'node:fs/promises';
+import { gzipSync } from 'node:zlib';
 
 const out = 'dist';
 const engine = 'node_modules/@duckdb/duckdb-wasm/dist';
@@ -37,4 +38,9 @@ const appHash = createHash('sha256').update(await readFile(out + '/bi/app.js')).
 await cp(out + '/bi/app.js', out + '/bi/app-' + appHash + '.js');
 await writeFile(out + '/index.html', html.replace('/*__PAINEIS_NATIVOS__*/{}', JSON.stringify(ativos)).replace('/*__BI_VERSION__*/', appHash));
 await cp(engine + '/duckdb-browser-eh.worker.js', out + '/bi/worker.js');
+await writeFile(out + '/bi/engine.gz', gzipSync(await readFile(engine + '/duckdb-eh.wasm'), { level: 9 }));
+const extensionBytes = await readFile('bi/vendor/parquet.duckdb_extension.wasm');
+if (createHash('sha256').update(extensionBytes).digest('hex') !== 'e24fb2953c6a80e32d17fa3921f90f1f05ccbfa40f382e77702c1e6af9b79479') throw new Error('Extensão Parquet inválida');
+await mkdir(out + '/bi/v1.1.1/wasm_eh', { recursive: true });
+await writeFile(out + '/bi/v1.1.1/wasm_eh/parquet.duckdb_extension.wasm', extensionBytes);
 await writeFile(out + '/.nojekyll', '');

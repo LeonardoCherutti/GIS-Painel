@@ -8,9 +8,11 @@ import { rotasNativas, ordemInicio, PaginasRelatorio } from './pages-menu.jsx';
 import { TelaCNES } from './cnes.jsx';
 import { TelaReprocessamentos } from './reprocessamentos.jsx';
 import { TelaDetalhe } from './detalhe.jsx';
+import { TelaMetas } from './metas.jsx';
 import './style.css';
 
 const chaves = {meses:'Mês',unidades:'Estabelecimento',financiamento:'Financiamento',instrumento:'Instrumento de registro'};
+const chavesMetas = {meses:'Mês'};
 const chavesHospital = {meses:'Mês',unidades:'Hospital',financiamento:'Financiamento',especialidade:'Especialidade',carater:'Caráter da internação'};
 const chavesRegional = {meses:'Mês'};
 const chavesFinanceiro = {meses:'Mês'};
@@ -31,59 +33,41 @@ const classeVariacao = (valor, unidade) => {
   return Math.abs(valor) >= (unidade==='taxa' ? 3 : 10) ? 'bi-variacao-queda' : 'bi-variacao-leve';
 };
 const classeTendencia = tendencia => tendencia==='Em alta' ? 'bi-variacao-alta' : tendencia==='Em queda' ? 'bi-variacao-queda' : tendencia==='Estável' ? 'bi-variacao-estavel' : 'bi-sem-dado';
+const classeAvaliacao = valor => valor==='Melhorando' ? 'bi-variacao-alta' : valor==='Piorando' ? 'bi-variacao-queda' : valor==='Estável' ? 'bi-variacao-estavel' : 'bi-sem-dado';
 
 function PainelExecutivo({dados, estudo}) {
-  const grupos = new Map();
-  for (const item of dados.indicadores) {
-    if (!grupos.has(item.indicador)) grupos.set(item.indicador, []);
-    grupos.get(item.indicador).push(item);
-  }
-  const avaliacao = lista => {
-    const serie = lista.slice().sort((a,b)=>a.competencia.localeCompare(b.competencia));
-    const atual=serie.at(-1), anterior=serie.at(-2), base12=serie.at(-13);
-    const variacao=(x,y)=>x?.valor!=null&&y?.valor!=null
-      ? x.unidade==='taxa' ? x.valor-y.valor : y.valor!==0 ? 100*(x.valor-y.valor)/Math.abs(y.valor) : null
-      : null;
-    const mensal=variacao(atual,anterior), anual=variacao(atual,base12);
-    const janela=serie.slice(-12).map(x=>Number(x.valor)).filter(Number.isFinite);
-    const media=janela.length?janela.reduce((a,b)=>a+b,0)/janela.length:null;
-    const tendencia=mensal==null?'Sem dado':mensal>1?'Em alta':mensal< -1?'Em queda':'Estável';
-    return {...atual,anterior, mensal, anual, media, tendencia, serie};
-  };
-  const linhas=[...grupos.entries()].map(([indicador,lista])=>({indicador,...avaliacao(lista)}));
-  const valor = nome => linhas.find(x=>x.indicador===nome);
-  const alertas=(dados.alertas||[]).map(a=>({...a, competencia:a.competencia||''}));
-  const criticos=Number.isFinite(estudo.criticos) ? estudo.criticos : alertas.filter(a=>String(a.severidade).toLowerCase().includes('crít')).length;
-  const atencaoDeclarada=Number(estudo.detalhe?.match(/(\d+)\s+de atenção/i)?.[1]);
-  const atencao=Number.isFinite(atencaoDeclarada) ? atencaoDeclarada : alertas.filter(a=>String(a.severidade).toLowerCase().includes('aten')).length;
+  const resumo=dados.resumoPainel?.[0]||{};
+  const alertas=dados.alertas||[], indicadores=dados.indicadores||[];
+  const metric=(codigo)=>indicadores.find(x=>x.codigo===codigo);
   const cards=[
-    ['Alertas críticos',String(criticos),'Conforme relatório publicado'],
-    ['Alertas de atenção',String(atencao),'Conforme relatório publicado'],
-    ['Metas atingidas (de)','Sem metas','Metas não incluídas na base'],
-    ['Índice de utilização do teto MAC (12 meses)',fmtPainel(valor('Utilização do teto MAC em 12 meses')?.valor,'taxa'),'Última competência disponível'],
-    ['Produção MAC aprovada (ambulatorial + hospitalar)',fmtPainel(valor('Produção MAC aprovada (ambulatorial + hospitalar)')?.valor,'moeda'),'Última competência disponível'],
-    ['Cobertura da Atenção Primária (publicada)',fmtPainel(valor('Cobertura da Atenção Primária publicada')?.valor,'taxa'),'Última publicação disponível']
+    ['Alertas críticos',fmt(resumo.criticos),'Contagem em fato_alerta'],
+    ['Alertas de atenção',fmt(resumo.atencao),'Contagem em fato_alerta'],
+    ['Metas atingidas (de)',resumo.metas?`${fmt(resumo.metas_atingidas)} de ${fmt(resumo.metas)}`:'Sem metas','Fato de metas'],
+    ['Índice de utilização do teto MAC (12 meses)',metric('MAC_TETO_UTIL_12M')?.valor_texto||'Sem dado','Resumo do indicador'],
+    ['Produção MAC aprovada (ambulatorial + hospitalar)',metric('MAC_PRODUCAO_TOTAL')?.valor_texto||'Sem dado','Resumo do indicador'],
+    ['Cobertura da Atenção Primária (publicada)',metric('APS_COBERTURA')?.valor_texto||'Sem dado','Resumo do indicador']
   ];
   return <>
     <div className="bi-cards bi-cards-six bi-panel-cards">{cards.map(([label,value,caption])=><div className="bi-box" key={label}><span>{label}</span><strong>{value}</strong><small>{caption}</small></div>)}</div>
     <div className="bi-grids bi-panel-grid">
       <section className="bi-box bi-full bi-panel-alerts"><h2>Alertas da competência</h2>
-        <p>O relatório publicado registra {criticos} crítico(s) e {atencao} de atenção. A base nativa disponível detalha somente os alertas de regionalização.</p>
+        <p>Pontos a verificar, ordenados pela severidade registrada na fonte.</p>
         {alertas.length ? <div className="bi-table-scroll"><table><thead><tr><th>Severidade</th><th>Pilar</th><th>Alerta</th><th>O que verificar</th><th>Mês</th></tr></thead><tbody>
-          {alertas.map((a,i)=><tr key={i}><td>{a.severidade}</td><td>Regionalização</td><td>{a.titulo}</td><td>{a.mensagem}</td><td>{mes(a.competencia)}</td></tr>)}
-        </tbody></table></div> : <div className="bi-panel-empty">Não há alertas estruturados disponíveis para esta tela na base publicada.</div>}
+          {alertas.map((a,i)=><tr key={i}><td className={'bi-severidade bi-sev-'+String(a.severidade||'').toLowerCase()}>{a.severidade}</td><td>{a.pilar}</td><td>{a.titulo}</td><td>{a.mensagem}</td><td>{a.mes||mes(a.competencia)}</td></tr>)}
+        </tbody></table></div> : <div className="bi-panel-empty">Não há alertas registrados na tabela fato_alerta.</div>}
       </section>
       <section className="bi-box bi-full bi-panel-indicators"><h2>Quadro de indicadores</h2>
-        <p>Último valor disponível, variações calculadas quando há série comparável e média das competências disponíveis. Metas não cadastradas aparecem como “Sem meta”.</p>
-        <div className="bi-table-scroll"><table><thead><tr><th>Pilar</th><th>Indicador</th><th>Último mês</th><th>Valor</th><th>Var. mensal</th><th>Var. em 12 meses</th><th>Média 12 meses</th><th>Tendência</th><th>Avaliação</th><th>Meta definida</th><th>Situação da meta</th></tr></thead><tbody>
-          {linhas.map((x,i)=><tr key={i}><td>{x.pilar}</td><td>{x.indicador}</td><td>{mes(x.competencia)}</td>
-            <td className={x.valor==null?'bi-sem-dado':''} title={unidadeValor(x.unidade)}>{fmtPainel(x.valor,x.unidade)}</td>
-            <td className={classeVariacao(x.mensal,x.unidade)} title={unidadeVariacao(x.unidade)}>{x.mensal==null?'—':x.unidade==='taxa'?`${x.mensal>0?'+':''}${Number(x.mensal).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})} p.p.`:fmt(x.mensal,'taxa')}</td>
-            <td className={classeVariacao(x.anual,x.unidade)} title={unidadeVariacao(x.unidade)}>{x.anual==null?'—':x.unidade==='taxa'?`${x.anual>0?'+':''}${Number(x.anual).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})} p.p.`:fmt(x.anual,'taxa')}</td>
-            <td className={x.media==null?'bi-sem-dado':''} title={`Média aritmética dos valores disponíveis na janela de 12 meses. ${unidadeValor(x.unidade)}`}>{fmtPainel(x.media,x.unidade)}</td>
-            <td className={classeTendencia(x.tendencia)} title="Tendência baseada na variação mensal: alta acima de 1, queda abaixo de -1 e estável entre esses limites.">{x.tendencia}</td>
-            <td className="bi-sem-dado">Sem parâmetro cadastrado</td><td className="bi-sem-dado">Sem meta</td><td></td></tr>)}
-        </tbody></table></div>
+        <p>Valores, comparações, tendência, avaliação e metas conforme os campos prontos do resumo publicado.</p>
+        {indicadores.length ? <div className="bi-table-scroll"><table><thead><tr><th>Pilar</th><th>Indicador</th><th>Último mês</th><th>Valor</th><th>Var. mensal</th><th>Var. em 12 meses</th><th>Média 12 meses</th><th>Tendência</th><th>Avaliação</th><th>Meta definida</th><th>Situação da meta</th></tr></thead><tbody>
+          {indicadores.map((x,i)=><tr key={x.codigo||i}><td>{x.pilar}</td><td>{x.indicador}</td><td>{x.ultimo_mes||mes(x.competencia)}</td>
+            <td title={unidadeValor(x.unidade)} className={x.valor_texto?'':'bi-sem-dado'}>{x.valor_texto||'—'}</td>
+            <td className={classeVariacao(x.variacao_mensal,x.unidade)} title={unidadeVariacao(x.unidade)}>{x.variacao_mensal_texto||'—'}</td>
+            <td className={classeVariacao(x.variacao_anual,x.unidade)} title={'Variação anual informada pelo ETL. '+unidadeVariacao(x.unidade)}>{x.variacao_anual_texto||'—'}</td>
+            <td className={x.media_12m_texto?'':'bi-sem-dado'} title={`Média de 12 meses informada pelo ETL. ${unidadeValor(x.unidade)}`}>{x.media_12m_texto||'—'}</td>
+            <td className={classeTendencia(x.tendencia)}>{x.tendencia||'—'}</td>
+            <td className={classeAvaliacao(x.avaliacao)}>{x.avaliacao||'—'}</td>
+            <td className={x.meta_texto?'':'bi-sem-dado'}>{x.meta_texto||'Sem meta'}</td><td>{x.meta_texto?(x.situacao_meta||''):''}</td></tr>)}
+        </tbody></table></div> : <div className="bi-panel-empty">Não há indicadores no resumo publicado.</div>}
       </section>
     </div>
   </>;
@@ -186,6 +170,7 @@ function InicioMonitoramento({estudo,caminho}) {
 function Painel({estudo,caminho,pagina}){
   const inicio = pagina === 'inicio';
   const monitoramento = pagina === 'painel';
+  const metas = pagina === 'metas';
   const cnes = pagina === 'cnes';
   const reprocessamentos = pagina === 'reprocessamentos';
   const detalhe = pagina === 'detalhe';
@@ -216,14 +201,14 @@ function Painel({estudo,caminho,pagina}){
   }, [filtrosAbertos]);
 
   useEffect(()=>{const ctrl=new AbortController();let dados;
-    if(inicio||cnes)return;
+    if(inicio)return;
     abrirDados(caminho,estudo.id,ctrl.signal,status).then(d=>{dados=d;if(ctrl.signal.aborted)d.fechar();else setFonte(d);}).catch(e=>{if(!ctrl.signal.aborted)setErro(e.message);});
     return ()=>{ctrl.abort();dados?.fechar();};
-  },[vez,caminho,estudo.id,inicio,cnes]);
-  useEffect(()=>{if(!fonte||inicio||cnes)return;let ativo=true;ocupadoEm(true);
+  },[vez,caminho,estudo.id,inicio]);
+  useEffect(()=>{if(!fonte||inicio)return;let ativo=true;ocupadoEm(true);
     analisar(fonte.con,filtros,pagina).then(r=>{if(ativo){setResultado(r);ocupadoEm(false);}}).catch(e=>{if(ativo)setErro(e.message);});
     return ()=>{ativo=false;};
-  },[fonte,filtros,pagina,inicio,cnes]);
+  },[fonte,filtros,pagina,inicio]);
   const mudar=(key,id)=>setFiltros(f=>({...f,[key]:alternar(f[key],id)}));
   const limpar=()=>{setFiltros(inicial);abrirFiltros(false);};
   const nivel=filtros.subgrupo.length?'procedimento':filtros.grupo.length?'subgrupo':'grupo';
@@ -235,14 +220,14 @@ function Painel({estudo,caminho,pagina}){
        (apsProcedimentos ? fonte.opcoes.apsProcedimentos : aps ? fonte.opcoes.aps : fonte.opcoes.financas).at(-1)[0]]
     : fonte.manifesto[hospitalar || regional ? 'janela_sih' : 'janela_sia']).map(mes).join(' – ');
   if(inicio)return <article className="bi"><InicioMonitoramento estudo={estudo} caminho={caminho}/></article>;
-  if(cnes)return <article className="bi"><TelaCNES estudo={estudo}/></article>;
   if(erro)return <article className="bi"><div role="alert">Falha ao abrir o painel. <button onClick={()=>{setFonte(null);setResultado(null);setErro('');repetir(v=>v+1);}}>Tentar novamente</button></div></article>;
+  if(cnes)return <article className="bi">{e?<TelaCNES estudo={estudo} dados={e}/>:<p role="status">{fonte?'Calculando indicadores…':progresso}</p>}</article>;
   if(reprocessamentos||detalhe)return <article className="bi">{e ? (reprocessamentos
     ? <TelaReprocessamentos estudo={estudo} dados={e} meses={fonte?.opcoes?.meses||[]}/>
     : <TelaDetalhe estudo={estudo} dados={e}/>) : <p role="status">{fonte?'Calculando indicadores…':progresso}</p>}</article>;
   return <article className="bi">
     <div className="bi-heading">
-      <div><div className="eyebrow">Monitoramento · {monitoramento ? 'SIA/SIH · CNES · SIAPS · SISAB' : apsProcedimentos ? 'APS · SIAPS · SIGTAP' : aps ? 'APS · SIAPS · SISAB' : financeiro ? 'SISMAC · SIA/SIH · FNS' : regional ? 'SIH/SUS e SIA/SUS' : hospitalar ? 'SIH/SUS' : 'SIA/SUS'}</div><h1>{monitoramento ? 'Painel de monitoramento' : apsProcedimentos ? 'Procedimentos da Atenção Primária (SIGTAP)' : aps ? 'Atenção Primária à Saúde' : financeiro ? 'Financiamento e teto MAC' : regional ? 'Regionalização e acesso' : 'Produção ' + (hospitalar ? 'hospitalar' : 'ambulatorial')}</h1>
+      <div><div className="eyebrow">Monitoramento · {monitoramento ? 'SIA/SIH · CNES · SIAPS · SISAB' : metas ? 'Indicadores · metas · problemas' : apsProcedimentos ? 'APS · SIAPS · SIGTAP' : aps ? 'APS · SIAPS · SISAB' : financeiro ? 'SISMAC · SIA/SIH · FNS' : regional ? 'SIH/SUS e SIA/SUS' : hospitalar ? 'SIH/SUS' : 'SIA/SUS'}</div><h1>{monitoramento ? 'Painel de monitoramento' : metas ? 'Metas e problemas do município' : apsProcedimentos ? 'Procedimentos da Atenção Primária (SIGTAP)' : aps ? 'Atenção Primária à Saúde' : financeiro ? 'Financiamento e teto MAC' : regional ? 'Regionalização e acesso' : 'Produção ' + (hospitalar ? 'hospitalar' : 'ambulatorial')}</h1>
         <p>{estudo.titulo} · {estudo.uf}{fonte && '　|　' + referencia}</p></div>
       {estudo.link && <div className="bi-links"><PaginasRelatorio estudo={estudo} pagina={pagina}/>
         <a className="btn" href={estudo.link} target="_blank" rel="noopener">Relatório completo no Power BI</a></div>}
@@ -261,7 +246,7 @@ function Painel({estudo,caminho,pagina}){
       {filtrosAbertos && <aside className="bi-filtros" id="filtros-do-painel" aria-label="Filtros">
         <div className="bi-filtros-cabecalho"><h2>Filtros</h2><button aria-label="Fechar filtros"
           onClick={() => abrirFiltros(false)}>×</button></div>
-        {Object.entries(apsProcedimentos ? chavesProcedimentosAPS : aps ? chavesAPS : financeiro ? chavesFinanceiro : regional ? chavesRegional : hospitalar ? chavesHospital : chaves).map(([key,titulo]) => <div className="bi-campo" key={key}>
+        {Object.entries(metas ? chavesMetas : apsProcedimentos ? chavesProcedimentosAPS : aps ? chavesAPS : financeiro ? chavesFinanceiro : regional ? chavesRegional : hospitalar ? chavesHospital : chaves).map(([key,titulo]) => <div className="bi-campo" key={key}>
           <span>{titulo}</span><Menu titulo={filtros[key].length ? filtros[key].length + ' selecionado(s)' : 'Todos'}>
             {(key === 'meses' ? apsProcedimentos ? fonte.opcoes.apsProcedimentos : aps ? fonte.opcoes.aps : financeiro ? fonte.opcoes.financas : fonte.opcoes.meses : hospitalar ? fonte.opcoes.hospital[key] : fonte.opcoes[key]).map(([id,texto]) => <label key={id}><input type="checkbox"
               checked={filtros[key].includes(id)} onChange={() => mudar(key,id)}/>{texto}</label>)}
@@ -271,7 +256,7 @@ function Painel({estudo,caminho,pagina}){
       </aside>}
     </div>}
     {erro?<div role="alert">Falha ao abrir o painel. <button onClick={()=>{setFonte(null);setResultado(null);setErro('');repetir(v=>v+1);}}>Tentar novamente</button></div>:!e?<p role="status">{fonte?'Calculando indicadores…':progresso}</p>:
-    <div aria-busy={ocupado}>{monitoramento ? <PainelExecutivo dados={e} estudo={estudo}/> : <><div className={'bi-cards' + (hospitalar || aps || apsProcedimentos ? ' bi-cards-six' : financeiro ? ' bi-cards-finance' : '')}>{(apsProcedimentos ? kpisProcedimentosAPS : aps ? kpisAPS : financeiro ? kpisFinanceiro : regional ? kpisRegional : hospitalar ? kpisHospital : kpis).map(([key,label,tipo,mesChave]) => <div key={key} className="bi-box">
+    <div aria-busy={ocupado}>{monitoramento ? <PainelExecutivo dados={e} estudo={estudo}/> : metas ? <TelaMetas estudo={estudo} dados={e} meses={fonte?.opcoes?.meses||[]}/> : <><div className={'bi-cards' + (hospitalar || aps || apsProcedimentos ? ' bi-cards-six' : financeiro ? ' bi-cards-finance' : '')}>{(apsProcedimentos ? kpisProcedimentosAPS : aps ? kpisAPS : financeiro ? kpisFinanceiro : regional ? kpisRegional : hospitalar ? kpisHospital : kpis).map(([key,label,tipo,mesChave]) => <div key={key} className="bi-box">
       <span>{label}</span><strong>{financeiro && key === 'utilizacao12m' && e.cartoes[0][key] == null ? 'Sem dado' : fmt(e.cartoes[0][key],tipo)}</strong>
       <small>{apsProcedimentos ? 'Período ' + referencia : aps ? e.cartoes[0][mesChave] ? (filtros.meses.length > 1 && ['sisab','icsap'].includes(key) ? 'Período ' + referencia : 'Referência ' + mes(e.cartoes[0][mesChave])) : 'Sem publicação no recorte'
         : financeiro && key === 'tetoAnual' ? 'Teto vigente' : financeiro && key === 'utilizacao12m' ? 'Série de 12 meses indisponível' : 'Período ' + (financeiro && key !== 'repasse' && !filtros.meses.length ? '09/2025 – 09/2026' : referencia)}</small>
@@ -439,6 +424,6 @@ function Painel({estudo,caminho,pagina}){
 export function montar(alvo,estudo,caminho){
   if(!document.querySelector('link[data-painel-css]')){const link=document.createElement('link');link.rel='stylesheet';link.href=new URL('./app.css',import.meta.url);link.dataset.painelCss='';document.head.append(link);}
   const subtela = location.hash.split('/')[3];
-  const pagina = !subtela || subtela === 'inicio' ? 'inicio' : subtela === 'painel' ? 'painel' : subtela === 'aps-procedimentos' ? 'aps_procedimentos' : subtela === 'aps' ? 'aps' : subtela === 'financeiro' ? 'financeiro' : subtela === 'regional' ? 'regional' : subtela === 'hospitalar' ? 'hospitalar' : subtela === 'cnes' ? 'cnes' : subtela === 'reprocessamentos' ? 'reprocessamentos' : subtela === 'detalhe' ? 'detalhe' : 'ambulatorial';
+  const pagina = !subtela || subtela === 'inicio' ? 'inicio' : subtela === 'painel' ? 'painel' : subtela === 'metas' ? 'metas' : subtela === 'aps-procedimentos' ? 'aps_procedimentos' : subtela === 'aps' ? 'aps' : subtela === 'financeiro' ? 'financeiro' : subtela === 'regional' ? 'regional' : subtela === 'hospitalar' ? 'hospitalar' : subtela === 'cnes' ? 'cnes' : subtela === 'reprocessamentos' ? 'reprocessamentos' : subtela === 'detalhe' ? 'detalhe' : 'ambulatorial';
   document.body.classList.add('bi-aberto');const root=createRoot(alvo);root.render(<Painel estudo={estudo} caminho={caminho} pagina={pagina}/>);return ()=>{document.body.classList.remove('bi-aberto');root.unmount();};
 }

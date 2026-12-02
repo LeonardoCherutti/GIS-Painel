@@ -16,6 +16,12 @@ TABELAS = ("dim_competencia", "dim_estabelecimento", "dim_procedimento", "dim_cb
            "fato_alerta", "fato_cnes_estabelecimento", "fato_indicador_mensal",
            "fato_mac_teto_resumo", "fato_mac_teto_evolucao", "fato_aps_producao",
            "fato_aps_equipe_pagamento", "fato_aps_sigtap")
+# Fontes factuais agregadas usadas pelo Painel e por Metas e problemas. As tabelas
+# individualizadas de AIH não são copiadas para a publicação estática pública.
+FONTES_DASHBOARD = ("dim_competencia", "dim_indicador", "dim_municipio", "dim_problema",
+                    "fato_alerta", "fato_indicador_mensal", "fato_indicador_resumo", "fato_meta",
+                    "fato_cnes_estabelecimento", "fato_cnes_mudanca", "fato_cnes_leito",
+                    "fato_cnes_habilitacao", "fato_cnes_movimento", "fato_cnes_servico")
 CONSULTAS = {
     "aps_procedimentos": """
         SELECT s.competencia, s.procedimento AS codigo,
@@ -165,15 +171,25 @@ def preparar(origem):
             db.sql(consulta).write_parquet(str(arquivo), compression="snappy")
             arquivos[nome] = {"arquivo": arquivo.name, "sha256": hashlib.sha256(arquivo.read_bytes()).hexdigest(),
                               "bytes": arquivo.stat().st_size}
-        versao = hashlib.sha256(json.dumps(arquivos, sort_keys=True).encode()).hexdigest()[:16]
+        fontes = {}
+        for tabela in FONTES_DASHBOARD:
+            if tabela not in fonte["tabelas"]:
+                continue
+            arquivo = Path(pasta) / f"fonte_{tabela}.parquet"
+            db.sql(f"SELECT * FROM {tabela}").write_parquet(str(arquivo), compression="snappy")
+            fontes[tabela] = {"arquivo": arquivo.name, "sha256": hashlib.sha256(arquivo.read_bytes()).hexdigest(),
+                              "bytes": arquivo.stat().st_size}
+        versao = hashlib.sha256(json.dumps({"tabelas": arquivos, "fontes": fontes}, sort_keys=True).encode()).hexdigest()[:16]
         destino = DESTINO / versao
         if not destino.exists():
             destino.mkdir()
         for arquivo in arquivos.values():
             os.replace(Path(pasta) / arquivo["arquivo"], destino / arquivo["arquivo"])
+        for arquivo in fontes.values():
+            os.replace(Path(pasta) / arquivo["arquivo"], destino / arquivo["arquivo"])
         manifesto = {"esquema": 2, "estudo": "mon-421150", "versao": versao,
                      "gerado_em": fonte["gerado_em"], "janela_sia": fonte["janelas"]["sia"],
-                     "janela_sih": fonte["janelas"]["sih"], "tabelas": arquivos}
+                     "janela_sih": fonte["janelas"]["sih"], "tabelas": arquivos, "fontes": fontes}
         ativo = Path(pasta) / "ativo.json"
         ativo.write_text(json.dumps(manifesto, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         os.replace(ativo, DESTINO / ativo.name)

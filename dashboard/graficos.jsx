@@ -161,6 +161,17 @@ function opcoes(tipo, itens, unidade, largura, cores) {
         formatter:p=>breve(p.value,'taxa')},
       data:itens.map(x=>({name:x.id,value:x[key]}))
     }))};
+  if (tipo === 'meta-linhas') return { ...comum,
+    legend:{top:0,left:0,icon:'circle',itemWidth:9,itemHeight:9,textStyle:{color:texto}},
+    grid:{left:12,right:12,top:52,bottom:42},
+    tooltip:{...comum.tooltip,trigger:'axis'},
+    xAxis:{...eixo,type:'category',data:cats,axisLabel:{color:texto,hideOverlap:true}},
+    yAxis:{...eixo,type:'value',show:false},
+    series:[['Valor do indicador selecionado',cores.media,'valor'],['Meta do indicador selecionado',cores.alerta,'meta']].map(([name,color,key])=>({
+      name,type:'line',smooth:.3,symbol:'circle',symbolSize:7,lineStyle:{width:2.5,color},itemStyle:{color,borderWidth:0},
+      connectNulls:false,label:{show:true,position:'top',distance:7,color:texto,fontSize:11,fontWeight:600},
+      data:itens.map(x=>({name:x.id||x.nome,value:x[key]}))
+    }))};
   if (tipo === 'saldo') return {...comum,grid:{left:10,right:10,top:30,bottom:42},
     xAxis:{...eixo,type:'category',data:cats,axisLabel:{color:texto,hideOverlap:true}},
     yAxis:{...eixo,type:'value',show:false},
@@ -200,7 +211,7 @@ function dadosDaMedida(linhas, medida, tipo, limite) {
       ? (item.producao ?? item.teto ?? null) : tipo === 'componentes'
         ? (item.amb_mac ?? item.hosp_mac ?? item.amb_faec ?? item.hosp_faec ?? null)
           : item[medida] == null ? null : Number(item[medida]) }));
-  if (['linha','linha-alerta','colunas','colunas-simples','saldo','duas-linhas','teto-linhas','componentes','aps-cobertura','aps-visitas','aps-equipes','aps-grupos','aps-acompanhados','cnes-medicos','cnes-fluxos','cnes-servicos'].includes(tipo)) return dados;
+  if (['linha','linha-alerta','colunas','colunas-simples','saldo','duas-linhas','meta-linhas','teto-linhas','componentes','aps-cobertura','aps-visitas','aps-equipes','aps-grupos','aps-acompanhados','cnes-medicos','cnes-fluxos','cnes-servicos'].includes(tipo)) return dados;
   const ranking = dados.filter(item => item.valor != null && item.valor !== 0)
     .sort((a, b) => b.valor - a.valor || a.nome.localeCompare(b.nome, 'pt-BR'));
   if (!limite) return ranking;
@@ -273,7 +284,7 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
   useEffect(() => { atualizar.current?.(); }, [itens, temDados]);
   const proxima = moeda ? 'Ver quantidade' : 'Ver valor';
   const plot = <div className="bi-plot" ref={ref} role="img" aria-label={titulo}
-    style={['linha','linha-alerta','colunas-simples','duas-linhas','saldo','teto-linhas','componentes','aps-cobertura','aps-visitas','aps-grupos','aps-acompanhados','cnes-medicos','cnes-fluxos','cnes-servicos'].includes(tipo) ? { minWidth: (tipo==='aps-grupos'?new Set(itens.map(x=>x.id)).size:itens.length) * (moeda ? 88 : 68) } :
+    style={['linha','linha-alerta','colunas-simples','duas-linhas','meta-linhas','saldo','teto-linhas','componentes','aps-cobertura','aps-visitas','aps-grupos','aps-acompanhados','cnes-medicos','cnes-fluxos','cnes-servicos'].includes(tipo) ? { minWidth: (tipo==='aps-grupos'?new Set(itens.map(x=>x.id)).size:itens.length) * (moeda ? 88 : 68) } :
       tipo === 'barras' ? { minHeight: Math.max(230, itens.length * 36 + 32) } : undefined}/>;
   return <section className={'bi-box bi-chart '+classe} aria-label={titulo}>
     <div className="bi-chart-head"><div><h2>{titulo}</h2>{subtitulo && <p>{subtitulo}</p>}</div>
@@ -281,7 +292,7 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
         {alternavel && <button aria-label={proxima + ' neste gráfico'} onClick={() => setMedida(moeda ? 'qtd' : 'valor')}>{proxima}</button>}
       </div>
     </div>
-    {temDados ? (['linha','linha-alerta','colunas-simples','duas-linhas','saldo','teto-linhas','componentes','aps-cobertura','aps-visitas','aps-grupos','aps-acompanhados','cnes-medicos','cnes-fluxos','cnes-servicos'].includes(tipo) ? <div className="bi-plot-scroll">{plot}</div> :
+    {temDados ? (['linha','linha-alerta','colunas-simples','duas-linhas','meta-linhas','saldo','teto-linhas','componentes','aps-cobertura','aps-visitas','aps-grupos','aps-acompanhados','cnes-medicos','cnes-fluxos','cnes-servicos'].includes(tipo) ? <div className="bi-plot-scroll">{plot}</div> :
       tipo === 'barras' ? <div className="bi-bar-scroll">{plot}</div> : plot) : <p className="bi-empty">{mensagemVazia || 'Sem dados para os filtros selecionados.'}</p>}
   </section>;
 }

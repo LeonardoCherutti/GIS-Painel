@@ -32,7 +32,7 @@ export function TelaDetalhe({estudo,dados}){
         <Tabela colunas={[
           ['competencia','Competência','mes'],['codigo','Código'],['procedimento','Procedimento'],['especialidade','Especialidade'],['estabelecimento','Estabelecimento'],['quantidade_aih','AIHs','numero'],['valor_total','Valor total','moeda'],['diarias','Diárias','numero'],['obitos','Óbitos','numero']
         ].map(([campo,label,tipo])=>[campo,tipo==='mes'?'mes':tipo==='moeda'?'moeda':tipo==='numero'?'numero':'texto',label])} linhas={dados.detalheSih} mensagem="Não há internações para exibir na janela disponível."/>
-      </section>}
+        </section>}
       {tipo==='SIA'&&<section className="bi-box bi-full bi-detail-panel"><p>Produção ambulatorial aprovada e apresentada na janela disponível. A base nativa não inclui quantidade apresentada nem linhas individualizadas por atendimento.</p>
         <Tabela colunas={[
           ['competencia','Competência','mes'],['procedimento','Procedimento'],['grupo','Grupo'],['subgrupo','Subgrupo'],['estabelecimento','Estabelecimento'],['quantidade_aprovada','Qtd. aprovada','numero'],['valor_apresentado','Valor apresentado','moeda'],['valor_aprovado','Valor aprovado','moeda']

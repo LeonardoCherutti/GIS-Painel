@@ -1,4 +1,4 @@
-import { consultas, consultasHospital, consultasRegional, consultasFinanceiro, consultasAPS, consultasProcedimentosAPS, consultasPainel, consultasDetalhe } from './modelo.js';
+import { consultas, consultasHospital, consultasRegional, consultasFinanceiro, consultasAPS, consultasProcedimentosAPS, consultasPainel, consultasMetas, consultasCNES, consultasDetalhe } from './modelo.js';
 import { AsyncDuckDB, VoidLogger } from '@duckdb/duckdb-wasm';
 
 async function buscar(url, opcoes) {
@@ -14,12 +14,9 @@ export async function abrirDados(caminho, estudo, signal, progresso) {
   const manifesto = await (await buscar(url, { cache: 'no-cache', signal })).json();
   if (manifesto.esquema !== 2 || manifesto.estudo !== estudo) throw new Error('Manifesto incompatível');
   const base = new URL('./', import.meta.url);
-  progresso("Baixando o motor analítico…");
-  // Usa a distribuição oficial, fixada na mesma versão do pacote instalado.
-  // Isso mantém o deploy estático leve sem depender do Power BI.
-  const motorUrl = 'https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@1.29.0/dist/duckdb-eh.wasm';
-  const wasm = await buscar(motorUrl, { signal });
-  const binario = await wasm.blob();
+  progresso("Carregando o motor analítico local…");
+  const wasm = await buscar(new URL('engine.gz', base), { signal });
+  const binario = await new Response(wasm.body.pipeThrough(new DecompressionStream('gzip')), { headers: { 'Content-Type': 'application/wasm' } }).blob();
   signal.throwIfAborted();
   const modulo = URL.createObjectURL(binario);
   const worker = new Worker(new URL('worker.js', base));
@@ -30,14 +27,13 @@ export async function abrirDados(caminho, estudo, signal, progresso) {
     signal.throwIfAborted();
     progresso("Conectando ao motor local…");
     const con = await db.connect();
-    await con.query('SET custom_extension_repository = ' + literal('https://extensions.duckdb.org'));
+    await con.query('SET custom_extension_repository = ' + literal(new URL('./', base).href));
     progresso('Carregando o leitor Parquet…');
     await con.query('LOAD parquet');
     progresso('Conferindo os arquivos de produção…');
-    for (const nome of ['producao', 'serie', 'hospital', 'rejeitadas', 'fluxo', 'alertas_regional',
-      'financas_mensal', 'financas_componentes', 'financas_teto', 'financas_evolucao',
-      'aps_mensal', 'aps_profissionais', 'aps_equipes', 'aps_procedimentos']) {
-      const arquivo = manifesto.tabelas[nome];
+    const arquivosDados = { ...manifesto.tabelas, ...(manifesto.fontes || {}) };
+    for (const [nome, arquivo] of Object.entries(arquivosDados)) {
+      if (!/^[a-z][a-z0-9_]*$/.test(nome)) throw new Error('Nome de tabela inválido no manifesto');
       const alvo = new URL(manifesto.versao + '/' + arquivo.arquivo, url);
       const buffer = await (await buscar(alvo, { signal })).arrayBuffer();
       const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', buffer));
@@ -83,7 +79,7 @@ async function consultar(con, sql, parametros) {
 
 export async function analisar(con, filtros, pagina = 'ambulatorial') {
   const resultado = {};
-  const consultasPagina = pagina === 'detalhe' || pagina === 'reprocessamentos' ? consultasDetalhe() : pagina === 'painel' ? consultasPainel() : pagina === 'aps_procedimentos' ? consultasProcedimentosAPS(filtros) : pagina === 'aps' ? consultasAPS(filtros) :
+  const consultasPagina = pagina === 'cnes' ? consultasCNES() : pagina === 'detalhe' || pagina === 'reprocessamentos' ? consultasDetalhe() : pagina === 'painel' ? consultasPainel() : pagina === 'metas' ? consultasMetas(filtros) : pagina === 'aps_procedimentos' ? consultasProcedimentosAPS(filtros) : pagina === 'aps' ? consultasAPS(filtros) :
     pagina === 'financeiro' ? consultasFinanceiro(filtros) :
     pagina === 'regional' ? consultasRegional(filtros) :
     pagina === 'hospitalar' ? consultasHospital(filtros) : consultas(filtros);

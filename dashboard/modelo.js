@@ -284,59 +284,70 @@ export function consultasProcedimentosAPS(filtros) {
 export function consultasPainel() {
   return {
     indicadores: { sql: `
-      SELECT competencia, pilar, indicador, unidade, valor FROM (
-        SELECT competencia, 'MAC' AS pilar, 'Procedimentos ambulatoriais MAC aprovados' AS indicador,
-          'numero' AS unidade, SUM(quantidade) AS valor FROM producao WHERE mac GROUP BY competencia
-        UNION ALL
-        SELECT competencia, 'MAC', 'Valor aprovado da produção ambulatorial MAC', 'moeda', SUM(valor)
-          FROM producao WHERE mac GROUP BY competencia
-        UNION ALL
-        SELECT competencia, 'MAC', 'Internações MAC aprovadas (AIH)', 'numero', SUM(aih)
-          FROM hospital WHERE mac GROUP BY competencia
-        UNION ALL
-        SELECT competencia, 'MAC', 'Valor aprovado da produção hospitalar MAC', 'moeda', SUM(valor)
-          FROM hospital WHERE mac GROUP BY competencia
-        UNION ALL
-        SELECT competencia, 'MAC', 'Permanência média hospitalar', 'dias', SUM(dias) / NULLIF(SUM(aih),0)
-          FROM hospital GROUP BY competencia
-        UNION ALL
-        SELECT competencia, 'MAC', 'Taxa de mortalidade hospitalar', 'taxa', 100 * SUM(obitos) / NULLIF(SUM(aih),0)
-          FROM hospital GROUP BY competencia
-        UNION ALL
-        SELECT competencia, 'MAC', 'Cirurgias eletivas realizadas', 'numero', SUM(aih)
-          FROM hospital WHERE cirurgia_eletiva GROUP BY competencia
-        UNION ALL
-        SELECT competencia, 'MAC', 'Produção MAC aprovada (ambulatorial + hospitalar)', 'moeda', producao
-          FROM financas_mensal
-        UNION ALL
-        SELECT competencia, 'MAC', 'Utilização mensal do teto MAC', 'taxa', utilizacao
-          FROM financas_mensal
-        UNION ALL
-        SELECT competencia, 'MAC', 'Utilização do teto MAC em 12 meses', 'taxa', utilizacao_12m
-          FROM financas_mensal
-        UNION ALL
-        SELECT competencia, 'MAC', 'Repasse do FNS à MAC (sem FAEC)', 'moeda', repasse
-          FROM financas_mensal
-        UNION ALL
-        SELECT competencia, 'APS', 'Cobertura da Atenção Primária publicada', 'taxa', cobertura
-          FROM aps_mensal
-        UNION ALL
-        SELECT competencia, 'APS', 'Cobertura de saúde bucal publicada', 'taxa', saude_bucal
-          FROM aps_mensal
-        UNION ALL
-        SELECT competencia, 'APS', 'Atendimentos individuais na APS', 'numero', atendimentos
-          FROM aps_mensal
-        UNION ALL
-        SELECT competencia, 'APS', 'Visitas domiciliares na APS', 'numero', visitas
-          FROM aps_mensal
-        UNION ALL
-        SELECT competencia, 'APS', 'Atendimentos odontológicos na APS', 'numero', odontologia
-          FROM aps_mensal
-        UNION ALL
-        SELECT competencia, 'APS', 'Registros aprovados no SISAB', 'taxa', sisab FROM aps_mensal
-        UNION ALL
-        SELECT competencia, 'APS', 'Internações por condições sensíveis à APS', 'taxa', icsap FROM aps_mensal
-      ) WHERE valor IS NOT NULL ORDER BY pilar, indicador, competencia`, parametros: [] },
-    alertas: { sql: `SELECT competencia, severidade, titulo, mensagem FROM alertas_regional ORDER BY competencia DESC`, parametros: [] }
+      SELECT codigo, pilar, nome AS indicador, unidade, competencia, mes AS ultimo_mes,
+        valor_atual AS valor, valor_texto, variacao_mensal, variacao_mensal_texto,
+        variacao_anual, variacao_anual_texto, media_12m, media_12m_texto,
+        tendencia, avaliacao, meta_texto, situacao_meta, ordem
+      FROM fato_indicador_resumo ORDER BY ordem, nome`, parametros: [] },
+    alertas: { sql: `SELECT competencia, mes, severidade, pilar, titulo, mensagem, ordem_severidade
+      FROM fato_alerta ORDER BY ordem_severidade, competencia DESC`, parametros: [] },
+    resumoPainel: { sql: `SELECT
+      (SELECT COUNT(*) FROM fato_alerta WHERE severidade = 'Crítico') AS criticos,
+      (SELECT COUNT(*) FROM fato_alerta WHERE severidade = 'Atenção') AS atencao,
+      (SELECT COUNT(*) FROM fato_meta) AS metas,
+      (SELECT COUNT(*) FROM fato_meta WHERE situacao = 'Atingida') AS metas_atingidas`, parametros: [] }
+  };
+}
+
+export function consultasMetas(filtros) {
+  const meses = filtros.meses || [];
+  const condicao = meses.length ? ' WHERE competencia IN (' + meses.map(() => '?').join(',') + ')' : '';
+  const params = meses;
+  return {
+    cartoes: { sql: `SELECT (SELECT COUNT(*) FROM dim_problema) AS problemas,
+      (SELECT COUNT(*) FROM fato_meta) AS metas,
+      (SELECT COUNT(*) FROM fato_meta WHERE situacao = 'Atingida') AS atingidas,
+      (SELECT COUNT(*) FROM fato_alerta WHERE severidade = 'Crítico') AS criticos`, parametros: [] },
+    problemas: { sql: `SELECT id AS codigo, titulo AS problema, descricao, responsavel, situacao, indicadores
+      FROM dim_problema ORDER BY prioridade, id`, parametros: [] },
+    metas: { sql: `SELECT problema_titulo AS problema, indicador, meta_texto AS meta_definida,
+      valor_texto AS valor_atual, mes, prazo_texto AS prazo, situacao, ordem_situacao
+      FROM fato_meta${condicao} ORDER BY ordem_situacao`, parametros: params },
+    indicadoresDisponiveis: { sql: `SELECT codigo, nome FROM dim_indicador ORDER BY ordem, nome`, parametros: [] },
+    serieIndicador: { sql: `SELECT m.competencia, c.rotulo AS mes, m.codigo, m.valor,
+      x.meta, x.meta_texto FROM fato_indicador_mensal m
+      JOIN dim_competencia c USING (competencia)
+      LEFT JOIN fato_meta x ON x.codigo = m.codigo AND x.competencia = m.competencia
+      ${condicao ? 'WHERE m.competencia IN (' + meses.map(() => '?').join(',') + ')' : ''}
+      ORDER BY m.competencia`, parametros: params }
+  };
+}
+
+export function consultasCNES() {
+  return {
+    cartoes: { sql: `SELECT codigo, valor_texto AS valor FROM fato_indicador_resumo
+      WHERE starts_with(codigo, 'CNES_') ORDER BY ordem`, parametros: [] },
+    mudancas: { sql: `SELECT mes, competencia, severidade, categoria, tipo, estabelecimento, item, variacao
+      FROM fato_cnes_mudanca ORDER BY competencia DESC, ordem_severidade`, parametros: [] },
+    indicadores: { sql: `SELECT m.competencia AS id, c.rotulo AS nome,
+      MAX(m.valor) FILTER(WHERE m.codigo='CNES_PROF_SUS') AS profissionais,
+      MAX(m.valor) FILTER(WHERE m.codigo='CNES_MEDICOS_SUS') AS medicos,
+      MAX(m.valor) FILTER(WHERE m.codigo='CNES_MEDICOS_ESPECIALISTAS') AS especialistas,
+      MAX(m.valor) FILTER(WHERE m.codigo='CNES_CH_ESPECIALISTAS') AS carga_horaria,
+      MAX(m.valor) FILTER(WHERE m.codigo='CNES_LEITOS_SUS') AS leitos,
+      MAX(m.valor) FILTER(WHERE m.codigo='CNES_SERVICOS_SUS') AS servicos,
+      MAX(m.valor) FILTER(WHERE m.codigo='CNES_HABILITACOES') AS habilitacoes
+      FROM fato_indicador_mensal m JOIN dim_competencia c USING(competencia)
+      WHERE starts_with(m.codigo,'CNES_') GROUP BY m.competencia,c.rotulo,c.ordem ORDER BY c.ordem`, parametros: [] },
+    movimentos: { sql: `SELECT m.competencia AS id,c.rotulo AS nome,SUM(m.entradas) AS entradas,SUM(m.saidas) AS saidas
+      FROM fato_cnes_movimento m JOIN dim_competencia c USING(competencia)
+      WHERE m.nivel='Município' GROUP BY m.competencia,c.rotulo,c.ordem ORDER BY c.ordem`, parametros: [] },
+    leitosEspecialidade: { sql: `SELECT especialidade_desc AS nome,SUM(sus) AS valor
+      FROM fato_cnes_leito WHERE competencia=(SELECT MAX(competencia) FROM fato_cnes_estabelecimento)
+      GROUP BY especialidade_desc ORDER BY valor DESC`, parametros: [] },
+    habilitacoesVigentes: { sql: `SELECT descricao AS nome,COUNT(*) AS valor FROM fato_cnes_habilitacao
+      WHERE vigente AND competencia=(SELECT MAX(competencia) FROM fato_cnes_estabelecimento)
+      GROUP BY descricao ORDER BY valor DESC`, parametros: [] },
+    cruzamentos: { sql: `SELECT severidade,titulo,mensagem FROM fato_alerta WHERE regra IN ('A08','A09') ORDER BY ordem_severidade`, parametros: [] }
   };
 }

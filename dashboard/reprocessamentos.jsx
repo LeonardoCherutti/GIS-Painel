@@ -3,8 +3,8 @@ import { fmt } from './graficos.jsx';
 import { PaginasRelatorio } from './pages-menu.jsx';
 
 function CartoesReprocessamento({resumo}){
-  const rejeitadas=resumo?.rejeitadas==null?null:Number(resumo.rejeitadas);
-  const valor=resumo?.valor_rejeitado==null?null:Number(resumo.valor_rejeitado);
+  const rejeitadas=Number.isFinite(Number(resumo?.rejeitadas))&&resumo?.rejeitadas!=null?Number(resumo.rejeitadas):null;
+  const valor=Number.isFinite(Number(resumo?.valor_rejeitado))&&resumo?.valor_rejeitado!=null?Number(resumo.valor_rejeitado):null;
   const cards=[
     [rejeitadas==null?'Sem dado':fmt(rejeitadas),'AIH rejeitadas','bi-reprocess-card'],
     ['Sem dado','Taxa de reprocessamento','bi-reprocess-card bi-reprocess-alert'],

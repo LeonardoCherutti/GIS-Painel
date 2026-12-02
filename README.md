@@ -12,6 +12,12 @@ Use Node.js 22 ou superior. Na raiz, execute `npm ci` e `npm run build`. Sirva a
 
 Com Python e o pacote `duckdb`, execute `python scripts/preparar_monitoramento.py PASTA_DOS_PARQUETS` para produzir as tabelas de publicação SIA e SIH e o manifesto versionado. O preparo usa registros agregados por competência, CNES e classificação dos procedimentos. O navegador consulta os agregados e a série municipal. Para comparar o recorte SIA com o gabarito correspondente, execute `python scripts/validar_recorte.py CAMINHO/dax_resultado.json`. Gere o build depois da atualização.
 
+## Disponibilidade de CNES e reprocessamentos
+
+Os painéis não usam números copiados dos prints. Eles consultam somente os Parquets listados em `dados/mon-421150/ativo.json`. Hoje esse pacote contém SIA/SIH e uma tabela agregada de AIHs rejeitadas, mas não contém as séries de capacidade e movimentação do CNES, nem o motivo de rejeição, o identificador individual da AIH ou o desfecho do reprocessamento. Por isso, esses campos são exibidos como indisponíveis, e não preenchidos com valores de exemplo ou zeros presumidos.
+
+Para publicar CNES e o acompanhamento completo de reprocessamentos, inclua as respectivas fontes no preparo e publique os dados em Parquet com um esquema documentado antes de ligá-los às visualizações. A ausência de arquivo, de linha ou de medida é tratada como ausência de dado. Um valor zero só deve ser publicado quando a fonte confirmar zero para aquela competência.
+
 ## Regras desta tela
 
 - A produção considera os registros do SIA sob gestão municipal na janela informada no manifesto.
@@ -26,10 +32,3 @@ Com Python e o pacote `duckdb`, execute `python scripts/preparar_monitoramento.p
 - Os rankings municipais e de hospitais mostram os últimos 12 meses sem filtro e o período escolhido quando há seleção. O alerta de dependência regional é proveniente da regra A11 do pacote de dados, condicionado à presença de estabelecimento que atende internações no CNES. Sua competência aparece no próprio alerta e ele é ocultado quando o filtro não inclui esse mês. Dados de regulação da secretaria ainda não constam no pacote recebido.
 
 A raiz do repositório é o destino publicado pelo GitHub Pages. Para atualizar a publicação depois de alterar o código ou os dados, execute `npm run build` e `npm run publish:pages` e envie o commit ao branch `main`. O catálogo editável fica em `catalog.html`; `index.html` é o arquivo gerado para a publicação.
-
-
-## Disponibilidade de CNES e reprocessamentos
-
-Os painéis não usam números copiados dos prints. Eles consultam somente os Parquets listados em `dados/mon-421150/ativo.json`. Hoje esse pacote contém SIA/SIH e uma tabela agregada de AIHs rejeitadas, mas não contém as séries de capacidade e movimentação do CNES, nem o motivo de rejeição, o identificador individual da AIH ou o desfecho do reprocessamento. Por isso, esses campos são exibidos como indisponíveis, e não preenchidos com valores de exemplo ou zeros presumidos.
-
-Para publicar CNES e o acompanhamento completo de reprocessamentos, inclua as respectivas fontes no preparo e publique os dados em Parquet com um esquema documentado antes de ligá-los às visualizações. A ausência de arquivo, de linha ou de medida é tratada como ausência de dado. Um valor zero só deve ser publicado quando a fonte confirmar zero para aquela competência.

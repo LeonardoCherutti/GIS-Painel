@@ -1,7 +1,7 @@
 {
   "esquema": 2,
   "estudo": "mon-421150",
-  "versao": "0ad174b1894a684d",
+  "versao": "6222b39d12a26202",
   "gerado_em": "2026-11-30T20:04:29+00:00",
   "janela_sia": [
     "202509",
@@ -81,6 +81,78 @@
       "arquivo": "alertas_regional.parquet",
       "sha256": "c2ef62f7e22c27baf5f797846e5f281fde9d705f0c06949a867be188bbb45d4d",
       "bytes": 1391
+    }
+  },
+  "fontes": {
+    "dim_competencia": {
+      "arquivo": "fonte_dim_competencia.parquet",
+      "sha256": "7768c5dfbcd26e1145fed6d16074be1eb2642ff209de723ab64836e8cc952981",
+      "bytes": 3936
+    },
+    "dim_indicador": {
+      "arquivo": "fonte_dim_indicador.parquet",
+      "sha256": "deb13b73ddfb87fd6dab408440767d924facad8b128aa541d773800d262b6f24",
+      "bytes": 9917
+    },
+    "dim_municipio": {
+      "arquivo": "fonte_dim_municipio.parquet",
+      "sha256": "fa346388c90f9cce203e117457e66dc789bdabfb1fceeb3fc595b766ec635c85",
+      "bytes": 1160
+    },
+    "dim_problema": {
+      "arquivo": "fonte_dim_problema.parquet",
+      "sha256": "bd7a1e04d4d7880e9719d53af00cb8943e5ce9860ebfa28bec7ee4ddd902a347",
+      "bytes": 1291
+    },
+    "fato_alerta": {
+      "arquivo": "fonte_fato_alerta.parquet",
+      "sha256": "78b3d9b0ff19ddbf09f8c4c85189eeac0aa2f78ec157d58d3143705ba0e3bbe6",
+      "bytes": 6029
+    },
+    "fato_indicador_mensal": {
+      "arquivo": "fonte_fato_indicador_mensal.parquet",
+      "sha256": "724093216effa617645924871b4c1c4720991a0b7347e8bf269116b97fbcef4b",
+      "bytes": 8915
+    },
+    "fato_indicador_resumo": {
+      "arquivo": "fonte_fato_indicador_resumo.parquet",
+      "sha256": "37508db157367baa8d210d966a6c83c8c56b9ca433d2b4d4304dba067f7c2e12",
+      "bytes": 12778
+    },
+    "fato_meta": {
+      "arquivo": "fonte_fato_meta.parquet",
+      "sha256": "39ff1894363c3058d6ceff786afcfae4d4342f50fbbf7ac89895cf169b7bef0b",
+      "bytes": 2870
+    },
+    "fato_cnes_estabelecimento": {
+      "arquivo": "fonte_fato_cnes_estabelecimento.parquet",
+      "sha256": "43c9d424800d1decc031f86d9d8ec8ea4d7b225d61640b858609b1ed15c6c419",
+      "bytes": 4116
+    },
+    "fato_cnes_mudanca": {
+      "arquivo": "fonte_fato_cnes_mudanca.parquet",
+      "sha256": "1bbbbc025ac9cb6219f5e5e17bff50726fce27250bb7d0ee96d46cd8b523c46c",
+      "bytes": 5413
+    },
+    "fato_cnes_leito": {
+      "arquivo": "fonte_fato_cnes_leito.parquet",
+      "sha256": "b91078722e49f1026885abd56e3299a30f0bb84f067cd96e44cc11318bac161f",
+      "bytes": 3103
+    },
+    "fato_cnes_habilitacao": {
+      "arquivo": "fonte_fato_cnes_habilitacao.parquet",
+      "sha256": "7140eabb3d249d43b375f91e38c6a34c0aa60fe4fe6fcacb4106fb7776b87546",
+      "bytes": 2974
+    },
+    "fato_cnes_movimento": {
+      "arquivo": "fonte_fato_cnes_movimento.parquet",
+      "sha256": "03ee9a216e2c7b30ecc21bc548ee9bb0e363beedf4beb59baed4f79821869a35",
+      "bytes": 3204
+    },
+    "fato_cnes_servico": {
+      "arquivo": "fonte_fato_cnes_servico.parquet",
+      "sha256": "8e8c852cc074171b50bc0d32bd3570356cbf28cda4764879015654392ca3f999",
+      "bytes": 5552
     }
   }
 }
