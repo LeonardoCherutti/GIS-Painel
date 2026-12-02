@@ -1,4 +1,5 @@
 import { build } from 'esbuild';
+import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile, cp, rm, stat } from 'node:fs/promises';
 
 const out = 'dist';
@@ -21,9 +22,10 @@ if (temDados) {
 }
 const html = await readFile('catalog.html', 'utf8');
 if (!html.includes('/*__PAINEIS_NATIVOS__*/{}')) throw new Error('Marcador ausente no catálogo');
+if (!html.includes('/*__BI_VERSION__*/')) throw new Error('Marcador de versão do painel ausente no catálogo');
 const ativos = temDados ? { 'mon-421150': './dados/mon-421150/ativo.json' } : {};
-await writeFile(out + '/index.html', html.replace('/*__PAINEIS_NATIVOS__*/{}', JSON.stringify(ativos)));
 if (!temDados) {
+  await writeFile(out + '/index.html', html.replace('/*__PAINEIS_NATIVOS__*/{}', JSON.stringify(ativos)).replace('/*__BI_VERSION__*/','catalog'));
   console.log('Catálogo gerado. Prepare os Parquets para ativar o piloto nativo.');
   process.exit(0);
 }
@@ -31,5 +33,7 @@ await build({
   entryPoints: ['dashboard/app.jsx'], bundle: true, format: 'esm', target: 'es2022',
   outfile: out + '/bi/app.js', minify: true, define: { 'process.env.NODE_ENV': '"production"' }
 });
+const appHash = createHash('sha256').update(await readFile(out + '/bi/app.js')).digest('hex').slice(0, 16);
+await writeFile(out + '/index.html', html.replace('/*__PAINEIS_NATIVOS__*/{}', JSON.stringify(ativos)).replace('/*__BI_VERSION__*/', appHash));
 await cp(engine + '/duckdb-browser-eh.worker.js', out + '/bi/worker.js');
 await writeFile(out + '/.nojekyll', '');
