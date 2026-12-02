@@ -14,8 +14,34 @@ TABELAS = ("dim_competencia", "dim_estabelecimento", "dim_procedimento", "dim_cb
            "fato_sih_rejeitada", "dim_especialidade_leito", "dim_carater",
            "fato_fluxo", "dim_municipio_destino", "dim_municipio_origem",
            "fato_alerta", "fato_cnes_estabelecimento", "fato_indicador_mensal",
-           "fato_mac_teto_resumo", "fato_mac_teto_evolucao")
+           "fato_mac_teto_resumo", "fato_mac_teto_evolucao", "fato_aps_producao",
+           "fato_aps_equipe_pagamento")
 CONSULTAS = {
+    "aps_mensal": """
+        SELECT competencia,
+          MAX(valor) FILTER (WHERE codigo = 'APS_COBERTURA') AS cobertura,
+          MAX(valor) FILTER (WHERE codigo = 'APS_COBERTURA_SB') AS saude_bucal,
+          MAX(valor) FILTER (WHERE codigo = 'APS_COBERTURA_ACS') AS acs,
+          MAX(valor) FILTER (WHERE codigo = 'APS_ATEND_INDIVIDUAIS') AS atendimentos,
+          MAX(valor) FILTER (WHERE codigo = 'APS_VISITAS') AS visitas,
+          MAX(valor) FILTER (WHERE codigo = 'APS_ATEND_ODONTO') AS odontologia,
+          MAX(valor) FILTER (WHERE codigo = 'APS_REPASSE') AS repasse,
+          MAX(valor) FILTER (WHERE codigo = 'APS_SISAB_APROVACAO') AS sisab,
+          MAX(valor) FILTER (WHERE codigo = 'APS_ICSAP') AS icsap,
+          MAX(numerador) FILTER (WHERE codigo = 'APS_SISAB_APROVACAO') AS sisab_aprovados,
+          MAX(denominador) FILTER (WHERE codigo = 'APS_SISAB_APROVACAO') AS sisab_enviados,
+          MAX(numerador) FILTER (WHERE codigo = 'APS_ICSAP') AS icsap_casos,
+          MAX(denominador) FILTER (WHERE codigo = 'APS_ICSAP') AS icsap_internacoes
+        FROM fato_indicador_mensal WHERE starts_with(codigo, 'APS_')
+        GROUP BY competencia ORDER BY competencia""",
+    "aps_profissionais": """
+        SELECT competencia, categoria AS nome, SUM(valor) AS atendimentos
+        FROM fato_aps_producao WHERE modelo = 'ATENDIMENTO_INDIVIDUAL'
+          AND medida = 'QTD_ATENDIMENTOS' AND dimensao = 'categoriaProfissional'
+        GROUP BY competencia, categoria ORDER BY competencia, categoria""",
+    "aps_equipes": """
+        SELECT parcela, componente, teto, credenciado, pago
+        FROM fato_aps_equipe_pagamento ORDER BY parcela, componente""",
     "financas_mensal": """
         SELECT competencia,
           MAX(valor) FILTER (WHERE codigo = 'MAC_TETO_MENSAL') AS teto,

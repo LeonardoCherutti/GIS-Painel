@@ -164,3 +164,53 @@ export function consultasFinanceiro(filtros) {
       FROM selecionados f ORDER BY f.competencia`)
   };
 }
+
+export function consultasAPS(filtros) {
+  const meses = filtros.meses || [];
+  const condicao = meses.length ? ' WHERE competencia IN (' + meses.map(() => '?').join(',') + ')' : '';
+  const base = 'WITH selecionados AS (SELECT * FROM aps_mensal' + condicao + ') ';
+  const q = sql => ({ sql: base + sql, parametros: meses });
+  const rotulo = "RIGHT(f.competencia, 2) || '/' || LEFT(f.competencia, 4)";
+  const mensal = campos => q(`SELECT f.competencia AS id, ${rotulo} AS nome, ${campos}
+    FROM selecionados f ORDER BY f.competencia`);
+  const ultimo = coluna => `(SELECT ${coluna} FROM aps_mensal
+    WHERE competencia <= (SELECT MAX(competencia) FROM selecionados) AND ${coluna} IS NOT NULL
+    ORDER BY competencia DESC LIMIT 1)`;
+  const ultimoMes = coluna => `(SELECT competencia FROM aps_mensal
+    WHERE competencia <= (SELECT MAX(competencia) FROM selecionados) AND ${coluna} IS NOT NULL
+    ORDER BY competencia DESC LIMIT 1)`;
+  const taxa = (campo, numerador, denominador) => meses.length
+    ? `(SELECT 100 * SUM(${numerador}) / NULLIF(SUM(${denominador}),0) FROM selecionados)`
+    : ultimo(campo);
+  const taxaMes = campo => meses.length
+    ? `(SELECT MAX(competencia) FROM selecionados WHERE ${campo} IS NOT NULL)` : ultimoMes(campo);
+  return {
+    cartoes: q(`SELECT ${ultimo('cobertura')} AS cobertura, ${ultimo('saude_bucal')} AS saudeBucal,
+      ${ultimo('acs')} AS acs, ${ultimoMes('cobertura')} AS coberturaMes,
+      (SELECT SUM(pago) FROM aps_equipes WHERE componente IN ('eSF','eAP')
+        AND parcela = (SELECT MAX(parcela) FROM aps_equipes
+          WHERE parcela <= (SELECT MAX(competencia) FROM selecionados))) AS equipes,
+      (SELECT MAX(parcela) FROM aps_equipes
+          WHERE parcela <= (SELECT MAX(competencia) FROM selecionados)) AS equipesMes,
+      ${taxa('sisab','sisab_aprovados','sisab_enviados')} AS sisab,
+      ${taxaMes('sisab')} AS sisabMes,
+      ${taxa('icsap','icsap_casos','icsap_internacoes')} AS icsap,
+      ${taxaMes('icsap')} AS icsapMes`),
+    cobertura: mensal('f.cobertura, f.saude_bucal AS saudeBucal, f.acs'),
+    atendimentos: mensal('f.atendimentos AS qtd'),
+    visitas: mensal('f.visitas, f.odontologia'),
+    profissionais: q(`SELECT p.nome AS id, p.nome, SUM(p.atendimentos) AS qtd
+      FROM aps_profissionais p JOIN selecionados s ON s.competencia = p.competencia
+      ${meses.length ? '' : "WHERE p.competencia >= strftime(strptime((SELECT MAX(competencia) FROM aps_mensal),'%Y%m') - INTERVAL '11 months','%Y%m')"}
+      GROUP BY p.nome`),
+    equipes: q(`SELECT componente AS id, componente AS nome, teto, credenciado, pago
+      FROM aps_equipes WHERE parcela = (SELECT MAX(parcela) FROM aps_equipes
+        WHERE parcela <= (SELECT MAX(competencia) FROM selecionados))
+      ORDER BY CASE componente WHEN 'ACS (direto)' THEN 1
+        WHEN 'eSB carga horária diferenciada' THEN 2 WHEN 'eAP' THEN 3
+        WHEN 'eMulti' THEN 4 WHEN 'eSB 40h' THEN 5 WHEN 'eSF' THEN 6 ELSE 7 END`),
+    repasse: mensal('f.repasse AS qtd'),
+    sisab: mensal('f.sisab AS qtd'),
+    icsap: mensal('f.icsap AS qtd')
+  };
+}

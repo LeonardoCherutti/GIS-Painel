@@ -7,7 +7,9 @@ import { CanvasRenderer } from 'echarts/renderers';
 echarts.use([LineChart, BarChart, PieChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer]);
 const num = new Intl.NumberFormat('pt-BR', {maximumFractionDigits:0});
 const brl = new Intl.NumberFormat('pt-BR', {style:'currency',currency:'BRL'});
+const taxaPublicada = new Intl.NumberFormat('pt-BR', {minimumFractionDigits:1,maximumFractionDigits:1,roundingMode:'halfEven'});
 export const fmt = (v, tipo) => v == null ? '—' : tipo === 'moeda' ? brl.format(v) :
+  tipo === 'taxaPublicada' ? taxaPublicada.format(v)+'%' :
   tipo === 'taxa' ? Number(v).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%' :
   tipo === 'dias' ? Number(v).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+' dias' : num.format(v);
 const breve = (v,tipo) => v == null ? '—' : tipo === 'taxa' ? Number(v).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%' :
@@ -67,6 +69,33 @@ function opcoes(tipo, itens, unidade, largura, cores) {
     tooltip:{trigger:'item',renderMode:'richText',confine:true,valueFormatter:v=>fmt(v,unidade)}};
   const cats=itens.map(x=>x.nome);
   const labels={show:true,color:texto,fontSize:12,fontWeight:600,formatter:p=>breve(p.value,unidade)};
+  if (tipo === 'aps-cobertura' || tipo === 'aps-visitas') {
+    const series = tipo === 'aps-cobertura'
+      ? [['Atenção Primária',cores.mon,'cobertura'],['Saúde bucal',cores.basica,'saudeBucal'],['Agentes comunitários','#188f68','acs']]
+      : [['Visitas domiciliares',cores.mon,'visitas'],['Atendimentos odontológicos',cores.basica,'odontologia']];
+    return {...comum,legend:{top:0,left:0,type:'scroll',icon:'circle',itemWidth:9,itemHeight:9,textStyle:{color:texto}},
+      grid:{left:12,right:12,top:55,bottom:38},
+      tooltip:{...comum.tooltip,trigger:'axis',valueFormatter:v=>fmt(v,unidade)},
+      xAxis:{...eixo,type:'category',data:cats,axisLabel:{color:texto,hideOverlap:true}},
+      yAxis:{...eixo,type:'value',show:false},
+      series:series.map(([name,color,key])=>({name,type:'line',smooth:0.3,smoothMonotone:'x',
+        symbol:'circle',symbolSize:7,lineStyle:{width:2.5,color},itemStyle:{color,borderWidth:0},
+        label:{show:tipo==='aps-visitas' || key==='saudeBucal',position:key==='odontologia'?'bottom':'top',
+          distance:7,color:texto,fontSize:11,fontWeight:600,
+          formatter:p=>tipo==='aps-cobertura' && p.value===100?'':breve(p.value,unidade)},
+        data:itens.map(x=>({name:x.id,value:x[key]}))}))};
+  }
+  if (tipo === 'aps-equipes') return {...comum,
+    legend:{top:0,left:0,icon:'circle',itemWidth:9,itemHeight:9,textStyle:{color:texto}},
+    grid:{left:Math.min(210,largura*.36),right:45,top:43,bottom:14},
+    tooltip:{...comum.tooltip,trigger:'axis',axisPointer:{type:'shadow'}},
+    xAxis:{...eixo,type:'value',show:false},
+    yAxis:{...eixo,type:'category',inverse:true,data:cats,
+      axisLabel:{color:texto,width:Math.min(195,largura*.32),overflow:'truncate'}},
+    series:[['Teto',cores.neutro,'teto'],['Credenciadas',cores.basica,'credenciado'],['Pagas',cores.mon,'pago']]
+      .map(([name,color,key])=>({name,type:'bar',barMaxWidth:16,itemStyle:{color},
+        label:{show:true,position:'right',color:texto,fontSize:11,formatter:p=>p.value==null?'':num.format(p.value)},
+        data:itens.map(x=>({name:x.id,value:x[key]}))}))};
   if (tipo === 'teto-linhas' || tipo === 'componentes') {
     const series = tipo === 'teto-linhas'
       ? [['Produção MAC aprovada',cores.mon,'producao'],['Teto MAC mensal',cores.alerta,'teto']]
@@ -103,12 +132,12 @@ function opcoes(tipo, itens, unidade, largura, cores) {
     yAxis:{...eixo,type:'value',show:false},
     series:[{type:'bar',barMaxWidth:72,itemStyle:{color:cores.mon,borderRadius:3},
       label:{...labels,position:'bottom',distance:6},data:itens.map(x=>({name:x.id,value:x.valor}))}]};
-  if (tipo === 'linha') return { ...comum, grid: { left: 10, right: 10, top: 32, bottom: 40 },
+  if (tipo === 'linha' || tipo === 'linha-alerta') return { ...comum, grid: { left: 10, right: 10, top: 32, bottom: 40 },
     tooltip: { ...comum.tooltip, trigger: 'axis' },
     xAxis: { ...eixo, type: 'category', data: cats, axisLabel: { color: texto, hideOverlap: true } },
     yAxis: { ...eixo, type: 'value', show: false },
     series: [{ type: 'line', smooth: 0.3, smoothMonotone: 'x', symbol: 'circle', symbolSize: 8,
-      itemStyle: { color: paleta[0], borderWidth: 0 }, label: { ...labels, position: 'top', distance: 7 }, areaStyle: { opacity: 0.09 }, data: itens.map(x => ({ name: x.id || x.nome, value: x.valor })) }] };
+      itemStyle: { color: tipo==='linha-alerta'?cores.alerta:paleta[0], borderWidth: 0 }, label: { ...labels, position: 'top', distance: 7 }, areaStyle: { opacity: 0.09 }, data: itens.map(x => ({ name: x.id || x.nome, value: x.valor })) }] };
   if (tipo === 'colunas-simples') return { ...comum, grid: {left: 10,right: 10,top: 35,bottom: 40},
     xAxis: { ...eixo,type:'category',data:cats,axisLabel:{color:texto,hideOverlap:true}},
     yAxis: { ...eixo,type:'value',show:false },
@@ -126,12 +155,15 @@ function opcoes(tipo, itens, unidade, largura, cores) {
 }
 
 function dadosDaMedida(linhas, medida, tipo, limite) {
-  const dados = linhas.map(item => ({ ...item, valor: tipo === 'duas-linhas'
+  const dados = linhas.map(item => ({ ...item, valor: tipo === 'aps-cobertura'
+    ? (item.cobertura ?? item.saudeBucal ?? item.acs ?? null) : tipo === 'aps-visitas'
+      ? (item.visitas ?? item.odontologia ?? null) : tipo === 'aps-equipes'
+        ? (item.teto ?? item.credenciado ?? item.pago ?? null) : tipo === 'duas-linhas'
     ? (item.evasao ?? item.invasao ?? null) : tipo === 'teto-linhas'
       ? (item.producao ?? item.teto ?? null) : tipo === 'componentes'
         ? (item.amb_mac ?? item.hosp_mac ?? item.amb_faec ?? item.hosp_faec ?? null)
           : item[medida] == null ? null : Number(item[medida]) }));
-  if (['linha','colunas','colunas-simples','saldo','duas-linhas','teto-linhas','componentes'].includes(tipo)) return dados;
+  if (['linha','linha-alerta','colunas','colunas-simples','saldo','duas-linhas','teto-linhas','componentes','aps-cobertura','aps-visitas','aps-equipes'].includes(tipo)) return dados;
   const ranking = dados.filter(item => item.valor != null && item.valor !== 0)
     .sort((a, b) => b.valor - a.valor || a.nome.localeCompare(b.nome, 'pt-BR'));
   if (!limite) return ranking;
@@ -204,7 +236,7 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
   useEffect(() => { atualizar.current?.(); }, [itens, temDados]);
   const proxima = moeda ? 'Ver quantidade' : 'Ver valor';
   const plot = <div className="bi-plot" ref={ref} role="img" aria-label={titulo}
-    style={['linha','colunas-simples','duas-linhas','saldo','teto-linhas','componentes'].includes(tipo) ? { minWidth: itens.length * (moeda ? 88 : 68) } :
+    style={['linha','linha-alerta','colunas-simples','duas-linhas','saldo','teto-linhas','componentes','aps-cobertura','aps-visitas'].includes(tipo) ? { minWidth: itens.length * (moeda ? 88 : 68) } :
       tipo === 'barras' ? { minHeight: Math.max(230, itens.length * 36 + 32) } : undefined}/>;
   return <section className={'bi-box bi-chart '+classe} aria-label={titulo}>
     <div className="bi-chart-head"><div><h2>{titulo}</h2>{subtitulo && <p>{subtitulo}</p>}</div>
@@ -212,7 +244,7 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
         {alternavel && <button aria-label={proxima + ' neste gráfico'} onClick={() => setMedida(moeda ? 'qtd' : 'valor')}>{proxima}</button>}
       </div>
     </div>
-    {temDados ? (['linha','colunas-simples','duas-linhas','saldo','teto-linhas','componentes'].includes(tipo) ? <div className="bi-plot-scroll">{plot}</div> :
+    {temDados ? (['linha','linha-alerta','colunas-simples','duas-linhas','saldo','teto-linhas','componentes','aps-cobertura','aps-visitas'].includes(tipo) ? <div className="bi-plot-scroll">{plot}</div> :
       tipo === 'barras' ? <div className="bi-bar-scroll">{plot}</div> : plot) : <p className="bi-empty">{mensagemVazia || 'Sem dados para os filtros selecionados.'}</p>}
   </section>;
 }
