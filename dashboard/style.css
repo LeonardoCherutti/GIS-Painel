@@ -10,7 +10,7 @@ body.bi-aberto main#app{width:100%;max-width:none}
 .bi-select b{font-size:.82rem;color:var(--accent);margin-left:.35rem}
 .bi-opcoes{position:absolute;z-index:4;top:100%;left:0;margin-top:.4rem;min-width:min(310px,82vw);max-height:300px;overflow:auto;padding:.5rem;background:var(--surface);box-shadow:var(--shadow-h);border:1px solid var(--line);border-radius:12px}.bi-opcoes label{display:flex;align-items:center;gap:.6rem;padding:.4rem}
 .bi-box{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(1rem,2vw,1.5rem);min-width:0}
-.bi-cards{display:grid;gap:1rem;margin-bottom:1rem}.bi-cards{grid-template-columns:repeat(5,minmax(0,1fr))}.bi-cards strong{display:block;font-size:clamp(1.65rem,3.2vw,2.65rem);letter-spacing:-.05em;font-variant-numeric:tabular-nums;margin:.35rem 0}.bi-cards .bi-box:first-child{border-top:3px solid var(--accent)}
+.bi-cards{display:grid;gap:1rem;margin-bottom:1rem}.bi-cards{grid-template-columns:repeat(5,minmax(0,1fr))}.bi-cards strong{display:block;font-size:clamp(1.65rem,3.2vw,2.65rem);letter-spacing:-.05em;font-variant-numeric:tabular-nums;margin:.35rem 0}.bi-cards .bi-box{border-top:3px solid var(--accent)}
 .bi table{border-collapse:collapse;width:100%;font-size:.92rem}.bi th,.bi td{text-align:right;padding:.7rem .35rem;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}.bi th{color:var(--ink-2);font-weight:550}.bi th:first-child,.bi td:first-child,.bi td button{text-align:left}.bi td button{color:var(--accent)}.bi-tabela{overflow-x:auto}.bi button:focus-visible,.bi summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .bi-links,.bi-chips,.bi-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem}
 .bi-links .bi-opcoes{left:auto;right:0}
@@ -36,8 +36,10 @@ body.bi-aberto main#app{width:100%;max-width:none}
 .bi-middle{height:max(345px,29.68cqw)}
 .bi-complex{height:max(360px,21cqw)}
 .bi-last{height:max(620px,34cqw)}
-.bi-plot,.bi-table{width:100%;flex:1;min-height:0}
-.bi-table{overflow:auto}
+.bi-plot,.bi-plot-scroll{width:100%;flex:1;min-height:0}
+.bi-plot-scroll{overflow-x:auto;overflow-y:hidden}
+.bi-plot-scroll>.bi-plot{height:100%}
+.bi-actions button{white-space:nowrap}
 .bi-empty{margin:auto}
 .bi .bi-credit{font-size:.8rem;text-align:center;margin:1.5rem 0 .25rem}
 @media(max-width:1020px){.bi-cards{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}}
@@ -54,7 +56,7 @@ body.bi-aberto main#app{width:100%;max-width:none}
 
 @media (prefers-reduced-motion:no-preference){
   @keyframes bi-entrada{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
-  .bi-heading,.bi-filtros,.bi-cards>.bi-box,.bi-chart,.bi-table,.bi-chips>button{
+  .bi-heading,.bi-filtros,.bi-cards>.bi-box,.bi-chips>button{
     animation:bi-entrada 260ms cubic-bezier(.2,.7,.25,1) backwards
   }
   .bi-cards>.bi-box:nth-child(2){animation-delay:35ms}

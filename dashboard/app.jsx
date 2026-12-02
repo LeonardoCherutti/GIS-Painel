@@ -76,13 +76,23 @@ function Painel({estudo,caminho}){
       <span>{label}</span><strong>{fmt(e.cartoes[0][key],tipo)}</strong><small>Competência {referencia}</small>
     </div>)}</div>
     <div className="bi-grids">
-    {[['qtd','Procedimentos ambulatoriais MAC aprovados','Quantidade aprovada por mês (financiamento MAC, gestão municipal).'],['valor','Valor aprovado da produção ambulatorial MAC','Valor aprovado por mês.']].map(([key,titulo,subtitulo])=><Grafico key={key} titulo={titulo} subtitulo={subtitulo} tipo="linha" unidade={key==='valor'?'moeda':''} classe="bi-full bi-line" itens={e.linhas.map(x=>({nome:x.rotulo,id:x.competencia,valor:x[key]}))} selecionar={x=>mudar('meses',x.id)}/>)}
-    <Grafico titulo="Valor aprovado" subtitulo={[...filtros.grupo,...filtros.subgrupo].join(' › ')} unidade="moeda" classe="bi-pair bi-deep" itens={e.grupos} voltar={nivel==='grupo'?null:subir} selecionar={x=>nivel==='procedimento'?mudar(nivel,x.nome):setFiltros(f=>({...f,[nivel]:[x.nome],procedimento:[]}))}/>
-    <Grafico titulo="Procedimentos por ocupação" subtitulo="As 15 ocupações (CBO) com mais procedimentos aprovados" classe="bi-pair bi-deep" itens={e.ocupacoes} selecionar={x=>mudar('ocupacao',x.nome)}/>
-    <Grafico titulo="Valor aprovado por estabelecimento (12 meses)" subtitulo="Os 10 estabelecimentos de maior valor" unidade="moeda" classe="bi-pair bi-middle" itens={e.estabelecimentos} selecionar={x=>mudar('unidades',x.id)}/>
-    <Grafico titulo="Instrumento de registro (12 meses)" subtitulo="BPA consolidado, BPA individualizado, APAC e RAAS" classe="bi-pair bi-middle" tipo="rosca" itens={e.instrumentos} selecionar={x=>mudar('instrumento',x.nome)}/>
-    <Grafico titulo="Valor aprovado por complexidade" subtitulo="Distribuição mensal do valor aprovado sob gestão municipal." tipo="colunas" unidade="moeda" classe="bi-full bi-complex" itens={e.complexidades.map(x=>({nome:x.complexidade,mes:mes(x.competencia),valor:x.valor}))} selecionar={x=>mudar('complexidade',x.nome)}/>
-    <Grafico titulo="Procedimentos de maior valor (12 meses)" subtitulo="Os 20 procedimentos com maior valor aprovado." unidade="moeda" classe="bi-full bi-last" itens={e.procedimentos} selecionar={x=>mudar('procedimento',x.nome)}/>
+    {['qtd','valor'].map(medida => <Grafico key={medida} inicial={medida} tipo="linha" classe="bi-full bi-line"
+      titulos={['Procedimentos ambulatoriais MAC aprovados', 'Valor aprovado da produção ambulatorial MAC']}
+      subtitulo="Produção aprovada por competência (financiamento MAC, gestão municipal)." itens={e.linhas}
+      selecionar={x => mudar('meses',x.id)}/>)}
+    <Grafico titulos={['Quantidade aprovada', 'Valor aprovado']} subtitulo={[...filtros.grupo,...filtros.subgrupo].join(' › ')}
+      classe="bi-pair bi-deep" itens={e.grupos} limite={nivel === 'subgrupo' ? 15 : undefined} voltar={nivel==='grupo'?null:subir}
+      selecionar={x=>nivel==='procedimento'?mudar(nivel,x.nome):setFiltros(f=>({...f,[nivel]:[x.nome],procedimento:[]}))}/>
+    <Grafico titulos={['Procedimentos por ocupação','Valor aprovado por ocupação']} inicial="qtd" limite={15}
+      subtitulo="As 15 ocupações (CBO) com maior produção na medida selecionada." classe="bi-pair bi-deep" itens={e.ocupacoes} selecionar={x=>mudar('ocupacao',x.nome)}/>
+    <Grafico titulos={['Procedimentos por estabelecimento (12 meses)','Valor aprovado por estabelecimento (12 meses)']} limite={10}
+      subtitulo="Os 10 estabelecimentos com maior produção na medida selecionada." classe="bi-pair bi-middle" itens={e.estabelecimentos} selecionar={x=>mudar('unidades',x.id)}/>
+    <Grafico titulos={['Procedimentos por instrumento de registro (12 meses)','Valor aprovado por instrumento de registro (12 meses)']} inicial="qtd"
+      subtitulo="BPA consolidado, BPA individualizado, APAC e RAAS" classe="bi-pair bi-middle" tipo="rosca" itens={e.instrumentos} selecionar={x=>mudar('instrumento',x.nome)}/>
+    <Grafico titulos={['Procedimentos por complexidade','Valor aprovado por complexidade']} subtitulo="Distribuição mensal da produção aprovada sob gestão municipal."
+      tipo="colunas" classe="bi-full bi-complex" itens={e.complexidades} selecionar={x=>mudar('complexidade',x.nome)}/>
+    <Grafico titulos={['Procedimentos mais frequentes (12 meses)','Procedimentos de maior valor (12 meses)']} limite={20}
+      subtitulo="Os 20 procedimentos com maior produção na medida selecionada." classe="bi-full bi-last" itens={e.procedimentos} selecionar={x=>mudar('procedimento',x.nome)}/>
     </div><p className="bi-credit">Fonte dos dados: SIA/SUS (DATASUS). Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p></div>}
   </article>;
 }
