@@ -12,7 +12,7 @@ const chavesRegional = {meses:'Mês'};
 const chavesFinanceiro = {meses:'Mês'};
 const chavesAPS = {meses:'Mês'};
 const chavesProcedimentosAPS = {meses:'Mês'};
-const rotasNativas = {'Painel':'/painel','Financiamento MAC':'/financeiro','Produção ambulatorial':'',
+const rotasNativas = {'Painel':'/painel','Financiamento MAC':'/financeiro','Produção ambulatorial':'/ambulatorial',
   'Produção hospitalar':'/hospitalar','Regionalização e acesso':'/regional','Atenção Primária':'/aps',
   'Procedimentos da APS':'/aps-procedimentos'};
 const ordemInicio = ['Painel','Metas e problemas','Financiamento MAC','Produção ambulatorial',
