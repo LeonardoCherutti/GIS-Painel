@@ -95,6 +95,34 @@ export function consultasHospital(filtros) {
   };
 }
 
+export function consultasDetalhe() {
+  const janelaSia = 'competencia IN (SELECT competencia FROM serie WHERE ultimos_12_sia)';
+  const janelaSih = 'competencia IN (SELECT competencia FROM serie WHERE ultimos_12_sih)';
+  return {
+    detalheSia: { sql: `SELECT competencia, procedimento, grupo, subgrupo, estabelecimento,
+        SUM(quantidade) AS quantidade_aprovada, SUM(apresentado) AS valor_apresentado,
+        SUM(valor) AS valor_aprovado
+      FROM producao WHERE ${janelaSia}
+      GROUP BY competencia, procedimento, grupo, subgrupo, estabelecimento
+      ORDER BY competencia DESC, valor_aprovado DESC LIMIT 1000`, parametros: [] },
+    detalheSih: { sql: `SELECT competencia, procedimento_codigo AS codigo, procedimento,
+        especialidade, estabelecimento, SUM(aih) AS quantidade_aih, SUM(valor) AS valor_total,
+        SUM(dias) AS diarias, SUM(obitos) AS obitos
+      FROM hospital WHERE ${janelaSih}
+      GROUP BY competencia, procedimento_codigo, procedimento, especialidade, estabelecimento
+      ORDER BY competencia DESC, valor_total DESC LIMIT 1000`, parametros: [] },
+    detalheRejeitadas: { sql: `SELECT competencia, cnes, financiamento_codigo,
+        SUM(aih) AS quantidade_rejeitada, SUM(valor) AS valor_rejeitado
+      FROM rejeitadas WHERE ${janelaSih}
+      GROUP BY competencia, cnes, financiamento_codigo
+      ORDER BY competencia DESC, valor_rejeitado DESC`, parametros: [] },
+    detalheResumoReprocessamento: { sql: `SELECT
+        COALESCE((SELECT SUM(aih) FROM rejeitadas WHERE ${janelaSih}), 0) AS rejeitadas,
+        COALESCE((SELECT SUM(valor) FROM rejeitadas WHERE ${janelaSih}), 0) AS valor_rejeitado,
+        COALESCE((SELECT SUM(aih) FROM hospital WHERE ${janelaSih}), 0) AS aprovadas`, parametros: [] }
+  };
+}
+
 export function consultasRegional(filtros) {
   const meses = filtros.meses || [];
   const condicao = meses.length ? ' WHERE competencia IN (' + meses.map(() => '?').join(',') + ')' : '';
