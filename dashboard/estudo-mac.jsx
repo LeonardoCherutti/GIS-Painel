@@ -125,25 +125,30 @@ export function FaturamentoMAC({ dados: e, filtros, cruzar, opcoes }) {
 }
 
 // Grupo de botões de um filtro da página. unico: clique escolhe um item e outro clique no mesmo desfaz; senão Ctrl/Cmd+clique soma itens.
-function BotoesFiltro({ rotulo, itens, filtros, chave, cruzar, unico = true }) {
+function BotoesFiltro({ rotulo, itens, filtros, chave, cruzar, unico = true, obrigatorio = false, aoEscolher }) {
   const atual = filtros[chave] || [];
-  return <div className="bi-filtro-botoes"><span className="bi-filtro-rotulo">{rotulo}</span>
+  return <div className="bi-filtro-botoes">{rotulo && <span className="bi-filtro-rotulo">{rotulo}</span>}
     <div className="bi-anos" role="group" aria-label={rotulo}>
       {itens.map(([id, texto]) => <button key={id} type="button" className={'btn' + (atual.includes(id) ? ' atual' : '')} aria-pressed={atual.includes(id)}
-        onClick={ev => cruzar(chave, id, { multiplo: !unico && (ev.ctrlKey || ev.metaKey) })}>{texto}</button>)}
+        onClick={ev => { if (obrigatorio && atual.includes(id)) return; cruzar(chave, id, { multiplo: !unico && !obrigatorio && (ev.ctrlKey || ev.metaKey) }); aoEscolher?.(id); }}>{texto}</button>)}
     </div></div>;
 }
 
 // Faturamento e Saída / Saída e Faturamento: AIH por mês (de saída ou de faturamento), com as dicas de média de AIH, permanência e diária.
 // O ano e o mês escolhidos ficam em botões na própria página; os demais filtros (caráter, CIDs sensíveis à APS etc.) ficam no painel de filtros.
 function ColunasAIH({ e, tituloEixo, estudo, inverter, explicacao, filtros, cruzar, opcoes, chaves, rotuloEixo }) {
-  const c = um(e.cartoes);
+  const c = um(e.cartoes), palavra = rotuloEixo === 'saída' ? 'Alta' : 'Faturamento';
   const anos = (opcoes[chaves.ano] || []).map(x => x[0]);
   // Só oferece meses dentro do período do estudo: no primeiro e no último ano, ignora os meses fora da faixa dos dados.
   const [ini, fim] = chaves.limites.map(k => (opcoes[k] || [])[0]);
-  const anoEscolhido = (filtros[chaves.ano] || []);
-  const mesesValidos = MESES.map((m, i) => [String(i + 1), m]).filter(([id]) => anoEscolhido.length !== 1 || !ini || !fim ||
-    !((anoEscolhido[0] === ini[0] && Number(id) < Number(ini[1])) || (anoEscolhido[0] === fim[0] && Number(id) > Number(fim[1]))));
+  const mesesDo = ano => MESES.map((m, i) => [String(i + 1), m]).filter(([id]) => !ano || !ini || !fim ||
+    !((ano === ini[0] && Number(id) < Number(ini[1])) || (ano === fim[0] && Number(id) > Number(fim[1]))));
+  const mesesValidos = mesesDo((filtros[chaves.ano] || [])[0]);
+  // Troca de ano: se o mês escolhido não existe no novo ano, vai para o mais próximo que existe.
+  const aoEscolherAno = ano => {
+    const validos = mesesDo(ano).map(x => x[0]), mes = (filtros[chaves.mes] || [])[0];
+    if (mes && validos.length && !validos.includes(mes)) cruzar(chaves.mes, Number(mes) < Number(validos[0]) ? validos[0] : validos[validos.length - 1]);
+  };
   const linhas = e.serie.map(x => {
     const dicas = ['Valor médio de AIH   ' + fmt(dividir(x.valor, x.linhas), 'moeda'), 'Média de permanência   ' + fmt(dividir(x.dias, x.linhas), 'dec1'), 'Valor médio da diária   ' + fmt(dividir(x.valor, x.dias), 'moeda')];
     return { mes: x.mes, aih: Number(x.aih), valor: Number(x.valor), dicas };
@@ -151,12 +156,15 @@ function ColunasAIH({ e, tituloEixo, estudo, inverter, explicacao, filtros, cruz
   return <>
     <div className="bi-acoes-pagina"><a className="btn" href={'#/mac/' + estudo.id + '/' + inverter}>Inverter lógica</a></div>
     <p className="bi-explica">{explicacao}</p>
-    <div className="bi-filtros-pagina">
-      <BotoesFiltro rotulo={'Ano de ' + rotuloEixo} itens={anos.map(a => [a, a])} filtros={filtros} chave={chaves.ano} cruzar={cruzar}/>
-      <BotoesFiltro rotulo={'Mês de ' + rotuloEixo} itens={mesesValidos} filtros={filtros} chave={chaves.mes} cruzar={cruzar}/>
+    <div className="bi-filtros-pagina bi-eixo-filtros">
+      <div className="bi-eixo-palavra" style={{ fontSize: Math.min(2.4, 9 / (palavra.length * 0.6)) + 'rem' }}>{palavra}</div>
+      <div className="bi-eixo-botoes">
+        <BotoesFiltro itens={anos.map(a => [a, a])} filtros={filtros} chave={chaves.ano} cruzar={cruzar} obrigatorio aoEscolher={aoEscolherAno}/>
+        <BotoesFiltro itens={mesesValidos} filtros={filtros} chave={chaves.mes} cruzar={cruzar} obrigatorio/>
+      </div>
     </div>
-    <div className="bi-grids" style={{ gridTemplateColumns: '12rem 1fr', alignItems: 'start' }}>
-      <div><Cartoes classe="bi-cards-auto" itens={[['Total de internações', n(c.aih)]]}/><Cartoes classe="bi-cards-auto" itens={[['Valor total', moeda(c.valor)]]}/></div>
+    <div className="bi-grids" style={{ gridTemplateColumns: '12rem 1fr', alignItems: 'stretch' }}>
+      <div className="bi-aih-cartoes"><Cartoes classe="bi-cards-auto" itens={[['Total de internações', n(c.aih)]]}/><Cartoes classe="bi-cards-auto" itens={[['Valor total', moeda(c.valor)]]}/></div>
       <QtdOuValor titulo="AIHs" subtitulo={tituloEixo} forma="coluna" classe="bi-g-medio" legenda={false}
         qtd={linhas.map(x => ({ nome: rotuloMes(x.mes), valor: x.aih, dica: ['Valor Total AIH   ' + fmt(x.valor, 'moeda'), ...x.dicas] }))}
         valor={linhas.map(x => ({ nome: rotuloMes(x.mes), valor: x.valor, dica: x.dicas }))}/>
@@ -164,11 +172,11 @@ function ColunasAIH({ e, tituloEixo, estudo, inverter, explicacao, filtros, cruz
   </>;
 }
 export const FaturamentoSaidaMAC = props => <ColunasAIH {...props} e={props.dados} inverter="saida-e-faturamento" rotuloEixo="faturamento" chaves={{ ano: 'anoFat', mes: 'mesFat', limites: ['primeiroFat', 'ultimoFat'] }}
-  tituloEixo="Por mês de saída (alta) da internação, dentro do mês de faturamento escolhido."
-  explicacao="A AIH é faturada (competência) depois que o paciente recebe alta (saída). Escolha o ano e o mês de faturamento: os gráficos mostram em que mês de saída as internações faturadas naquele mês aconteceram. Quanto mais barras antes do mês escolhido, maior a defasagem entre a alta e o faturamento."/>;
+  tituloEixo="Por mês de alta da internação, dentro do mês de faturamento escolhido."
+  explicacao="A AIH é faturada (competência) depois que o paciente recebe alta. Escolha o ano e o mês de faturamento: os gráficos mostram em que mês de alta as internações faturadas naquele mês aconteceram. Quanto mais barras antes do mês escolhido, maior a defasagem entre a alta e o faturamento."/>;
 export const SaidaFaturamentoMAC = props => <ColunasAIH {...props} e={props.dados} inverter="faturamento-e-saida" rotuloEixo="saída" chaves={{ ano: 'anoSaida', mes: 'mesSaida', limites: ['primeiroSaida', 'ultimoSaida'] }}
-  tituloEixo="Por mês de faturamento (competência), dentro do mês de saída escolhido."
-  explicacao="Visão inversa: escolha o ano e o mês de saída (alta) e veja em quais meses de faturamento as internações que tiveram alta naquele mês foram faturadas. Mostra quanto tempo as AIH de um mês levam para chegar ao faturamento."/>;
+  tituloEixo="Por mês de faturamento (competência), dentro do mês de alta escolhido."
+  explicacao="Visão inversa: escolha o ano e o mês de alta e veja em quais meses de faturamento as internações que tiveram alta naquele mês foram faturadas. Mostra quanto tempo as AIH de um mês levam para chegar ao faturamento."/>;
 
 export function AmbulatorialMAC({ dados: e, filtros, setFiltros, opcoes, cruzar }) {
   const c = um(e.cartoes), sel = cruzamento(filtros, cruzar);
@@ -444,8 +452,8 @@ export const BASE = [['unidades', 'Estabelecimento'], ['tipoUnidade', 'Tipo de u
 export const PAGINAS_MAC = {
   'cnes': ['CNES', CNESMAC, 'cnes', BASE, 'CNES (DATASUS)'],
   'faturamento': ['Faturamento', FaturamentoMAC, 'faturamento', [['ano', 'Ano', 'cruzado'], ...BASE], 'SIA/SIH (DATASUS)'],
-  'faturamento-e-saida': ['Defasagem do faturamento · por mês de faturamento',FaturamentoSaidaMAC, 'faturamentoSaida', [['anoFat', 'Ano de faturamento', 'cruzado'], ['mesFat', 'Mês de faturamento', 'cruzado'], ['carater', 'Caráter de atendimento'], ['resolutividade', 'CIDs sensíveis à APS'], ...BASE], 'SIH/SUS (DATASUS)'],
-  'saida-e-faturamento': ['Defasagem do faturamento · por mês de saída', SaidaFaturamentoMAC, 'saidaFaturamento', [['anoSaida', 'Ano de saída', 'cruzado'], ['mesSaida', 'Mês de saída', 'cruzado'], ['carater', 'Caráter de atendimento'], ['resolutividade', 'CIDs sensíveis à APS'], ...BASE], 'SIH/SUS (DATASUS)', 'Defasagem do faturamento'],
+  'faturamento-e-saida': ['Defasagem do faturamento · por mês de faturamento',FaturamentoSaidaMAC, 'faturamentoSaida', [['anoFat', 'Ano de faturamento', 'fixo'], ['mesFat', 'Mês de faturamento', 'fixo'], ['carater', 'Caráter de atendimento'], ['resolutividade', 'CIDs sensíveis à APS'], ...BASE], 'SIH/SUS (DATASUS)'],
+  'saida-e-faturamento': ['Defasagem do faturamento · por mês de alta', SaidaFaturamentoMAC, 'saidaFaturamento', [['anoSaida', 'Ano de alta', 'fixo'], ['mesSaida', 'Mês de alta', 'fixo'], ['carater', 'Caráter de atendimento'], ['resolutividade', 'CIDs sensíveis à APS'], ...BASE], 'SIH/SUS (DATASUS)', 'Defasagem do faturamento'],
   'producao-ambulatorial': ['Produção Ambulatorial', AmbulatorialMAC, 'ambulatorial', [['ano', 'Ano'], ['tipoProducao', 'Tipo de produção', 'unico'], ['municipio', 'Município de residência do paciente', 'unico'], ...BASE,
     X.periodo, X.bpaC, X.sexo, X.municipio, X.uf, X.tipo, X.cbo, X.siaGrupo, X.siaSub, X.siaProc, X.estab], 'SIA/SUS (DATASUS)'],
   'internacoes': ['Internações', InternacoesMAC, 'internacoes', [['ano', 'Ano'], ['carater', 'Caráter de atendimento'], ['leito', 'Leito'], ['resolutividade', 'CID principal sensível à Atenção Básica?', 'unico'], ['complexidade', 'Complexidade'], ...BASE,

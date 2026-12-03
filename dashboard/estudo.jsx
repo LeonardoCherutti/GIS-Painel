@@ -115,8 +115,9 @@ export function PainelEstudo({ tipo, estudo, subtela }) {
   const limpar = () => { setFiltros(f => ({ ...cfgDados.inicial, ...padroes(dadosDe, pagina, opcoes) })); sincronizados.unidades = []; sincronizados.tipoUnidade = []; abrirFiltros(false); };
   const opcoesDe = c => opcoes[c[3] || c[0]] || [];
   // Campos 'cruzado' vêm do clique nos gráficos: aparecem como filtro aplicado, mas não no painel de filtros. c[4] formata o texto do filtro.
-  const painel = campos.filter(c => c[2] !== 'cruzado');
-  const ativos = campos.flatMap(c => (filtros[c[0]] || []).map(id => ({ chave: c[0], id, unico: c[2] === 'unico',
+  const painel = campos.filter(c => c[2] !== 'cruzado' && c[2] !== 'fixo');
+  // Campos 'fixo' (seleção única e obrigatória, escolhida em botões na própria página) não viram filtro aplicado nem saem do chip.
+  const ativos = campos.filter(c => c[2] !== 'fixo').flatMap(c => (filtros[c[0]] || []).map(id => ({ chave: c[0], id, unico: c[2] === 'unico',
     titulo: (c[2] === 'cruzado' ? c[1] + ': ' : '') + (opcoesDe(c).find(x => x[0] === id)?.[1] || (c[4] ? c[4](id) : id)) })));
   const falha = <div role="alert">Falha ao abrir o painel: {erro} <button onClick={() => { setFonte(null); setResultado(null); setErro(''); repetir(v => v + 1); }}>Tentar novamente</button></div>;
   const dadosPaginaPronta = resultado && pronto === pagina;
