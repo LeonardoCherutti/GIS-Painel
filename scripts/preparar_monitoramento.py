@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -9,13 +10,6 @@ from tempfile import TemporaryDirectory
 import duckdb
 
 DESTINO = Path(__file__).resolve().parents[1] / "dados" / "mon-421150"
-TABELAS = ("dim_competencia", "dim_estabelecimento", "dim_procedimento", "dim_cbo", "dim_instrumento",
-           "dim_financiamento", "dim_complexidade_sia", "fato_sia", "fato_sih",
-           "fato_sih_rejeitada", "dim_especialidade_leito", "dim_carater",
-           "fato_fluxo", "dim_municipio_destino", "dim_municipio_origem",
-           "fato_alerta", "fato_cnes_estabelecimento", "fato_indicador_mensal",
-           "fato_mac_teto_resumo", "fato_mac_teto_evolucao", "fato_aps_producao",
-           "fato_aps_equipe_pagamento", "fato_aps_sigtap")
 # Fontes factuais agregadas usadas pelo Painel e por Metas e problemas. As tabelas
 # individualizadas de AIH não são copiadas para a publicação estática pública.
 FONTES_DASHBOARD = ("dim_competencia", "dim_indicador", "dim_municipio", "dim_problema",
@@ -163,17 +157,37 @@ def preparar(origem):
         raise ValueError("O piloto exige o modelo 2 de Nova Trento.")
     DESTINO.mkdir(parents=True, exist_ok=True)
     with duckdb.connect() as db, TemporaryDirectory(dir=DESTINO) as pasta:
-        for tabela in TABELAS:
-            db.read_parquet(str(origem / f"{tabela}.parquet")).create_view(tabela)
+        # O inventário do manifesto é a fonte de verdade. Ler só uma lista
+        # parcial aqui deixava tabelas de CNES, metas e detalhes sem view SQL.
+        tabelas_manifesto = fonte.get("tabelas", {})
+        nomes_manifesto = tabelas_manifesto.keys() if isinstance(tabelas_manifesto, dict) else tabelas_manifesto
+        nomes_disponiveis = set()
+        for tabela in nomes_manifesto:
+            if not re.fullmatch(r"[a-z][a-z0-9_]*", tabela):
+                raise ValueError(f"Nome de tabela inválido no manifesto: {tabela}")
+            arquivo_fonte = origem / f"{tabela}.parquet"
+            if not arquivo_fonte.is_file():
+                continue
+            db.read_parquet(str(arquivo_fonte)).create_view(tabela)
+            nomes_disponiveis.add(tabela)
         arquivos = {}
         for nome, consulta in CONSULTAS.items():
+            # Só gera uma tabela derivada quando todas as fontes citadas estão
+            # disponíveis. O manifesto resultante representa explicitamente
+            # quais visuais podem ser alimentados neste recorte.
+            referencias = {m.group(1).lower() for m in re.finditer(
+                r"(?:FROM|JOIN)\s+([a-z][a-z0-9_]*)", consulta, re.I)}
+            ctes = {m.group(1).lower() for m in re.finditer(
+                r"(?:WITH|,)\s*([a-z][a-z0-9_]*)\s+AS\s*\(", consulta, re.I)}
+            if any(t not in nomes_disponiveis and t not in ctes for t in referencias):
+                continue
             arquivo = Path(pasta) / f"{nome}.parquet"
             db.sql(consulta).write_parquet(str(arquivo), compression="snappy")
             arquivos[nome] = {"arquivo": arquivo.name, "sha256": hashlib.sha256(arquivo.read_bytes()).hexdigest(),
                               "bytes": arquivo.stat().st_size}
         fontes = {}
         for tabela in FONTES_DASHBOARD:
-            if tabela not in fonte["tabelas"]:
+            if tabela not in nomes_disponiveis:
                 continue
             arquivo = Path(pasta) / f"fonte_{tabela}.parquet"
             db.sql(f"SELECT * FROM {tabela}").write_parquet(str(arquivo), compression="snappy")
