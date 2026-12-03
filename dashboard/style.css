@@ -197,7 +197,7 @@ body.bi-aberto main#app{width:100%;max-width:none;padding:0}
 
 .bi-controles{display:flex;justify-content:flex-end;align-items:center;position:relative;gap:.5rem;z-index:8}
 .bi-controles .bi-chips{margin:0;order:-1}
-.bi-filtros,.bi-controles .bi-filtros{position:absolute;top:calc(100% + 8px);right:0;width:min(360px,calc(100vw - 32px));display:flex;flex-direction:column;align-items:stretch;gap:0;margin:0;padding:14px 16px 16px;background:var(--surface);border:1px solid var(--accent);border-radius:14px;box-shadow:var(--shadow-h);z-index:20}
+.bi-filtros,.bi-controles .bi-filtros{position:absolute;top:calc(100% + 8px);right:0;width:min(540px,calc(100vw - 32px));display:flex;flex-direction:column;align-items:stretch;gap:0;margin:0;padding:14px 16px 16px;background:var(--surface);border:1px solid var(--accent);border-radius:14px;box-shadow:var(--shadow-h);z-index:20}
 .bi-filtros-cabecalho{display:flex;align-items:center;justify-content:space-between}
 .bi-filtros-cabecalho h2{font-size:1rem;font-weight:500}
 .bi-filtros-cabecalho button{font-size:1.5rem;line-height:1;color:var(--ink-2);padding:0 .2rem}
@@ -346,3 +346,4 @@ html{scrollbar-gutter:stable}
 .bi-fat-valor p{margin:.25rem 0 0;max-width:22ch;font-size:.72rem;line-height:1.45;color:var(--ink-2)}
 @media(max-width:1100px){.bi-fat{grid-template-columns:1fr}.bi-fat-caixa.total,.bi-fat-caixa.ambulatorial,.bi-fat-caixa.hospitalar{grid-column:1;grid-row:auto}}
 @media(max-width:640px){.bi-fat-caixa{grid-template-columns:1fr;padding:1.2rem}.bi-fat-anos{padding:0 0 1rem}.bi-fat-valores{padding:1rem 0 0;border-left:0;border-top:2px solid var(--ink)}}
+.bi-acoes-pagina .btn.atual{background:var(--accent);color:#fff;border-color:var(--accent)}

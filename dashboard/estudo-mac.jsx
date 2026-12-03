@@ -177,6 +177,8 @@ export function AmbulatorialMAC({ dados: e, filtros, setFiltros, opcoes, cruzar 
   const cor = { 'Não aprovado': '#c4452d' };
   return <>
     <Periodo filtros={filtros} setFiltros={setFiltros} opcoes={opcoes}/>
+    {(opcoes.docorig || []).length > 0 && <div className="bi-acoes-pagina"><button type="button" className={'btn' + ((filtros.bpaC || []).length ? ' atual' : '')} aria-pressed={(filtros.bpaC || []).length > 0}
+      title="O BPA consolidado não informa CBO nem residência do paciente" onClick={() => setFiltros(f => ({ ...f, bpaC: (f.bpaC || []).length ? [] : ['ignorar'] }))}>Ignorar BPA consolidado</button></div>}
     <Cartoes classe="bi-cards-auto" itens={[['Atendimentos ambulatoriais', n(c.atendimentos)], ['Procedimentos realizados', n(c.procedimentos)], ['Valor total ambulatorial', moeda(c.valor)]]}/>
     <div className="bi-grids">
       <div className="bi-full bi-grids" style={{ gridTemplateColumns: 'minmax(0, 5fr) minmax(0, 2fr)' }}>
@@ -428,6 +430,7 @@ const X = {
   siaProc: ['siaProcSel', 'Procedimento', 'cruzado'], cbo: ['cboSel', 'CBO', 'cruzado'], sexo: ['sexoSel', 'Gênero', 'cruzado'],
   municipio: ['municipioSel', 'Residência', 'cruzado', null, id => id.split('|').reverse().join('/')],
   spProc: ['spProcSel', 'Procedimento secundário', 'cruzado'],
+  bpaC: ['bpaC', 'BPA consolidado', 'cruzado', null, () => 'ignorado'],
   uf: ['ufSel', 'UF de residência', 'cruzado'], tipo: ['tipoSel', 'Tipo de unidade', 'cruzado'], siaGrupo: ['siaGrupoSel', 'Grupo', 'cruzado'], siaSub: ['siaSubSel', 'Subgrupo', 'cruzado'],
   procGrupo: ['procGrupoSel', 'Grupo', 'cruzado'], procSub: ['procSubSel', 'Subgrupo', 'cruzado'], spGrupo: ['spGrupoSel', 'Grupo', 'cruzado'], spSub: ['spSubSel', 'Subgrupo', 'cruzado']
 };
@@ -440,7 +443,7 @@ export const PAGINAS_MAC = {
   'faturamento-e-saida': ['Defasagem do faturamento · por mês de faturamento',FaturamentoSaidaMAC, 'faturamentoSaida', [['anoFat', 'Ano de faturamento', 'cruzado'], ['mesFat', 'Mês de faturamento', 'cruzado'], ['carater', 'Caráter de atendimento'], ['resolutividade', 'Resolutividade do CID', 'cruzado'], ...BASE], 'SIH/SUS (DATASUS)'],
   'saida-e-faturamento': ['Defasagem do faturamento · por mês de saída', SaidaFaturamentoMAC, 'saidaFaturamento', [['anoSaida', 'Ano de saída', 'cruzado'], ['mesSaida', 'Mês de saída', 'cruzado'], ['carater', 'Caráter de atendimento'], ['resolutividade', 'Resolutividade do CID', 'cruzado'], ...BASE], 'SIH/SUS (DATASUS)', 'Defasagem do faturamento'],
   'producao-ambulatorial': ['Produção Ambulatorial', AmbulatorialMAC, 'ambulatorial', [['ano', 'Ano'], ['tipoProducao', 'Tipo de produção', 'unico'], ['municipio', 'Município de residência do paciente', 'unico'], ...BASE,
-    X.periodo, X.sexo, X.municipio, X.uf, X.tipo, X.cbo, X.siaGrupo, X.siaSub, X.siaProc, X.estab], 'SIA/SUS (DATASUS)'],
+    X.periodo, X.bpaC, X.sexo, X.municipio, X.uf, X.tipo, X.cbo, X.siaGrupo, X.siaSub, X.siaProc, X.estab], 'SIA/SUS (DATASUS)'],
   'internacoes': ['Internações', InternacoesMAC, 'internacoes', [['ano', 'Ano'], ['carater', 'Caráter de atendimento'], ['leito', 'Leito'], ['resolutividade', 'CID principal sensível à Atenção Básica?', 'unico'], ['complexidade', 'Complexidade'], ...BASE,
     X.periodo, X.procGrupo, X.procSub, X.proc, X.estab], 'SIH/SUS (DATASUS)'],
   'producao-hospitalar': ['Produção hospitalar', HospitalarMAC, 'hospitalar', [['ano', 'Ano'], ...BASE, X.periodo, X.spGrupo, X.spSub, X.spProc], 'SIH/SUS (DATASUS)'],

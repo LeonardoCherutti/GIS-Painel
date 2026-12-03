@@ -27,7 +27,8 @@ export const OPCIONAIS_MAC = {
     NULL::DOUBLE AS "Diferença", NULL::INTEGER AS "Primeira ocorrência" WHERE false`
 };
 // Colunas que municípios mais antigos não trazem: entram vazias para as consultas não quebrarem.
-export const COLUNAS_MAC = { '✓ SIH_RJ': { GrupoProc: 'VARCHAR', SubGrupoProc: 'VARCHAR', COMPLEX: 'VARCHAR', RESOLUTIVIDADE_CID: 'VARCHAR' } };
+// DOCORIG (documento de origem do SIA: I = BPA individualizado, C = BPA consolidado, P = APAC) vem nas coletas novas.
+export const COLUNAS_MAC = { '✓ SIA': { DOCORIG: 'VARCHAR' }, '✓ SIH_RJ': { GrupoProc: 'VARCHAR', SubGrupoProc: 'VARCHAR', COMPLEX: 'VARCHAR', RESOLUTIVIDADE_CID: 'VARCHAR' } };
 
 export const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 export const rotuloMes = chave => { // 'YYYY-MM' → 'jan/2025'; 'YYYY' → '2025'
@@ -42,7 +43,7 @@ export const inicialMAC = {
   // Filtros cruzados (clique nos gráficos).
   periodoSel: [], estabSel: [], procSel: [], siaProcSel: [], cboSel: [], sexoSel: [], municipioSel: [], spProcSel: [],
   // Navegação entre níveis das hierarquias (descer filtra a tela pelo grupo/subgrupo/UF/tipo escolhido).
-  siaGrupoSel: [], siaSubSel: [], procGrupoSel: [], procSubSel: [], spGrupoSel: [], spSubSel: [], ufSel: [], tipoSel: []
+  bpaC: [], siaGrupoSel: [], siaSubSel: [], procGrupoSel: [], procSubSel: [], spGrupoSel: [], spSubSel: [], ufSel: [], tipoSel: []
 };
 // Retira filtros cruzados de uma consulta: o gráfico que originou a seleção continua mostrando todas as categorias (com a escolhida em evidência).
 const sem = (f, chaves) => chaves.length ? { ...f, ...Object.fromEntries(chaves.map(k => [k, []])) } : f;
@@ -129,6 +130,8 @@ function sia(f0, { alias = 'a', ano = f0.ano, sem: tirar = [] } = {}) {
   porDescricao(q, `${alias}.CódGrupoProc`, 'sia_grupo', 'CódGrupo', 'DescGrupo', f.siaGrupoSel);
   porDescricao(q, `${alias}.CódSubGrupProc`, 'sia_subgrupo', 'CódSubGrupo', 'DescSubGrupo', f.siaSubSel);
   porDescricao(q, `${alias}.CODUNI`, 'estab', 'CNES', '"Tipo de unidade"', f.tipoSel);
+  // Ignorar BPA consolidado: tira os registros com documento de origem 'C' (o BPA consolidado não informa CBO nem residência do paciente).
+  if (f.bpaC?.length) q.add(`COALESCE(${alias}.DOCORIG, '') <> 'C'`);
   if (f.ufSel?.length) q.add(`TRY_CAST(${alias}.MUN_RESIDENCIA AS BIGINT) IN (SELECT CO_MUNICIPIO FROM mun_sia WHERE CO_SIGLA_ESTADO IN (${marcas(f.ufSel)}))`, ...f.ufSel);
   porDescricao(q, `${alias}.CBOCOD`, 'legenda_cbo', 'CBOCOD', 'Desc_CBO', f.cboSel);
   q.em(`COALESCE(${alias}.SEXO, '(Em branco)')`, f.sexoSel);
@@ -428,6 +431,8 @@ export const consultasOpcoesMAC = () => ({
   leito: consulta(`SELECT "Desc_Leito/Espec" AS id, "Desc_Leito/Espec" AS texto FROM leito_espec WHERE "Desc_Leito/Espec" IS NOT NULL GROUP BY 1 ORDER BY 1`),
   complexidade: consulta(`SELECT ComplxDesc AS id, ComplxDesc AS texto FROM complexidade WHERE ComplxDesc IS NOT NULL GROUP BY 1 ORDER BY 1`),
   resolutividade: consulta(`SELECT * FROM (VALUES ('Sim', 'Sim'), ('Não', 'Não')) t(id, texto)`),
+  // Só oferece "Ignorar BPA consolidado" quando há BPA consolidado nos dados (coletas antigas não trazem DOCORIG).
+  docorig: consulta(`SELECT 'C' AS id, 'BPA consolidado' AS texto WHERE EXISTS (SELECT 1 FROM sia WHERE DOCORIG = 'C')`),
   tipoProducao: consulta(`SELECT " Descrição" AS id, " Descrição" AS texto FROM carater_atend WHERE " Descrição" IS NOT NULL GROUP BY 1 ORDER BY 1`),
   // Municípios de residência presentes no SIA (a relação ✓ SIA → tbMunicipioSIA é nos dois sentidos).
   municipio: consulta(`SELECT m.CO_SIGLA_ESTADO || '|' || m.NO_MUNICIPIO AS id, m.Local AS texto FROM mun_sia m
