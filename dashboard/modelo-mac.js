@@ -442,5 +442,7 @@ export const consultasOpcoesMAC = () => ({
   mesAlta: consulta(`SELECT "Mês da alta (texto)" AS id, "Mês da alta (texto)" AS texto FROM hist_reproc WHERE "Mês da alta (texto)" IS NOT NULL GROUP BY 1, "Mês da alta" ORDER BY "Mês da alta"`),
   erro: consulta(`SELECT Desc_ERRO AS id, Desc_ERRO AS texto FROM hist_reproc WHERE Desc_ERRO IS NOT NULL GROUP BY 1 ORDER BY 1`),
   ultimoFat: consulta(`SELECT CAST(year(MAX("Competência")) AS VARCHAR) AS id, CAST(month(MAX("Competência")) AS VARCHAR) AS texto FROM sih`),
+  primeiroFat: consulta(`SELECT CAST(year(MIN("Competência")) AS VARCHAR) AS id, CAST(month(MIN("Competência")) AS VARCHAR) AS texto FROM sih`),
+  primeiroSaida: consulta(`SELECT CAST(year(MIN("Saída")) AS VARCHAR) AS id, CAST(month(MIN("Saída")) AS VARCHAR) AS texto FROM sih`),
   ultimoSaida: consulta(`SELECT CAST(year(MAX("Saída")) AS VARCHAR) AS id, CAST(month(MAX("Saída")) AS VARCHAR) AS texto FROM sih`)
 });

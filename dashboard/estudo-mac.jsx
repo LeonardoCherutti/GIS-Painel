@@ -139,6 +139,11 @@ function BotoesFiltro({ rotulo, itens, filtros, chave, cruzar, unico = true }) {
 function ColunasAIH({ e, tituloEixo, estudo, inverter, explicacao, filtros, cruzar, opcoes, chaves, rotuloEixo }) {
   const c = um(e.cartoes);
   const anos = (opcoes[chaves.ano] || []).map(x => x[0]);
+  // Só oferece meses dentro do período do estudo: no primeiro e no último ano, ignora os meses fora da faixa dos dados.
+  const [ini, fim] = chaves.limites.map(k => (opcoes[k] || [])[0]);
+  const anoEscolhido = (filtros[chaves.ano] || []);
+  const mesesValidos = MESES.map((m, i) => [String(i + 1), m]).filter(([id]) => anoEscolhido.length !== 1 || !ini || !fim ||
+    !((anoEscolhido[0] === ini[0] && Number(id) < Number(ini[1])) || (anoEscolhido[0] === fim[0] && Number(id) > Number(fim[1]))));
   const linhas = e.serie.map(x => {
     const dicas = ['Valor médio de AIH   ' + fmt(dividir(x.valor, x.linhas), 'moeda'), 'Média de permanência   ' + fmt(dividir(x.dias, x.linhas), 'dec1'), 'Valor médio da diária   ' + fmt(dividir(x.valor, x.dias), 'moeda')];
     return { mes: x.mes, aih: Number(x.aih), valor: Number(x.valor), dicas };
@@ -148,7 +153,7 @@ function ColunasAIH({ e, tituloEixo, estudo, inverter, explicacao, filtros, cruz
     <p className="bi-explica">{explicacao}</p>
     <div className="bi-filtros-pagina">
       <BotoesFiltro rotulo={'Ano de ' + rotuloEixo} itens={anos.map(a => [a, a])} filtros={filtros} chave={chaves.ano} cruzar={cruzar}/>
-      <BotoesFiltro rotulo={'Mês de ' + rotuloEixo} itens={MESES.map((m, i) => [String(i + 1), m])} filtros={filtros} chave={chaves.mes} cruzar={cruzar}/>
+      <BotoesFiltro rotulo={'Mês de ' + rotuloEixo} itens={mesesValidos} filtros={filtros} chave={chaves.mes} cruzar={cruzar}/>
     </div>
     <div className="bi-grids" style={{ gridTemplateColumns: '12rem 1fr', alignItems: 'start' }}>
       <div><Cartoes classe="bi-cards-auto" itens={[['Total de internações', n(c.aih)]]}/><Cartoes classe="bi-cards-auto" itens={[['Valor total', moeda(c.valor)]]}/></div>
@@ -158,10 +163,10 @@ function ColunasAIH({ e, tituloEixo, estudo, inverter, explicacao, filtros, cruz
     </div>
   </>;
 }
-export const FaturamentoSaidaMAC = props => <ColunasAIH {...props} e={props.dados} inverter="saida-e-faturamento" rotuloEixo="faturamento" chaves={{ ano: 'anoFat', mes: 'mesFat' }}
+export const FaturamentoSaidaMAC = props => <ColunasAIH {...props} e={props.dados} inverter="saida-e-faturamento" rotuloEixo="faturamento" chaves={{ ano: 'anoFat', mes: 'mesFat', limites: ['primeiroFat', 'ultimoFat'] }}
   tituloEixo="Por mês de saída (alta) da internação, dentro do mês de faturamento escolhido."
   explicacao="A AIH é faturada (competência) depois que o paciente recebe alta (saída). Escolha o ano e o mês de faturamento: os gráficos mostram em que mês de saída as internações faturadas naquele mês aconteceram. Quanto mais barras antes do mês escolhido, maior a defasagem entre a alta e o faturamento."/>;
-export const SaidaFaturamentoMAC = props => <ColunasAIH {...props} e={props.dados} inverter="faturamento-e-saida" rotuloEixo="saída" chaves={{ ano: 'anoSaida', mes: 'mesSaida' }}
+export const SaidaFaturamentoMAC = props => <ColunasAIH {...props} e={props.dados} inverter="faturamento-e-saida" rotuloEixo="saída" chaves={{ ano: 'anoSaida', mes: 'mesSaida', limites: ['primeiroSaida', 'ultimoSaida'] }}
   tituloEixo="Por mês de faturamento (competência), dentro do mês de saída escolhido."
   explicacao="Visão inversa: escolha o ano e o mês de saída (alta) e veja em quais meses de faturamento as internações que tiveram alta naquele mês foram faturadas. Mostra quanto tempo as AIH de um mês levam para chegar ao faturamento."/>;
 
