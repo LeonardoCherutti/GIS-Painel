@@ -7,8 +7,9 @@ import { CanvasRenderer } from 'echarts/renderers';
 echarts.use([LineChart, BarChart, PieChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer]);
 const num = new Intl.NumberFormat('pt-BR', {maximumFractionDigits:0});
 const brl = new Intl.NumberFormat('pt-BR', {style:'currency',currency:'BRL'});
+const brl0 = new Intl.NumberFormat('pt-BR', {style:'currency',currency:'BRL',maximumFractionDigits:0});
 const taxaPublicada = new Intl.NumberFormat('pt-BR', {minimumFractionDigits:1,maximumFractionDigits:1,roundingMode:'halfEven'});
-export const fmt = (v, tipo) => v == null ? '—' : tipo === 'moeda' ? brl.format(v) :
+export const fmt = (v, tipo) => v == null ? '—' : tipo === 'moeda' ? brl.format(v) : tipo === 'moeda0' ? brl0.format(v) :
   tipo === 'taxaPublicada' ? taxaPublicada.format(v)+'%' :
   tipo === 'taxa' ? Number(v).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%' :
   tipo === 'dias' ? Number(v).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+' dias' : num.format(v);

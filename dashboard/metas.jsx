@@ -1,38 +1,33 @@
 import React, { useMemo, useState } from 'react';
-import { Grafico, fmt } from './graficos.jsx';
+import { Grafico } from './graficos.jsx';
+import { Cartoes, Tabela } from './ui.jsx';
 
-const mes = valor => valor ? `${valor.slice(4,6)}/${valor.slice(0,4)}` : '—';
-const vazio = 'Sem registros nesta base. Quando a secretaria cadastrar problemas e metas, eles aparecerão aqui.';
+const corSituacao = (campo, l) => campo === 'situacao' ? 'bi-meta-' + String(l.situacao || '').toLowerCase().replaceAll(' ', '-') : '';
 
-function Tabela({colunas, linhas, mensagem, classe=''}) {
-  return linhas?.length ? <div className={'bi-table-scroll '+classe}><table><thead><tr>{colunas.map(x=><th key={x[0]}>{x[1]}</th>)}</tr></thead>
-    <tbody>{linhas.map((r,i)=><tr key={i}>{colunas.map(([k,,tipo])=><td key={k} className={k==='situacao'?'bi-meta-'+String(r[k]||'').toLowerCase().replaceAll(' ','-'):''}>{tipo==='mes'?mes(r[k]):r[k]??'—'}</td>)}</tr>)}</tbody></table></div>
-    : <div className="bi-panel-empty">{mensagem||vazio}</div>;
-}
-
-export function TelaMetas({estudo,dados,meses=[]}) {
-  const opcoes=dados.indicadoresDisponiveis||[];
-  const inicial=opcoes.find(x=>x.nome==='População estimada')?.codigo||'';
-  const [codigo,setCodigo]=useState(inicial);
-  const linhas=useMemo(()=> (dados.serieIndicador||[]).filter(x=>x.codigo===codigo).map(x=>({...x,id:x.competencia,nome:x.mes,valor:x.valor,meta:x.meta})),[dados.serieIndicador,codigo]);
-  const cards=dados.cartoes?.[0]||{};
+export function TelaMetas({ dados }) {
+  const opcoes = dados.indicadoresDisponiveis || [];
+  const [codigo, setCodigo] = useState(() => opcoes.find(x => x.nome === 'População estimada')?.codigo || opcoes[0]?.codigo || '');
+  // Segmentador "Indicador": seleção única obrigatória, valor inicial "População estimada".
+  const linhas = useMemo(() => (dados.serieIndicador || []).filter(x => x.codigo === codigo).map(x => ({ ...x, id: x.competencia, nome: x.mes })), [dados.serieIndicador, codigo]);
+  const c = dados.cartoes?.[0] || {};
+  const n = v => v == null ? null : Number(v).toLocaleString('pt-BR');
   return <div className="bi-goals">
-    <p className="bi-cnes-source">Fonte: dimensão de problemas, metas e indicadores do monitoramento.</p>
-    <div className="bi-cards bi-goal-cards">{[
-      ['Problemas acompanhados',cards.problemas],['Metas',cards.metas],['Metas atingidas',cards.atingidas],['Alertas críticos',cards.criticos]
-    ].map(([label,n])=><div className="bi-box" key={label}><strong>{fmt(n)}</strong><span>{label}</span></div>)}</div>
-    <section className="bi-box bi-full bi-goal-table"><h2>Problemas priorizados</h2><p>Problemas registrados para acompanhamento, responsáveis e indicadores associados.</p>
-      <Tabela colunas={ [['codigo','Código'],['problema','Problema'],['descricao','Descrição'],['responsavel','Responsável'],['situacao','Situação'],['indicadores','Indicadores']] } linhas={dados.problemas}/>
+    <Cartoes classe="bi-goal-cards" itens={[['Problemas acompanhados', n(c.problemas)], ['Metas', n(c.metas)], ['Metas atingidas', n(c.atingidas)], ['Alertas críticos', n(c.criticos)]]}/>
+    <section className="bi-box bi-full bi-goal-table"><h2>Problemas priorizados</h2>
+      <p>Problemas identificados no diagnóstico e com o gestor, com o responsável e os indicadores que medem a resolução.</p>
+      <Tabela vazio="Sem problemas cadastrados nesta base. Quando a secretaria os cadastrar, eles aparecerão aqui." linhas={dados.problemas}
+        colunas={[['codigo', 'Código'], ['problema', 'Problema'], ['descricao', 'Descrição'], ['responsavel', 'Responsável'], ['situacao', 'Situação'], ['indicadores', 'Indicadores']]}/>
     </section>
-    <section className="bi-box bi-full bi-goal-table"><h2>Metas</h2><p>Situação da meta na competência mais recente com dado disponível.</p>
-      <Tabela colunas={ [['problema','Problema relacionado'],['indicador','Indicador'],['meta_definida','Meta definida'],['valor_atual','Valor atual'],['mes','Mês','mes'],['prazo','Prazo da meta'],['situacao','Situação']] } linhas={dados.metas}/>
+    <section className="bi-box bi-full bi-goal-table"><h2>Metas</h2>
+      <p>Situação de cada meta na competência mais recente com dado: atingida, em risco (dentro da tolerância), não atingida ou vencida.</p>
+      <Tabela vazio="Sem metas cadastradas nesta base. Quando a secretaria as cadastrar, elas aparecerão aqui." linhas={dados.metas} classeCelula={corSituacao}
+        colunas={[['problema', 'Problema relacionado'], ['indicador', 'Indicador'], ['meta_definida', 'Meta definida'], ['valor_atual', 'Valor atual'], ['mes', 'Mês'], ['prazo', 'Prazo da meta'], ['situacao', 'Situação']]}/>
     </section>
-    <label className="bi-goal-filter">Indicador<select value={codigo} onChange={e=>setCodigo(e.target.value)}>
-      {opcoes.map(x=><option value={x.codigo} key={x.codigo}>{x.nome}</option>)}
+    <label className="bi-goal-filter">Indicador<select value={codigo} onChange={ev => setCodigo(ev.target.value)}>
+      {opcoes.map(x => <option value={x.codigo} key={x.codigo}>{x.nome}</option>)}
     </select></label>
-    <Grafico tipo="meta-linhas" inicial="qtd" alternavel={false} classe="bi-full bi-goal-chart"
-      titulos={['Evolução do indicador e meta']} subtitulo="Série mensal publicada para o indicador selecionado."
-      itens={linhas} mensagemVazia={codigo?'Não há série mensal para o indicador selecionado.':'Não há indicadores disponíveis na dimensão carregada.'}/>
-    <p className="bi-credit">Fontes dos dados: dimensão de indicadores, fatos de metas e série mensal de indicadores do monitoramento. Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p>
+    <Grafico tipo="meta-linhas" inicial="qtd" alternavel={false} classe="bi-full bi-goal-chart" titulos={['Evolução do indicador e meta']}
+      subtitulo="Escolha um indicador acima para ver a série mensal e a meta definida para ele." itens={linhas}
+      mensagemVazia="Não há série mensal para o indicador selecionado."/>
   </div>;
 }

@@ -10,7 +10,7 @@ Use Node.js 22 ou superior. Na raiz, execute `npm ci` e `npm run build`. Sirva a
 
 ## Atualizar os dados
 
-Com Python e o pacote `duckdb`, execute `python scripts/preparar_monitoramento.py PASTA_DOS_PARQUETS` para produzir as tabelas de publicação SIA e SIH e o manifesto versionado. O preparo usa registros agregados por competência, CNES e classificação dos procedimentos. O navegador consulta os agregados e a série municipal. Para comparar o recorte SIA com o gabarito correspondente, execute `python scripts/validar_recorte.py CAMINHO/dax_resultado.json`. Gere o build depois da atualização.
+Os dados são os 50 Parquets canônicos do Monitoramento, hospedados no R2 (`python scripts/enviar_r2.py <ibge6>` envia a pasta do município e gera o `manifest.json`). O navegador baixa os arquivos, confere tamanho e sha256 e consulta com DuckDB-Wasm. `npm run fumaca` executa as consultas de todas as páginas no DuckDB nativo e `npm run paridade` compara com o gabarito do Power BI.
 
 ## Disponibilidade de CNES e reprocessamentos
 
@@ -31,4 +31,4 @@ Para publicar CNES e o acompanhamento completo de reprocessamentos, inclua as re
 - Na Atenção Primária, coberturas publicadas e equipes pagas são retratos da última competência disponível até o mês selecionado, sempre com a competência de referência no cartão. SISAB e ICSAP mostram o último mês sem filtro; com vários meses selecionados, usam a soma dos respectivos numeradores dividida pela soma dos denominadores. As séries de produção e repasse mostram as competências efetivamente publicadas, sem preencher lacunas com zeros. O ranking profissional usa os últimos 12 meses de calendário até a última parcela disponível (11 meses de produção na base atual).
 - Os rankings municipais e de hospitais mostram os últimos 12 meses sem filtro e o período escolhido quando há seleção. O alerta de dependência regional é proveniente da regra A11 do pacote de dados, condicionado à presença de estabelecimento que atende internações no CNES. Sua competência aparece no próprio alerta e ele é ocultado quando o filtro não inclui esse mês. Dados de regulação da secretaria ainda não constam no pacote recebido.
 
-A raiz do repositório é o destino publicado pelo GitHub Pages. Para atualizar a publicação depois de alterar o código ou os dados, execute `npm run build` e `npm run publish:pages` e envie o commit ao branch `main`. O catálogo editável fica em `catalog.html`; `index.html` é o arquivo gerado para a publicação.
+A publicação é feita pelo GitHub Actions (`.github/workflows/pages.yml`): a cada push no `main` ele roda `npm ci && npm run build` e publica `dist/` no Pages (em Settings › Pages, a fonte deve ser "GitHub Actions"). `dist/`, `bi/` (exceto `bi/vendor`), `dados/` e o `index.html` da raiz não ficam no Git. O catálogo editável fica em `catalog.html`; o `index.html` é gerado pelo build.

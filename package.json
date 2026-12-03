@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "publish:pages": "node scripts/publish-pages.mjs"
+    "paridade": "node scripts/paridade.mjs",
+    "fumaca": "node scripts/fumaca.mjs"
   },
   "dependencies": {
     "@duckdb/duckdb-wasm": "1.29.0",
@@ -13,5 +14,8 @@
     "react": "18.3.1",
     "react-dom": "18.3.1"
   },
-  "devDependencies": { "esbuild": "0.25.12" }
+  "devDependencies": {
+    "@duckdb/node-api": "^2.0.1-r.1",
+    "esbuild": "0.25.12"
+  }
 }

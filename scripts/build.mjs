@@ -1,6 +1,6 @@
 import { build } from 'esbuild';
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile, cp, rm, stat } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, cp, rm } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 
 const out = 'dist';
@@ -9,22 +9,15 @@ await rm(out, { recursive: true, force: true });
 await mkdir(out + '/bi', { recursive: true });
 await cp('assets', out + '/assets', { recursive: true });
 await cp('assets/favicon.ico', out + '/favicon.ico');
-const temDados = await stat('dados/mon-421150/ativo.json').then(s => s.isFile(), e => {
-  if (e.code === 'ENOENT') return false;
-  throw e;
-});
-let manifesto;
-if (temDados) {
-  const raiz = out + '/dados/mon-421150';
-  manifesto = JSON.parse(await readFile('dados/mon-421150/ativo.json', 'utf8'));
-  await mkdir(raiz, { recursive: true });
-  await cp('dados/mon-421150/ativo.json', raiz + '/ativo.json');
-  await cp('dados/mon-421150/' + manifesto.versao, raiz + '/' + manifesto.versao, { recursive: true });
-}
 const html = await readFile('catalog-template.html', 'utf8');
+// Painel próprio para todo estudo de Monitoramento do catálogo: os dados vêm do R2 (monitoramento/<ibge6>/manifest.json), não do repositório.
+const catalogo = JSON.parse(html.match(/const DADOS = (\{.*\});/)[1]);
+const ativos = {};
+for (const e of catalogo.tipos.find(t => t.id === 'mon')?.estudos ?? [])
+  if (/^mon-\d{6}$/.test(e.id)) ativos[e.id] = e.ibge;
+const temDados = Object.keys(ativos).length > 0;
 if (!html.includes('/*__PAINEIS_NATIVOS__*/{}')) throw new Error('Marcador ausente no catálogo');
 if (!html.includes('/*__BI_VERSION__*/')) throw new Error('Marcador de versão do painel ausente no catálogo');
-const ativos = temDados ? { 'mon-421150': './dados/mon-421150/ativo.json' } : {};
 if (!temDados) {
   await writeFile(out + '/index.html', html.replace('/*__PAINEIS_NATIVOS__*/{}', JSON.stringify(ativos)).replace('/*__BI_VERSION__*/','catalog'));
   console.log('Catálogo gerado. Prepare os Parquets para ativar o piloto nativo.');
@@ -39,7 +32,7 @@ await build({
     data: 'dashboard/data.js'
   }, bundle: true, splitting: true, format: 'esm', target: 'es2022',
   outdir: out + '/bi', entryNames: '[name]', chunkNames: 'chunk-[hash]', assetNames: 'asset-[hash]',
-  minify: true, define: { 'process.env.NODE_ENV': '"production"' }
+  minify: true, define: { 'process.env.NODE_ENV': '"production"', 'process.env.DADOS_URL': JSON.stringify(process.env.DADOS_URL || 'https://pub-492b17c0d9134182aa806f80cbe5c932.r2.dev/') }
 });
 const appHash = createHash('sha256').update(await readFile(out + '/bi/app.js')).digest('hex').slice(0, 16);
 await cp(out + '/bi/app.js', out + '/bi/app-' + appHash + '.js');

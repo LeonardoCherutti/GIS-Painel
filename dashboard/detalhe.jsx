@@ -1,54 +1,67 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { fmt } from './graficos.jsx';
-import { PaginasRelatorio } from './pages-menu.jsx';
+import { analisarDetalhe } from './data.js';
+import { Cartoes, Seletor, Tabela, Menu } from './ui.jsx';
+import { MesesAlta } from './reprocessamentos.jsx';
+import { inicial } from './modelo.js';
 
 const tipos = [
-  ['SIH','Relatório resumido das internações'],
-  ['SIA','Relatório dos atendimentos ambulatoriais'],
-  ['Serviços profissionais','Atos profissionais executados em cada internação'],
-  ['Reprocessamentos AIH','AIHs rejeitadas e situação do reprocessamento']
+  ['SIH', 'Relatório resumido das internações', 'procedimentoSih'],
+  ['SIA', 'Relatório dos atendimentos ambulatoriais', 'procedimentoSia'],
+  ['Serviços profissionais', 'Atos profissionais executados em cada internação', 'procedimentoServico'],
+  ['Reprocessamentos AIH', 'AIHs rejeitadas e situação do reprocessamento', null]
 ];
-const mes = valor => valor ? `${valor.slice(4,6)}/${valor.slice(0,4)}` : '—';
+const moeda = v => fmt(v, 'moeda'), inteiro = v => fmt(v), pct = (casas) => v => (100 * v).toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas }) + '%';
+const dec = casas => v => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
 
-function Tabela({colunas,linhas,mensagem}){
-  if(!linhas?.length)return <div className="bi-panel-empty">{mensagem}</div>;
-  return <div className="bi-table-scroll bi-detail-table"><table><thead><tr>{colunas.map(c=><th key={c[0]}>{c[2]}</th>)}</tr></thead>
-    <tbody>{linhas.map((linha,i)=><tr key={i}>{colunas.map(([campo,tipo])=><td key={campo}>{tipo==='mes'?mes(linha[campo]):tipo==='moeda'?fmt(linha[campo],'moeda'):tipo==='numero'?fmt(linha[campo]):linha[campo]??'—'}</td>)}</tr>)}</tbody></table></div>;
-}
+const colunas = {
+  SIH: [['ano', 'Ano'], ['mes', 'Mês'], ['codigo', 'Código'], ['procedimento', 'Procedimento'], ['valor_sp', 'Valor SP', moeda], ['valor_sh', 'Valor SH', moeda], ['valor_total', 'Valor total', moeda],
+    ['valor_medio_diaria', 'Valor médio da diária', moeda], ['valor_medio_aih', 'Valor médio de AIH', moeda], ['media_permanencia', 'Média de permanência', dec(0)], ['diarias', 'Diárias', inteiro], ['cid', 'CID Principal']],
+  SIA: [['ano', 'Ano'], ['mes', 'Mês'], ['codigo', 'Código'], ['procedimento', 'Procedimento'], ['qtd_apresentada', 'Qtd. apres.', inteiro], ['qtd_aprovada', 'Qtd. aprov.', inteiro],
+    ['valor_apresentado', 'Vlr. apres.', moeda], ['valor_aprovado', 'Vlr. aprov.', moeda], ['qtd_rejeitada', 'Qtd. rej.', inteiro], ['valor_rejeitado', 'Vlr. rej.', moeda],
+    ['rejeicao_qtd', '% de rejeição - QTD', pct(1)], ['rejeicao_valor', '% de rejeição - R$', pct(2)], ['cod_subgrupo', 'Cód. SubGrupo'], ['subgrupo', 'SubGrupo']],
+  'Serviços profissionais': [['competencia', 'Competência'], ['aih', 'Número da AIH'], ['codigo', 'Código'], ['procedimento', 'Procedimentos secundários'], ['valor_ato', 'Valor do ato', moeda], ['qtd_procedimento', 'Qtd. do procedimento', inteiro]],
+  'Reprocessamentos AIH': [['situacao', 'Situação geral'], ['aih', 'AIH'], ['erro', 'Erro'], ['mes_rejeicao', 'Mês da rejeição'], ['mes_aprovacao', 'Mês da aprovação'],
+    ['procedimento_realizado', 'Procedimento realizado'], ['valor_rejeitado', 'Valor rejeitado', moeda], ['valor_aprovado', 'Valor aprovado', moeda], ['diferenca', 'Diferença', moeda]]
+};
 
-export function TelaDetalhe({estudo,dados}){
-  const [tipo,selecionar]=useState('');
-  const titulo=tipo||'Números gerais de produção';
-  return <div className="bi bi-detail">
-    <div className="bi-heading"><div><div className="eyebrow">Monitoramento · DATASUS</div><h1>{titulo}</h1><p>{estudo.titulo} · {estudo.uf}</p></div>
-      <div className="bi-links"><PaginasRelatorio estudo={estudo} pagina="detalhe"/><a className="btn" href={estudo.link} target="_blank" rel="noopener">Relatório completo no Power BI</a></div>
+function SubTela({ tipo, fonte }) {
+  const [filtros, setFiltros] = useState(inicial), [dados, setDados] = useState(null), [erro, setErro] = useState('');
+  const opcoes = fonte.opcoes, reproc = tipo === 'Reprocessamentos AIH';
+  useEffect(() => {
+    let ativo = true; setDados(null);
+    analisarDetalhe(fonte.con, tipo, filtros).then(r => { if (ativo) setDados(r); }).catch(e => { if (ativo) setErro(e.message); });
+    return () => { ativo = false; };
+  }, [tipo, filtros, fonte]);
+  const muda = chave => lista => setFiltros(f => ({ ...f, [chave]: lista }));
+  if (erro) return <div role="alert">Falha ao consultar os dados: {erro}</div>;
+  const c = dados?.cartoes?.[0];
+  return <>
+    <div className="bi-controles bi-detail-filtros">
+      {!reproc && <label className="bi-chart-filter">Procedimento<select value={filtros.procedimento[0] || ''} onChange={ev => muda('procedimento')(ev.target.value ? [ev.target.value] : [])}>
+        <option value="">Todos</option>{(opcoes[tipos.find(t => t[0] === tipo)[2]] || []).map(([id, texto]) => <option key={id} value={id}>{texto}</option>)}</select></label>}
+      {!reproc && <Seletor titulo="Ano" opcoes={opcoes.ano} valor={filtros.ano} aoMudar={muda('ano')}/>}
+      <Seletor titulo="Estabelecimento" opcoes={opcoes.unidades} valor={filtros.unidades} aoMudar={muda('unidades')}/>
+      <Seletor titulo="Tipo de unidade" opcoes={opcoes.tipoUnidade} valor={filtros.tipoUnidade} aoMudar={muda('tipoUnidade')}/>
+      {reproc && <Seletor titulo="Erro" opcoes={opcoes.erro} valor={filtros.erro} aoMudar={muda('erro')}/>}
     </div>
-    <p className="bi-cnes-source">Fonte: DATASUS</p>
-    {tipo ? <>
-      <div className="bi-detail-toolbar"><button className="btn" onClick={()=>selecionar('')}>← Voltar aos tipos de produção</button>
-        <nav className="bi-detail-tabs" aria-label="Tipo de produção">{tipos.map(([nome])=><button key={nome} className={'btn'+(tipo===nome?' atual':'')} aria-current={tipo===nome?'page':undefined} onClick={()=>selecionar(nome)}>{nome}</button>)}</nav>
-      </div>
-      {tipo==='SIH'&&<section className="bi-box bi-full bi-detail-panel"><p>Resumo das internações aprovadas na janela disponível. A base nativa apresenta registros agregados por competência, procedimento, especialidade e estabelecimento.</p>
-        <Tabela colunas={[
-          ['competencia','mes','Competência'],['codigo','texto','Código'],['procedimento','texto','Procedimento'],['estabelecimento','texto','Estabelecimento'],['cid_principal','texto','CID principal'],['quantidade_aih','numero','AIHs'],['valor_sp','moeda','Valor SP'],['valor_sh','moeda','Valor SH'],['valor_total','moeda','Valor total'],['valor_medio_diaria','moeda','Valor médio da diária'],['valor_medio_aih','moeda','Valor médio da AIH'],['diarias','numero','Diárias']
-        ]} linhas={dados.detalheSih} mensagem="Não há internações para exibir na janela disponível."/>
-        </section>}
-      {tipo==='SIA'&&<section className="bi-box bi-full bi-detail-panel"><p>Produção ambulatorial aprovada e apresentada na janela disponível. A base nativa não inclui quantidade apresentada nem linhas individualizadas por atendimento.</p>
-        <Tabela colunas={[
-          ['competencia','Competência','mes'],['procedimento','Procedimento'],['grupo','Grupo'],['subgrupo','Subgrupo'],['estabelecimento','Estabelecimento'],['quantidade_aprovada','Qtd. aprovada','numero'],['valor_apresentado','Valor apresentado','moeda'],['valor_aprovado','Valor aprovado','moeda']
-        ].map(([campo,label,tipo])=>[campo,tipo==='mes'?'mes':tipo==='moeda'?'moeda':tipo==='numero'?'numero':'texto',label])} linhas={dados.detalheSia} mensagem="Não há produção ambulatorial para exibir na janela disponível."/>
-      </section>}
-      {tipo==='Serviços profissionais'&&<section className="bi-box bi-full bi-detail-panel"><h2>Atos profissionais por internação</h2>
-        <Tabela colunas={[
-          ['competencia','mes','Competência'],['codigo','texto','Código'],['procedimento','texto','Procedimento'],['estabelecimento','texto','Estabelecimento'],['quantidade_aih','numero','AIHs'],['quantidade','numero','Quantidade de atos'],['valor_ato','moeda','Valor dos atos']
-        ]} linhas={dados.detalheServicos} mensagem="A fonte fato_sih_servico não está disponível ou não há atos profissionais no período."/>
-      </section>}
-      {tipo==='Reprocessamentos AIH'&&<section className="bi-box bi-full bi-detail-panel"><h2>Reprocessamentos AIH</h2><p>Valores agrupados por mês, erro, procedimento e situação. A tabela não exibe o identificador individual da AIH.</p>
-        <Tabela colunas={[
-          ['mes_rejeicao','texto','Mês da rejeição'],['mes_aprovacao','texto','Mês da aprovação'],['erro','texto','Erro'],['procedimento','texto','Procedimento realizado'],['situacao','texto','Situação geral'],['quantidade','numero','AIHs'],['valor_rejeitado','moeda','Valor rejeitado'],['valor_aprovado','moeda','Valor aprovado'],['diferenca','moeda','Diferença']
-        ]} linhas={dados.detalheAih} mensagem="A fonte fato_aih_reprocessamento não está disponível ou não há registros no período."/>
-      </section>}
-    </> : <nav className="bi-detail-choice" aria-label="Escolha o tipo de produção">{tipos.map(([nome,descricao])=><button key={nome} className="bi-inicio-tile" onClick={()=>selecionar(nome)}><strong>{nome}</strong><span>{descricao}</span></button>)}</nav>}
-    <p className="bi-credit">Fonte dos dados: SIH/SUS e SIA/SUS (DATASUS). A granularidade exibida segue os campos disponíveis na base publicada. Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p>
-  </div>;
+    {reproc && <><Cartoes classe="bi-reprocess-cards" itens={c ? [['Ganhos em reprocessamentos', moeda(c.ganhos)], ['Perdas em reprocessamentos', moeda(c.perdas)], ['Diferença geral (perdas + ganhos em reprocessamentos)', moeda(c.diferenca)]] : []}/>
+      <MesesAlta opcoes={opcoes.mesAlta} valor={filtros.mesAlta} aoMudar={muda('mesAlta')}/></>}
+    <section className="bi-box bi-full bi-detail-panel" aria-busy={!dados}>
+      {dados ? <Tabela colunas={colunas[tipo]} linhas={dados.linhas} classe="bi-detail-table" vazio="Sem registros para os filtros selecionados."/> : <p role="status">Consultando…</p>}
+    </section>
+  </>;
 }
+
+export function TelaDetalhe({ fonte }) {
+  const [tipo, selecionar] = useState('');
+  return tipo ? <>
+    <div className="bi-detail-toolbar"><button className="btn" onClick={() => selecionar('')}>← Voltar aos tipos de produção</button>
+      <nav className="bi-detail-tabs" aria-label="Tipo de produção">{tipos.map(([nome]) => <button key={nome} className={'btn' + (tipo === nome ? ' atual' : '')}
+        aria-current={tipo === nome ? 'page' : undefined} onClick={() => selecionar(nome)}>{nome}</button>)}</nav></div>
+    <h2 className="bi-detail-titulo">{tipo}</h2>
+    <SubTela key={tipo} tipo={tipo} fonte={fonte}/>
+  </> : <nav className="bi-detail-choice" aria-label="Escolha o tipo de produção">{tipos.map(([nome, descricao]) => <button key={nome} className="bi-inicio-tile"
+    onClick={() => selecionar(nome)}><strong>{nome}</strong><span>{descricao}</span></button>)}</nav>;
+}
+export { Menu };
