@@ -263,3 +263,10 @@ summary.bi-arvore-linha:hover{background:var(--surface-2)}
 .bi-cards .bi-tom-atencao strong{color:var(--warn)}
 .bi-cards .bi-tom-ok{background:color-mix(in srgb,var(--ok) 14%,var(--surface))}
 .bi-cards .bi-tom-ok strong{color:var(--ok)}
+
+/* Eixo do tempo: anual por padrão; no mensal, os anos ficam à esquerda do botão (Ctrl+clique escolhe vários). */
+.bi-periodo-barra{display:flex;justify-content:flex-end;align-items:center;gap:.6rem;flex-wrap:wrap;margin:0 0 1rem}
+.bi-anos{display:flex;gap:.35rem;flex-wrap:wrap}
+.bi-anos .btn,.bi-ver-periodo{font-size:.82rem;padding:.42rem .8rem}
+.bi-anos .btn.atual{background:var(--accent);color:#fff;border-color:var(--accent)}
+.bi-ver-periodo{min-width:8.5rem}

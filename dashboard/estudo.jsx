@@ -100,9 +100,18 @@ export function PainelEstudo({ tipo, estudo, subtela }) {
     if (tipo === 'mac' && (chave === 'unidades' || chave === 'tipoUnidade')) sincronizados[chave] = proximo;
     return { ...f, [chave]: proximo };
   });
+  // Filtro cruzado (clique nos gráficos): clique simples seleciona só o item (ou desfaz, se já era o único); Ctrl/Cmd soma ou retira da seleção.
+  const cruzar = (chave, id, { multiplo } = {}) => setFiltros(f => {
+    const atual = f[chave] || [];
+    const proximo = multiplo ? (atual.includes(id) ? atual.filter(x => x !== id) : [...atual, id]) : atual.length === 1 && atual[0] === id ? [] : [id];
+    return { ...f, [chave]: proximo };
+  });
   const limpar = () => { setFiltros(f => ({ ...cfg.inicial, ...padroes(tipo, pagina, opcoes) })); sincronizados.unidades = []; sincronizados.tipoUnidade = []; abrirFiltros(false); };
   const opcoesDe = c => opcoes[c[3] || c[0]] || [];
-  const ativos = campos.flatMap(c => filtros[c[0]].map(id => ({ chave: c[0], id, unico: c[2] === 'unico', titulo: opcoesDe(c).find(x => x[0] === id)?.[1] || id })));
+  // Campos 'cruzado' vêm do clique nos gráficos: aparecem como filtro aplicado, mas não no painel de filtros. c[4] formata o texto do filtro.
+  const painel = campos.filter(c => c[2] !== 'cruzado');
+  const ativos = campos.flatMap(c => (filtros[c[0]] || []).map(id => ({ chave: c[0], id, unico: c[2] === 'unico',
+    titulo: (c[2] === 'cruzado' ? c[1] + ': ' : '') + (opcoesDe(c).find(x => x[0] === id)?.[1] || (c[4] ? c[4](id) : id)) })));
   const falha = <div role="alert">Falha ao abrir o painel: {erro} <button onClick={() => { setFonte(null); setResultado(null); setErro(''); repetir(v => v + 1); }}>Tentar novamente</button></div>;
   const dadosPaginaPronta = resultado && pronto === pagina;
 
@@ -111,19 +120,19 @@ export function PainelEstudo({ tipo, estudo, subtela }) {
   if (!fonte) return <article className="bi"><p role="status">{progresso}</p></article>;
   if (pagina === 'inicio') return <article className="bi">{dadosPaginaPronta ? <InicioMAC dados={resultado} estudo={estudo} paginas={listaPaginas('mac').filter(([r]) => r !== 'inicio')}/> : <p role="status">Carregando…</p>}</article>;
   const [titulo, Pagina, , , fontes] = entrada;
-  const props = { dados: resultado, filtros, setFiltros, mudar, opcoes, estudo, paginas: todasPaginas(tipo) };
+  const props = { dados: resultado, filtros, setFiltros, mudar, cruzar, opcoes, estudo, paginas: todasPaginas(tipo) };
   return <article className="bi">
     <div className="bi-heading">
       <div><div className="eyebrow">{def.rotulo} · {titulo}</div><h1>{titulo}</h1><p>{estudo.titulo} · {estudo.uf}</p></div>
       <div className="bi-links">
     {campos.length > 0 && <div className="bi-controles" ref={controles}>
-      <button className="bi-abrir-filtros btn" aria-label={filtrosAbertos ? 'Fechar filtros' : 'Abrir filtros'} title="Filtros" aria-expanded={filtrosAbertos} aria-controls="filtros-do-painel" onClick={() => abrirFiltros(a => !a)}>
-        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5h16l-6.5 7.5V19l-3 1v-7.5L4 5Z"/></svg></button>
+      {painel.length > 0 && <button className="bi-abrir-filtros btn" aria-label={filtrosAbertos ? 'Fechar filtros' : 'Abrir filtros'} title="Filtros" aria-expanded={filtrosAbertos} aria-controls="filtros-do-painel" onClick={() => abrirFiltros(a => !a)}>
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5h16l-6.5 7.5V19l-3 1v-7.5L4 5Z"/></svg></button>}
       {ativos.length > 0 && <div className="bi-chips">{ativos.map(x => <button key={x.chave + x.id} aria-label={'Remover filtro ' + x.titulo} onClick={() => mudar(x.chave, x.id, x.unico)}>{x.titulo} ×</button>)}
         <button className="bi-limpar" onClick={limpar}>Remover filtros</button></div>}
       {filtrosAbertos && <aside className="bi-filtros" id="filtros-do-painel" aria-label="Filtros">
         <div className="bi-filtros-cabecalho"><h2>Filtros</h2><button aria-label="Fechar filtros" onClick={() => abrirFiltros(false)}>×</button></div>
-        {campos.map(c => <div className="bi-campo" key={c[0]}><span>{c[1]}</span>
+        {painel.map(c => <div className="bi-campo" key={c[0]}><span>{c[1]}</span>
           <Menu titulo={filtros[c[0]].length ? (c[2] === 'unico' ? opcoesDe(c).find(x => x[0] === filtros[c[0]][0])?.[1] ?? filtros[c[0]][0] : filtros[c[0]].length + ' selecionado(s)') : 'Todos'}>
             {opcoesDe(c).map(([id, texto]) => <label key={id}><input type={c[2] === 'unico' ? 'radio' : 'checkbox'} name={c[0]} checked={filtros[c[0]].includes(id)}
               onChange={() => mudar(c[0], id, c[2] === 'unico')} onClick={() => { if (c[2] === 'unico' && filtros[c[0]].includes(id)) mudar(c[0], id, true); }}/>{texto}</label>)}

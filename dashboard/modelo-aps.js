@@ -23,7 +23,11 @@ export const OPCIONAIS_APS = {
 // Códigos em fato_parametro usados pela Produtividade: horas por dia de um vínculo de 40 h e atendimentos esperados por hora.
 export const PARAMETROS_PRODUTIVIDADE = { horasDia: 'APS_HORAS_DIA_VINCULO', atendimentosHora: 'APS_ATENDIMENTOS_POR_HORA' };
 
-export const inicialAPS = { unidades: [], tipoUnidade: [], financiamento: [], tipoEquipe: [], catInd: [], catOdo: [], tipoEquipeProd: [], categoriaProd: [] };
+export const inicialAPS = { unidades: [], tipoUnidade: [], financiamento: [], tipoEquipe: [], catInd: [], catOdo: [], tipoEquipeProd: [], categoriaProd: [],
+  // Filtros cruzados (clique nos gráficos).
+  competenciaSel: [], coberturaSel: [], situacaoSel: [], fragSel: [], estabSel: [], cboSel: [], grupoSel: [], procSel: [], finSel: [] };
+// Retira filtros cruzados: o gráfico de origem continua com todas as categorias (a escolhida fica em evidência).
+const sem = (f, ...chaves) => ({ ...f, ...Object.fromEntries(chaves.map(k => [k, []])) });
 
 const L = {
   amb: `p.modelo = 'ATENDIMENTO_INDIVIDUAL' AND p.medida = 'QTD_ATENDIMENTOS' AND p.dimensao = 'categoriaProfissional'`,
@@ -36,11 +40,15 @@ const selecao = f => [['e.nome_fantasia', f.unidades], ['e.tipo_unidade_desc', f
 // Rankings densos: posição ≤ n por valor decrescente (ou crescente), ignorando valores vazios.
 const topo = (sql, n, sentido = 'DESC') => `SELECT * FROM (SELECT *, DENSE_RANK() OVER (ORDER BY valor ${sentido}) AS posicao FROM (${sql})) WHERE posicao <= ${n} ORDER BY valor ${sentido}, nome`;
 
-const cobertura = [
-  consulta(`SELECT nome AS id, nome, MAX(percentual_exibido) AS valor FROM fato_aps_cobertura_oficial
-    WHERE competencia = (SELECT MAX(competencia) FROM fato_aps_cobertura_oficial) GROUP BY nome ORDER BY valor DESC NULLS LAST, nome`),
-  consulta(`SELECT mes AS nome, nome AS serie, MAX(percentual_exibido) AS valor FROM fato_aps_cobertura_oficial GROUP BY mes, nome ORDER BY MIN(ordem), nome`)
-];
+const cobertura = f => {
+  const w = onde([], ['nome', f.coberturaSel]);
+  return [
+    consulta(`SELECT nome AS id, nome, MAX(percentual_exibido) AS valor FROM fato_aps_cobertura_oficial
+      WHERE competencia = (SELECT MAX(competencia) FROM fato_aps_cobertura_oficial) GROUP BY nome ORDER BY valor DESC NULLS LAST, nome`),
+    // Evolução: só os tipos de cobertura clicados no gráfico do último mês.
+    consulta(`SELECT mes AS nome, nome AS serie, MAX(percentual_exibido) AS valor FROM fato_aps_cobertura_oficial${w.sql} GROUP BY mes, nome ORDER BY MIN(ordem), nome`, w.valores)
+  ];
+};
 const populacao = `(SELECT SUM(populacao) FROM fato_populacao WHERE ano = (SELECT MAX(ano) FROM fato_populacao))`;
 const indicador = codigo => `(SELECT MAX(valor) FROM fato_indicador WHERE codigo = '${codigo}')`;
 const periodo = consulta(`SELECT
@@ -54,17 +62,20 @@ const porMesAPS = condicao => consulta(`SELECT c.rotulo AS nome, COALESCE(SUM(p.
   FROM dim_competencia_APS c LEFT JOIN fato_aps_producao p ON p.competencia = c.competencia AND ${condicao}
   GROUP BY c.competencia, c.rotulo, c.ordem ORDER BY c.ordem`);
 export const consultasAPS = {
-  visao: () => ({
+  visao: f => ({
     cartoes: consulta(`SELECT ${populacao} AS populacao, (SELECT COUNT(*) FROM dim_estabelecimento WHERE no_escopo) AS estabelecimentos,
       (SELECT COUNT(DISTINCT v.profissional) FROM fato_cnes_vinculo v JOIN dim_estabelecimento e ON e.co_unidade = v.co_unidade WHERE e.no_escopo AND v.vinculo_sus) AS profissionais_sus,
       ${indicador('MAC_TETO_ANUAL')} AS teto`),
-    cobertura: cobertura[0], coberturaMes: cobertura[1],
-    situacao: consulta(`SELECT COALESCE(situacao_escopo, '(Em branco)') AS nome, COUNT(*) AS valor FROM dim_estabelecimento GROUP BY 1 ORDER BY 2 DESC, 1`),
-    fragilidades: consulta(`SELECT COALESCE(fragilidade, '(Em branco)') AS nome, COUNT(*) AS valor FROM fato_fragilidade_cnes GROUP BY 1 ORDER BY 2 DESC, 1`),
+    cobertura: cobertura(f)[0], coberturaMes: cobertura(f)[1],
+    // Situação × fragilidade: ligadas pelo CNES do estabelecimento.
+    situacao: (w => consulta(`SELECT COALESCE(situacao_escopo, '(Em branco)') AS nome, COUNT(*) AS valor FROM dim_estabelecimento${w.sql} GROUP BY 1 ORDER BY 2 DESC, 1`, w.valores))(
+      onde([], ['cnes IN (SELECT cnes FROM fato_fragilidade_cnes WHERE fragilidade', f.fragSel, ')'])),
+    fragilidades: (w => consulta(`SELECT COALESCE(fragilidade, '(Em branco)') AS nome, COUNT(*) AS valor FROM fato_fragilidade_cnes${w.sql} GROUP BY 1 ORDER BY 2 DESC, 1`, w.valores))(
+      onde([], ["cnes IN (SELECT cnes FROM dim_estabelecimento WHERE COALESCE(situacao_escopo, '(Em branco)')", f.situacaoSel, ')'])),
     atendimentos: porMesAPS(L.amb), periodo
   }),
-  cobertura: () => ({
-    cobertura: cobertura[0], coberturaMes: cobertura[1],
+  cobertura: f => ({
+    cobertura: cobertura(f)[0], coberturaMes: cobertura(f)[1],
     semFinanciamento: consulta(`SELECT COALESCE(componente, '(Em branco)') AS nome, SUM(sem_financiamento) AS valor FROM fato_equipe_sem_financiamento GROUP BY 1 ORDER BY 2 DESC NULLS LAST, 1`),
     // Credenciadas/homologadas/pagas da última parcela; vazias quando a soma é ≤ 0. Categoria sem nenhum valor some.
     equipes: consulta(`SELECT COALESCE(componente, '(Em branco)') AS nome,
@@ -85,13 +96,19 @@ export const consultasAPS = {
       GROUP BY 1 HAVING SUM(repasse_efetivo) IS NOT NULL ORDER BY 2 DESC, 1`),
     repasseParcela: consulta(`SELECT parcela_rotulo AS nome, SUM(repasse_efetivo) + SUM(implantacao) AS valor FROM fato_aps_plano GROUP BY parcela, parcela_rotulo ORDER BY parcela`)
   }),
-  rede: f => {
-    const w = onde(['e.no_escopo'], ...selecao(f));
-    const base = `FROM fato_cnes_vinculo v JOIN dim_estabelecimento e ON e.co_unidade = v.co_unidade LEFT JOIN dim_cbo c ON c.cbo = v.cbo${w.sql}`;
-    const porOcupacao = `SELECT c.descricao AS nome, MIN(v.cbo) AS codigo, COUNT(DISTINCT v.profissional) AS cad,
-      COUNT(DISTINCT v.profissional) FILTER (WHERE v.vinculo_sus) AS sus, SUM(v.ch_sus) FILTER (WHERE v.vinculo_sus) AS ch ${base} GROUP BY c.descricao`;
-    const vezes = n => Array.from({ length: n }, () => w.valores).flat();
-    const eqw = onde(['e.no_escopo', 'q.ativa'], ...selecao(f));
+  rede: f0 => {
+    // Filtros cruzados: ocupação (CBO) e estabelecimento clicados nos rankings.
+    const cruz = f => [["v.cbo IN (SELECT cbo FROM dim_cbo WHERE COALESCE(descricao, '(Em branco)')", f.cboSel, ')'], ['e.nome_fantasia', f.estabSel]];
+    const W = (fixas, f = f0) => onde(fixas, ...selecao(f), ...cruz(f));
+    const w = W(['e.no_escopo']), wOcup = W(['e.no_escopo'], sem(f0, 'cboSel'));
+    const ocupacao = wx => `SELECT c.descricao AS nome, MIN(v.cbo) AS codigo, COUNT(DISTINCT v.profissional) AS cad,
+      COUNT(DISTINCT v.profissional) FILTER (WHERE v.vinculo_sus) AS sus, SUM(v.ch_sus) FILTER (WHERE v.vinculo_sus) AS ch
+      FROM fato_cnes_vinculo v JOIN dim_estabelecimento e ON e.co_unidade = v.co_unidade LEFT JOIN dim_cbo c ON c.cbo = v.cbo${wx.sql} GROUP BY c.descricao`;
+    const porOcupacao = ocupacao(wOcup), noContexto = ocupacao(w);
+    const vezes = (n, wx = wOcup) => Array.from({ length: n }, () => wx.valores).flat();
+    const eqw = onde(['e.no_escopo', 'q.ativa'], ...selecao(f0), ['e.nome_fantasia', f0.estabSel]);
+    const wEstab = W(['e.no_escopo', 'v.vinculo_sus'], sem(f0, 'estabSel'));
+    const f = f0;
     return {
       cartoes: consulta(`SELECT COUNT(DISTINCT v.profissional) AS cadastrados, COUNT(DISTINCT v.profissional) FILTER (WHERE v.vinculo_sus) AS sus,
         SUM(v.ch_sus) FILTER (WHERE v.vinculo_sus) AS ch FROM fato_cnes_vinculo v JOIN dim_estabelecimento e ON e.co_unidade = v.co_unidade${w.sql}`, w.valores),
@@ -102,41 +119,42 @@ export const consultasAPS = {
           SELECT COALESCE(nome, '(Em branco)') AS nome, codigo, 100.0 * sus / cad AS valor, sus::DOUBLE / cad - cad / 1e9 AS escore FROM (${porOcupacao}) WHERE cad >= 5 AND sus > 0))
         WHERE posicao <= 5 ORDER BY escore, nome`, vezes(1)),
       estabelecimentos: consulta(topo(`SELECT COALESCE(e.nome_fantasia, '(Em branco)') AS nome, MIN(e.cnes) AS codigo, COUNT(DISTINCT v.profissional) AS valor
-        FROM fato_cnes_vinculo v JOIN dim_estabelecimento e ON e.co_unidade = v.co_unidade${onde(['e.no_escopo', 'v.vinculo_sus'], ...selecao(f)).sql}
-        GROUP BY e.nome_fantasia`, 10), onde(['e.no_escopo', 'v.vinculo_sus'], ...selecao(f)).valores),
+        FROM fato_cnes_vinculo v JOIN dim_estabelecimento e ON e.co_unidade = v.co_unidade LEFT JOIN dim_cbo c ON c.cbo = v.cbo${wEstab.sql}
+        GROUP BY e.nome_fantasia`, 10), wEstab.valores),
       equipes: consulta(`SELECT COALESCE(q.tipo_equipe_nome, '(Em branco)') AS nome, COUNT(*) AS valor
         FROM fato_cnes_equipe q JOIN dim_estabelecimento e ON e.co_unidade = q.co_unidade${eqw.sql} GROUP BY 1 ORDER BY 2 DESC, 1`, eqw.valores),
       // Empate no primeiro lugar: TOPN devolve todos e MAXX escolhe o maior nome.
-      maisSus: consulta(`SELECT MAX(nome) AS nome FROM (SELECT nome, sus FROM (${porOcupacao}) WHERE sus > 0) WHERE sus = (SELECT MAX(sus) FROM (${porOcupacao}))`, vezes(2)),
-      maisCh: consulta(`SELECT MAX(nome) AS nome FROM (SELECT nome, ch FROM (${porOcupacao}) WHERE ch > 0) WHERE ch = (SELECT MAX(ch) FROM (${porOcupacao}))`, vezes(2))
+      maisSus: consulta(`SELECT MAX(nome) AS nome FROM (SELECT nome, sus FROM (${noContexto}) WHERE sus > 0) WHERE sus = (SELECT MAX(sus) FROM (${noContexto}))`, vezes(2, w)),
+      maisCh: consulta(`SELECT MAX(nome) AS nome FROM (SELECT nome, ch FROM (${noContexto}) WHERE ch > 0) WHERE ch = (SELECT MAX(ch) FROM (${noContexto}))`, vezes(2, w))
     };
   },
   producao: f => {
     const wTipo = f.tipoEquipe;
-    const sisab = onde(['s.ficha = \'todas\'', 'e.no_escopo']);
+    // Mês clicado (competenciaSel): filtra cartões e totais; as séries mensais mostram todos os meses com o escolhido em evidência.
+    const sisab = onde(['s.ficha = \'todas\'', 'e.no_escopo']), sisabMes = onde(['s.ficha = \'todas\'', 'e.no_escopo'], ['s.competencia', f.competenciaSel]);
     const soma = (condicao, filtros) => {
-      const w = onde([condicao], ['p.tipo_equipe', wTipo], ...filtros);
+      const w = onde([condicao], ['p.tipo_equipe', wTipo], ['p.competencia', f.competenciaSel], ...filtros);
       return { sql: `(SELECT SUM(p.valor) FROM fato_aps_producao p${w.sql})`, valores: w.valores };
     };
     const a = soma(L.amb, [['p.categoria', f.catInd]]), o = soma(L.odo, [['p.categoria', f.catOdo]]), pr = soma(L.proc, []), vi = soma(L.vis, []);
     const porMes = (condicao, filtros) => {
       const w = onde([condicao], ['p.tipo_equipe', wTipo], ...filtros);
-      return consulta(`SELECT c.rotulo AS nome, COALESCE(SUM(p.valor), 0) AS valor FROM dim_competencia_APS c
+      return consulta(`SELECT c.competencia AS id, c.rotulo AS nome, COALESCE(SUM(p.valor), 0) AS valor FROM dim_competencia_APS c
         LEFT JOIN (SELECT * FROM fato_aps_producao p${w.sql}) p ON p.competencia = c.competencia GROUP BY c.competencia, c.rotulo, c.ordem ORDER BY c.ordem`, w.valores);
     };
     const serieCat = onde([L.amb], ['p.tipo_equipe', wTipo], ['p.categoria', f.catInd]);
     return {
       cartoes: consulta(`SELECT COALESCE(${a.sql}, 0) AS individuais, COALESCE(${o.sql}, 0) AS odontologicos, ${pr.sql} AS procedimentos, COALESCE(${vi.sql}, 0) AS visitas`,
         [...a.valores, ...o.valores, ...pr.valores, ...vi.valores]),
-      individuais: consulta(`SELECT c.rotulo AS nome, p.categoria AS serie, SUM(p.valor) AS valor FROM fato_aps_producao p
+      individuais: consulta(`SELECT c.competencia AS id, c.rotulo AS nome, p.categoria AS serie, SUM(p.valor) AS valor FROM fato_aps_producao p
         JOIN dim_competencia_APS c ON c.competencia = p.competencia${serieCat.sql} GROUP BY c.competencia, c.rotulo, c.ordem, p.categoria
         HAVING SUM(p.valor) > 0 ORDER BY c.ordem, p.categoria`, serieCat.valores),
       visitas: porMes(L.vis, []), odontologicos: porMes(L.odo, [['p.categoria', f.catOdo]]),
-      sisab: consulta(`SELECT c.rotulo AS nome, COALESCE(s.validacao_grupo, '(Em branco)') AS serie, SUM(s.total) AS valor FROM fato_sisab_validacao s
+      sisab: consulta(`SELECT c.competencia AS id, c.rotulo AS nome, COALESCE(s.validacao_grupo, '(Em branco)') AS serie, SUM(s.total) AS valor FROM fato_sisab_validacao s
         JOIN dim_competencia_APS c ON c.competencia = s.competencia JOIN dim_estabelecimento e ON e.cnes = s.cnes${sisab.sql}
-        GROUP BY c.competencia, c.rotulo, c.ordem, 2 HAVING SUM(s.total) IS NOT NULL ORDER BY c.ordem, 2`),
+        GROUP BY c.competencia, c.rotulo, c.ordem, 3 HAVING SUM(s.total) IS NOT NULL ORDER BY c.ordem, 3`),
       sisabTotais: consulta(`SELECT SUM(s.total) AS enviados, SUM(s.total) FILTER (WHERE s.validacao_grupo = 'Aprovado') AS aprovados
-        FROM fato_sisab_validacao s JOIN dim_estabelecimento e ON e.cnes = s.cnes${sisab.sql}`)
+        FROM fato_sisab_validacao s JOIN dim_estabelecimento e ON e.cnes = s.cnes${sisabMes.sql}`, sisabMes.valores)
     };
   },
   produtividade: f => {
@@ -150,20 +168,26 @@ export const consultasAPS = {
       parametros: consulta(`SELECT codigo, valor FROM fato_parametro`)
     };
   },
-  procedimentos: () => ({
-    cartoes: consulta(`SELECT SUM(quantidade) AS registrados, COUNT(DISTINCT procedimento) FILTER (WHERE com_codigo) AS distintos,
-      SUM(quantidade) FILTER (WHERE com_codigo) AS com_codigo, ${populacao} AS populacao FROM fato_aps_sigtap`),
-    hierarquia: consulta(`SELECT COALESCE(d.grupo_desc, '(Em branco)') AS grupo, COALESCE(d.subgrupo_desc, '(Em branco)') AS subgrupo,
-      COALESCE(d.descricao, '(Em branco)') AS procedimento, MIN(s.procedimento) AS codigo, SUM(s.quantidade) AS valor
-      FROM fato_aps_sigtap s LEFT JOIN dim_procedimento d ON d.procedimento = s.procedimento GROUP BY 1, 2, 3`),
-    porMes: consulta(`SELECT c.rotulo AS nome, COALESCE(d.grupo_desc, '(Em branco)') AS serie, SUM(s.quantidade) AS valor FROM fato_aps_sigtap s
-      JOIN dim_competencia_APS c ON c.competencia = s.competencia LEFT JOIN dim_procedimento d ON d.procedimento = s.procedimento
-      GROUP BY c.competencia, c.rotulo, c.ordem, 2 ORDER BY c.ordem, 2`),
-    topo: consulta(topo(`SELECT COALESCE(d.descricao, '(Em branco)') AS nome, MIN(s.procedimento) AS codigo, SUM(s.quantidade) AS valor FROM fato_aps_sigtap s
-      LEFT JOIN dim_procedimento d ON d.procedimento = s.procedimento WHERE s.com_codigo GROUP BY d.descricao`, 15)),
-    distintosMes: consulta(`SELECT c.rotulo AS nome, COUNT(DISTINCT s.procedimento) AS valor FROM fato_aps_sigtap s JOIN dim_competencia_APS c ON c.competencia = s.competencia
-      WHERE s.com_codigo GROUP BY c.competencia, c.rotulo, c.ordem ORDER BY c.ordem`)
-  }),
+  procedimentos: f => {
+    // Filtros cruzados: mês (séries mensais) e procedimento (ranking e hierarquia).
+    const W = (fixas, g = f) => onde(fixas, ['s.competencia', g.competenciaSel], ['s.procedimento IN (SELECT procedimento FROM dim_procedimento WHERE COALESCE(descricao, \'(Em branco)\')', g.procSel, ')']);
+    const w = W([]), wMes = W([], sem(f, 'competenciaSel')), wProc = W([], sem(f, 'procSel'));
+    const wTopo = W(['s.com_codigo'], sem(f, 'procSel')), wDistintos = W(['s.com_codigo'], sem(f, 'competenciaSel'));
+    return {
+      cartoes: consulta(`SELECT SUM(quantidade) AS registrados, COUNT(DISTINCT procedimento) FILTER (WHERE com_codigo) AS distintos,
+        SUM(quantidade) FILTER (WHERE com_codigo) AS com_codigo, ${populacao} AS populacao FROM fato_aps_sigtap s${w.sql}`, w.valores),
+      hierarquia: consulta(`SELECT COALESCE(d.grupo_desc, '(Em branco)') AS grupo, COALESCE(d.subgrupo_desc, '(Em branco)') AS subgrupo,
+        COALESCE(d.descricao, '(Em branco)') AS procedimento, MIN(s.procedimento) AS codigo, SUM(s.quantidade) AS valor
+        FROM fato_aps_sigtap s LEFT JOIN dim_procedimento d ON d.procedimento = s.procedimento${wProc.sql} GROUP BY 1, 2, 3`, wProc.valores),
+      porMes: consulta(`SELECT c.competencia AS id, c.rotulo AS nome, COALESCE(d.grupo_desc, '(Em branco)') AS serie, SUM(s.quantidade) AS valor FROM fato_aps_sigtap s
+        JOIN dim_competencia_APS c ON c.competencia = s.competencia LEFT JOIN dim_procedimento d ON d.procedimento = s.procedimento${wMes.sql}
+        GROUP BY c.competencia, c.rotulo, c.ordem, 3 ORDER BY c.ordem, 3`, wMes.valores),
+      topo: consulta(topo(`SELECT COALESCE(d.descricao, '(Em branco)') AS nome, MIN(s.procedimento) AS codigo, SUM(s.quantidade) AS valor FROM fato_aps_sigtap s
+        LEFT JOIN dim_procedimento d ON d.procedimento = s.procedimento${wTopo.sql} GROUP BY d.descricao`, 15), wTopo.valores),
+      distintosMes: consulta(`SELECT c.competencia AS id, c.rotulo AS nome, COUNT(DISTINCT s.procedimento) AS valor FROM fato_aps_sigtap s JOIN dim_competencia_APS c ON c.competencia = s.competencia
+        ${wDistintos.sql} GROUP BY c.competencia, c.rotulo, c.ordem ORDER BY c.ordem`, wDistintos.valores)
+    };
+  },
   vinculo: () => {
     const classificacao = componente => consulta(`SELECT rotulo AS nome, classificacao AS serie, SUM(equipes) AS valor FROM fato_aps_classificacao
       WHERE componente = '${componente}' GROUP BY rotulo, ordem, classificacao, ordem_classificacao HAVING SUM(equipes) IS NOT NULL ORDER BY ordem, ordem_classificacao`);
@@ -180,26 +204,31 @@ export const consultasAPS = {
     };
   },
   ambulatorial: f => {
-    const w = onde(['e.no_escopo'], ...selecao(f), ['fin.descricao', f.financiamento]);
+    // Filtros cruzados: mês, fonte de financiamento, grupo, procedimento e ocupação (CBO). Cada gráfico ignora o próprio.
+    const W = (g = f) => onde(['e.no_escopo'], ...selecao(g), ['fin.descricao', g.financiamento], ['t.competencia', g.competenciaSel], ['COALESCE(fin.descricao, \'(Em branco)\')', g.finSel],
+      ['t.procedimento IN (SELECT procedimento FROM dim_procedimento WHERE COALESCE(grupo_desc, \'(Em branco)\')', g.grupoSel, ')'],
+      ['t.procedimento IN (SELECT procedimento FROM dim_procedimento WHERE COALESCE(descricao, \'(Em branco)\')', g.procSel, ')'],
+      ['t.cbo IN (SELECT cbo FROM dim_cbo WHERE COALESCE(descricao, \'(Em branco)\')', g.cboSel, ')']);
+    const w = W(), wMes = W(sem(f, 'competenciaSel')), wFin = W(sem(f, 'finSel')), wGrupo = W(sem(f, 'grupoSel')), wProc = W(sem(f, 'procSel')), wCbo = W(sem(f, 'cboSel'));
     const base = `FROM fato_sia_mensal t JOIN dim_estabelecimento e ON e.cnes = t.cnes LEFT JOIN dim_financiamento fin ON fin.codigo = t.tipo_financiamento`;
     // Filtro de financiamento por descrição exige a relação existir: linhas sem correspondência saem quando há seleção.
     const aprovado = 'NULLIF(GREATEST(SUM(t.valor_aprovado), 0), 0)';
-    const por = (coluna, juncao) => `SELECT COALESCE(${coluna}, '(Em branco)') AS nome, ${aprovado} AS valor ${base}${juncao}${w.sql} GROUP BY ${coluna}`;
+    const por = (coluna, juncao, wx) => `SELECT COALESCE(${coluna}, '(Em branco)') AS nome, ${aprovado} AS valor ${base}${juncao}${wx.sql} GROUP BY ${coluna}`;
     const dp = ' LEFT JOIN dim_procedimento d ON d.procedimento = t.procedimento';
     const dc = ' LEFT JOIN dim_cbo c ON c.cbo = t.cbo';
-    const ocupacoes = `SELECT COALESCE(c.descricao, '(Em branco)') AS nome, MIN(t.cbo) AS codigo, ${aprovado} AS valor, SUM(t.qtd_aprovada) AS qtd ${base}${dc}${w.sql} GROUP BY c.descricao`;
+    const ocupacoes = wx => `SELECT COALESCE(c.descricao, '(Em branco)') AS nome, MIN(t.cbo) AS codigo, ${aprovado} AS valor, SUM(t.qtd_aprovada) AS qtd ${base}${dc}${wx.sql} GROUP BY c.descricao`;
     return {
       cartoes: consulta(`SELECT ${aprovado} AS aprovado, SUM(t.valor_apresentado) AS apresentado, SUM(t.qtd_aprovada) AS quantidade ${base}${w.sql}`, w.valores),
-      porMes: consulta(`SELECT m.rotulo AS nome, ${aprovado} AS aprovado, NULLIF(GREATEST(SUM(t.valor_apresentado) - SUM(t.valor_aprovado), 0), 0) AS rejeitado
-        ${base} JOIN dim_competencia_SIA m ON m.competencia = t.competencia${w.sql} GROUP BY m.competencia, m.rotulo, m.ordem
-        HAVING ${aprovado} IS NOT NULL OR GREATEST(SUM(t.valor_apresentado) - SUM(t.valor_aprovado), 0) > 0 ORDER BY m.ordem`, w.valores),
-      financiamento: consulta(`SELECT * FROM (${por('fin.descricao', '')}) WHERE valor IS NOT NULL ORDER BY valor DESC, nome`, w.valores),
-      grupos: consulta(`SELECT * FROM (${por('d.grupo_desc', dp)}) WHERE valor IS NOT NULL ORDER BY valor DESC, nome`, w.valores),
-      procedimentos: consulta(topo(`SELECT COALESCE(d.descricao, '(Em branco)') AS nome, MIN(t.procedimento) AS codigo, ${aprovado} AS valor ${base}${dp}${w.sql} GROUP BY d.descricao`, 10), w.valores),
-      ocupacoes: consulta(topo(`SELECT nome, codigo, valor FROM (${ocupacoes}) WHERE valor IS NOT NULL`, 10), w.valores),
-      ocupacaoMais: consulta(`SELECT MAX(nome) AS nome FROM (${ocupacoes}) WHERE qtd = (SELECT MAX(qtd) FROM (${ocupacoes}))`, [...w.valores, ...w.valores]),
+      porMes: consulta(`SELECT m.competencia AS id, m.rotulo AS nome, ${aprovado} AS aprovado, NULLIF(GREATEST(SUM(t.valor_apresentado) - SUM(t.valor_aprovado), 0), 0) AS rejeitado
+        ${base} JOIN dim_competencia_SIA m ON m.competencia = t.competencia${wMes.sql} GROUP BY m.competencia, m.rotulo, m.ordem
+        HAVING ${aprovado} IS NOT NULL OR GREATEST(SUM(t.valor_apresentado) - SUM(t.valor_aprovado), 0) > 0 ORDER BY m.ordem`, wMes.valores),
+      financiamento: consulta(`SELECT * FROM (${por('fin.descricao', '', wFin)}) WHERE valor IS NOT NULL ORDER BY valor DESC, nome`, wFin.valores),
+      grupos: consulta(`SELECT * FROM (${por('d.grupo_desc', dp, wGrupo)}) WHERE valor IS NOT NULL ORDER BY valor DESC, nome`, wGrupo.valores),
+      procedimentos: consulta(topo(`SELECT COALESCE(d.descricao, '(Em branco)') AS nome, MIN(t.procedimento) AS codigo, ${aprovado} AS valor ${base}${dp}${wProc.sql} GROUP BY d.descricao`, 10), wProc.valores),
+      ocupacoes: consulta(topo(`SELECT nome, codigo, valor FROM (${ocupacoes(wCbo)}) WHERE valor IS NOT NULL`, 10), wCbo.valores),
+      ocupacaoMais: consulta(`SELECT MAX(nome) AS nome FROM (${ocupacoes(w)}) WHERE qtd = (SELECT MAX(qtd) FROM (${ocupacoes(w)}))`, [...w.valores, ...w.valores]),
       hierarquia: consulta(`SELECT COALESCE(d.grupo_desc, '(Em branco)') AS grupo, COALESCE(d.subgrupo_desc, '(Em branco)') AS subgrupo,
-        COALESCE(d.descricao, '(Em branco)') AS procedimento, MIN(t.procedimento) AS codigo, SUM(t.valor_aprovado) AS valor ${base}${dp}${w.sql} GROUP BY 1, 2, 3`, w.valores)
+        COALESCE(d.descricao, '(Em branco)') AS procedimento, MIN(t.procedimento) AS codigo, SUM(t.valor_aprovado) AS valor ${base}${dp}${wProc.sql} GROUP BY 1, 2, 3`, wProc.valores)
     };
   },
   mac: () => {
@@ -221,16 +250,21 @@ export const consultasAPS = {
         WHERE r.grupo_id = 14 AND NOT r.e_faec GROUP BY c.competencia, c.rotulo, c.ordem HAVING SUM(r.valor_liquido) IS NOT NULL ORDER BY c.ordem`)
     };
   },
-  fragilidades: () => ({
-    cartoes: consulta(`SELECT (SELECT COUNT(*) FROM fato_fragilidade_cnes) AS fragilidades, (SELECT COUNT(*) FROM fato_aps_suspensao) AS suspensoes, ${indicador('ACS_SEM_FINANCIAMENTO')} AS acs`),
-    lista: consulta(`SELECT f.fragilidade, e.nome_fantasia AS estabelecimento, f.evidencia FROM fato_fragilidade_cnes f LEFT JOIN dim_estabelecimento e ON e.cnes = f.cnes
-      ORDER BY f.fragilidade, e.nome_fantasia, f.evidencia`),
-    tipos: consulta(`SELECT COALESCE(fragilidade, '(Em branco)') AS nome, COUNT(*) AS valor FROM fato_fragilidade_cnes GROUP BY 1 ORDER BY 2 DESC, 1`),
-    suspensao: consulta(`SELECT COALESCE(motivo_resumo, '(Em branco)') AS nome, COALESCE(tempo, '(Em branco)') AS serie, COUNT(*) AS valor FROM fato_aps_suspensao
-      GROUP BY 1, 2, ordem_tempo ORDER BY ordem_tempo, 1`),
-    estabelecimentos: consulta(topo(`SELECT COALESCE(e.nome_fantasia, '(Em branco)') AS nome, CASE WHEN COUNT(DISTINCT f.cnes) = 1 THEN MIN(f.cnes) ELSE 'vários' END AS codigo, COUNT(*) AS valor
-      FROM fato_fragilidade_cnes f LEFT JOIN dim_estabelecimento e ON e.cnes = f.cnes GROUP BY e.nome_fantasia`, 10))
-  })
+  fragilidades: f => {
+    // Filtros cruzados: tipo de fragilidade e estabelecimento (rankings); a lista e o total seguem os dois.
+    const W = g => onde([], ['COALESCE(fr.fragilidade, \'(Em branco)\')', g.fragSel], ['COALESCE(e.nome_fantasia, \'(Em branco)\')', g.estabSel]);
+    const w = W(f), wTipo = W(sem(f, 'fragSel')), wEstab = W(sem(f, 'estabSel'));
+    const base = 'FROM fato_fragilidade_cnes fr LEFT JOIN dim_estabelecimento e ON e.cnes = fr.cnes';
+    return {
+      cartoes: consulta(`SELECT (SELECT COUNT(*) ${base}${w.sql}) AS fragilidades, (SELECT COUNT(*) FROM fato_aps_suspensao) AS suspensoes, ${indicador('ACS_SEM_FINANCIAMENTO')} AS acs`, w.valores),
+      lista: consulta(`SELECT fr.fragilidade, e.nome_fantasia AS estabelecimento, fr.evidencia ${base}${w.sql} ORDER BY fr.fragilidade, e.nome_fantasia, fr.evidencia`, w.valores),
+      tipos: consulta(`SELECT COALESCE(fr.fragilidade, '(Em branco)') AS nome, COUNT(*) AS valor ${base}${wTipo.sql} GROUP BY 1 ORDER BY 2 DESC, 1`, wTipo.valores),
+      suspensao: consulta(`SELECT COALESCE(motivo_resumo, '(Em branco)') AS nome, COALESCE(tempo, '(Em branco)') AS serie, COUNT(*) AS valor FROM fato_aps_suspensao
+        GROUP BY 1, 2, ordem_tempo ORDER BY ordem_tempo, 1`),
+      estabelecimentos: consulta(topo(`SELECT COALESCE(e.nome_fantasia, '(Em branco)') AS nome, CASE WHEN COUNT(DISTINCT fr.cnes) = 1 THEN MIN(fr.cnes) ELSE 'vários' END AS codigo, COUNT(*) AS valor
+        ${base}${wEstab.sql} GROUP BY e.nome_fantasia`, 10), wEstab.valores)
+    };
+  }
 };
 
 // Listas dos segmentadores: [id, texto].

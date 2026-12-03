@@ -244,6 +244,7 @@ function dadosDaMedida(linhas, medida, tipo, limite) {
 // Gráfico genérico de séries (colunas, linhas ou barras; agrupado, empilhado ou 100%). Itens: { nome (categoria), serie, valor }.
 function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
   const { forma = 'coluna', empilhado = false, eixo2 = [], unidade2 = '', rotulos = true, cor = {}, legenda = true } = cfg;
+  const destaque = new Set((cfg.destaque || []).map(String));
   const texto = cores.texto, SEP = '\u0000';
   const cats = [...new Set(itens.map(x => x.nome))];
   const series = [...new Set(itens.map(x => x.serie ?? ''))];
@@ -276,9 +277,13 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
       data: cats.map(c => {
         const v = valor.get(c + SEP + nome);
         if (v == null) return { name: c, value: null };
-        const ponto = { name: c, value: empilhado === '100' && !eixo2.includes(nome) ? (total(c) ? 100 * v / total(c) : null) : v };
+        // Seleção do filtro cruzado: o item escolhido fica em evidência e os demais esmaecem (como no Power BI).
+        const apagado = destaque.size > 0 && !destaque.has(String(c));
+        const realce = destaque.size === 0 ? {} : linha ? (apagado ? { opacity: .35 } : { borderColor: '#fff', borderWidth: 2 }) : apagado ? { opacity: .3 } : {};
+        const ponto = { name: c, value: empilhado === '100' && !eixo2.includes(nome) ? (total(c) ? 100 * v / total(c) : null) : v,
+          ...(destaque.size ? { itemStyle: realce, symbolSize: linha && !apagado ? 12 : undefined } : {}) };
         if (!empilhado || linha || topo.get(c) !== nome) return ponto;
-        return { ...ponto, itemStyle: { borderRadius: raio }, label: somaNoTopo && rotulos ? { show: true, position: horizontal ? 'right' : 'top', distance: 5, color: texto, fontSize: 11, fontWeight: 600,
+        return { ...ponto, itemStyle: { ...realce, borderRadius: raio }, label: somaNoTopo && rotulos ? { show: true, position: horizontal ? 'right' : 'top', distance: 5, color: texto, fontSize: 11, fontWeight: 600,
           formatter: () => breve(total(c), unidade) } : undefined };
       })
     };
@@ -309,7 +314,8 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
   };
 }
 
-export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, inicial = 'valor', limite, classe, selecionar, voltar, controle, unidadeFixa, alternavel = true, mensagemVazia, serie }) {
+// selecionar(item, { multiplo }) recebe o clique (filtro cruzado; multiplo = Ctrl/Cmd pressionado). selecionados: ids (ou nomes) em evidência.
+export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, inicial = 'valor', limite, classe, selecionar, selecionados, voltar, controle, unidadeFixa, alternavel = true, mensagemVazia, serie }) {
   const ref = useRef(null), atualizar = useRef(null), atual = useRef(null);
   const [medida, setMedida] = useState(inicial);
   const moeda = medida === 'valor';
@@ -319,7 +325,10 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
   const titulo = titulos[alternavel && moeda ? 1 : 0];
   const itens = useMemo(() => dadosDaMedida(linhas, medida, tipo, limite), [linhas, medida, tipo, limite]);
   const temDados = itens.some(item => item.valor != null);
-  atual.current = { itens, tipo, unidade, selecionar, serie };
+  const marcados = selecionados?.length ? new Set(selecionados.map(String)) : null;
+  const destaque = marcados ? [...new Set(itens.filter(x => marcados.has(String(x.id ?? x.nome)) || marcados.has(String(x.nome))).map(x => String(x.nome)))] : [];
+  const chaveDestaque = destaque.join(' ');
+  atual.current = { itens, tipo, unidade, selecionar, serie: destaque.length ? { ...serie, destaque } : serie, chaveDestaque };
 
   useEffect(() => {
     if (!temDados) return;
@@ -329,12 +338,12 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
     let frame, ultima;
     function desenhar() {
       frame = undefined;
-      const { tipo, itens, unidade, serie } = atual.current;
+      const { tipo, itens, unidade, serie, chaveDestaque } = atual.current;
       const w = dom.clientWidth, h = dom.clientHeight;
       if (!w || !h) return;
       const tema = document.documentElement.dataset.theme;
       const mudouDados = !ultima || ultima.itens !== itens;
-      if (!mudouDados && w === ultima.w && h === ultima.h && tema === ultima.tema && movimento.matches === ultima.reducao) return;
+      if (!mudouDados && chaveDestaque === ultima.chaveDestaque && w === ultima.w && h === ultima.h && tema === ultima.tema && movimento.matches === ultima.reducao) return;
       if (chart.getWidth() !== w || chart.getHeight() !== h) chart.resize({ width: w, height: h, silent: true });
       const estilo = getComputedStyle(dom);
       const cor = nome => estilo.getPropertyValue(nome).trim();
@@ -349,7 +358,7 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
         animationDuration: 850, animationEasing: 'cubicOut',
         animationDurationUpdate: 700, animationEasingUpdate: 'cubicInOut'
       }, { replaceMerge: ['series'] });
-      ultima = { itens, w, h, tema, reducao: movimento.matches };
+      ultima = { itens, w, h, tema, reducao: movimento.matches, chaveDestaque };
     }
     function agendar() {
       if (frame == null) frame = requestAnimationFrame(desenhar);
@@ -360,10 +369,24 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
     const tema = new MutationObserver(agendar);
     tema.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     movimento.addEventListener('change', agendar);
+    const multiplo = nativo => !!(nativo?.ctrlKey || nativo?.metaKey);
     chart.on('click', ev => {
       const { itens, tipo, selecionar } = atual.current;
-      const item = tipo === 'colunas' ? itens.find(x => x.mes === ev.name && x.nome === ev.seriesName) : tipo === 'serie' ? itens.find(x => String(x.nome) === String(ev.name) && (x.serie ?? '') === (ev.seriesName === 'Valor' ? '' : ev.seriesName)) : itens[ev.dataIndex];
-      if (item) selecionar?.(item);
+      if (tipo === 'serie') return; // tratado pelo clique na área do gráfico (categoria inteira)
+      const item = tipo === 'colunas' ? itens.find(x => x.mes === ev.name && x.nome === ev.seriesName) : itens[ev.dataIndex];
+      if (item) selecionar?.(item, { multiplo: multiplo(ev.event?.event) });
+    });
+    // Séries: o clique em qualquer ponto da faixa da categoria (coluna, barra ou mês da linha) seleciona a categoria.
+    chart.getZr().on('click', ev => {
+      const { itens, tipo, selecionar, serie } = atual.current;
+      if (tipo !== 'serie' || !selecionar) return;
+      const ponto = [ev.offsetX, ev.offsetY];
+      if (!chart.containPixel({ gridIndex: 0 }, ponto)) return;
+      const horizontal = serie?.forma === 'barra';
+      const indice = Math.round(chart.convertFromPixel({ gridIndex: 0 }, ponto)?.[horizontal ? 1 : 0]);
+      const nome = [...new Set(itens.map(x => x.nome))][indice];
+      const item = nome == null ? null : itens.find(x => String(x.nome) === String(nome));
+      if (item) selecionar(item, { multiplo: multiplo(ev.event) });
     });
     return () => {
       cancelAnimationFrame(frame);

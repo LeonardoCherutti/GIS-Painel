@@ -54,5 +54,23 @@ for (const [k, { sql }] of Object.entries(cfg.opcoes())) opc[k] = (await con.run
 const com = { ...cfg.inicial };
 for (const [k, v] of Object.entries(cfg.inicial)) if (Array.isArray(v)) com[k] = (opc[k] || []).slice(0, 1);
 for (const [pagina, fn] of Object.entries(cfg.consultas)) { await rodar(pagina, fn(cfg.inicial)); await rodar(pagina + '+filtros', fn(com)); }
+
+// Filtros cruzados (clique nos gráficos): cada chave recebe um valor tirado do próprio gráfico que a gera; todas as páginas rodam com ela.
+const AMOSTRA = {
+  mac: { periodoSel: ['ambulatorial', 'faturamento', x => x.mes], estabSel: ['internacoes', 'estabelecimentos', x => x.nome], procSel: ['internacoes', 'procedimentos', x => x.nome],
+    grupoSel: ['internacoes', 'grupos', x => x.nome], siaProcSel: ['ambulatorial', 'procedimentoHierarquia', x => x.n3], cboSel: ['ambulatorial', 'cboQtd', x => x.nome],
+    sexoSel: ['ambulatorial', 'sexo', x => x.nome], municipioSel: ['ambulatorial', 'origem', x => x.uf + '|' + x.municipio], spGrupoSel: ['hospitalar', 'grupos', x => x.nome],
+    spSubgrupoSel: ['hospitalar', 'subgrupos', x => x.nome], spProcSel: ['hospitalar', 'procedimentos', x => x.nome] },
+  aps: { competenciaSel: ['producao', 'individuais', x => x.id], coberturaSel: ['visao', 'cobertura', x => x.nome], situacaoSel: ['visao', 'situacao', x => x.nome],
+    fragSel: ['visao', 'fragilidades', x => x.nome], estabSel: ['rede', 'estabelecimentos', x => x.nome], cboSel: ['rede', 'ocupacoesSus', x => x.nome],
+    grupoSel: ['ambulatorial', 'grupos', x => x.nome], procSel: ['ambulatorial', 'procedimentos', x => x.nome], finSel: ['ambulatorial', 'financiamento', x => x.nome] }
+}[estudo] || {};
+for (const [chave, [pagina, consulta_, valor]] of Object.entries(AMOSTRA)) {
+  const { sql, parametros } = cfg.consultas[pagina](cfg.inicial)[consulta_];
+  const linha = (await con.runAndReadAll(sql, parametros)).getRowObjectsJson()[0];
+  if (!linha) { console.log(`aviso: sem dado para testar ${chave}`); continue; }
+  const filtros = { ...cfg.inicial, [chave]: [valor(linha)] };
+  for (const [p, fn] of Object.entries(cfg.consultas)) await rodar(`${p}+${chave}=${String(valor(linha)).slice(0, 30)}`, fn(filtros));
+}
 console.log(erros ? `\n${erros} consulta(s) com erro` : '\nTodas as consultas executaram.');
 process.exit(erros ? 1 : 0);

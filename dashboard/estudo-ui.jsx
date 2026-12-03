@@ -28,7 +28,8 @@ const por = (linhas, campo) => {
 
 // Barras com hierarquia e "descer um nível" (Grupo › Subgrupo › Procedimento, Tipo de unidade › Estabelecimento…).
 // linhas: objetos com os campos de `niveis` (texto) e medidas numéricas. medida(ag) → valor do nível; dica(ag) → linhas do tooltip.
-export function Hierarquia({ titulo, subtitulo, linhas, niveis, medida = ag => ag.valor, dica, unidade, ordem = 'desc', classe = 'bi-g-alto bi-full', mensagemVazia, permitirZero = false }) {
+// No último nível, o clique vira filtro cruzado: aoFolha(item, { multiplo }); idFolha(nome, trilha) dá o id do item; selecionados ficam em evidência.
+export function Hierarquia({ titulo, subtitulo, linhas, niveis, medida = ag => ag.valor, dica, unidade, ordem = 'desc', classe = 'bi-g-alto bi-full', mensagemVazia, permitirZero = false, aoFolha, idFolha, selecionados }) {
   const [trilha, definirTrilha] = useState([]);
   const nivel = Math.min(trilha.length, niveis.length - 1);
   const itens = useMemo(() => {
@@ -36,15 +37,17 @@ export function Hierarquia({ titulo, subtitulo, linhas, niveis, medida = ag => a
     trilha.forEach((nome, i) => { atuais = atuais.filter(l => l[niveis[i]] === nome); });
     const grupos = [...por(atuais, niveis[nivel])].map(([nome, ls]) => {
       const ag = agregar(ls), valor = medida(ag);
-      return { nome: String(nome), valor: valor == null || !Number.isFinite(valor) ? null : valor, dica: dica?.(ag, [...trilha, String(nome)]) };
+      const id = nivel === niveis.length - 1 && idFolha ? idFolha(String(nome), trilha) : String(nome);
+      return { id, nome: String(nome), valor: valor == null || !Number.isFinite(valor) ? null : valor, dica: dica?.(ag, [...trilha, String(nome)]) };
     }).filter(x => x.valor != null && (x.valor !== 0 || permitirZero));
     if (ordem === 'nome') return grupos.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
     const sinal = ordem === 'asc' ? 1 : -1;
     return grupos.sort((a, b) => sinal * (a.valor - b.valor) || a.nome.localeCompare(b.nome, 'pt-BR'));
   }, [linhas, trilha, niveis, nivel]);
   const caminho = trilha.length ? trilha.join(' › ') : '';
-  const descer = item => { if (nivel < niveis.length - 1) definirTrilha(t => [...t, item.nome]); };
-  return <Grafico titulos={[titulo]} subtitulo={[subtitulo, caminho].filter(Boolean).join(' · ') || (niveis.length > 1 ? 'Clique em uma barra para detalhar o próximo nível.' : '')}
+  const ultimo = nivel === niveis.length - 1;
+  const descer = (item, opcoes) => { if (!ultimo) definirTrilha(t => [...t, item.nome]); else aoFolha?.(item, opcoes); };
+  return <Grafico titulos={[titulo]} subtitulo={[subtitulo, caminho].filter(Boolean).join(' · ') || (niveis.length > 1 ? 'Clique em uma barra para detalhar o próximo nível.' : '')} selecionados={ultimo ? selecionados : undefined}
     tipo="serie" serie={{ forma: 'barra', legenda: false }} unidadeFixa={unidade} alternavel={false} classe={classe}
     itens={itens} selecionar={descer} voltar={trilha.length ? () => definirTrilha(t => t.slice(0, -1)) : undefined}
     mensagemVazia={mensagemVazia}/>;

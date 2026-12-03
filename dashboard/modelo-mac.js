@@ -38,8 +38,12 @@ export const rotuloMes = chave => { // 'YYYY-MM' → 'jan/2025'; 'YYYY' → '202
 export const inicialMAC = {
   unidades: [], tipoUnidade: [], ano: [], carater: [], leito: [], complexidade: [], resolutividade: [], tipoProducao: [], municipio: [], procedimento: [],
   anoFat: [], mesFat: [], anoSaida: [], mesSaida: [], anoA: [], anoB: [], unidadesA: [], tipoUnidadeA: [], unidadesB: [], tipoUnidadeB: [],
-  anoCmpt: [], mesAlta: [], erro: [], gran: 'mes', pagina: 1
+  anoCmpt: [], mesAlta: [], erro: [], gran: 'ano', pagina: 1,
+  // Filtros cruzados (clique nos gráficos).
+  periodoSel: [], estabSel: [], procSel: [], grupoSel: [], siaProcSel: [], cboSel: [], sexoSel: [], municipioSel: [], spGrupoSel: [], spSubgrupoSel: [], spProcSel: []
 };
+// Retira filtros cruzados de uma consulta: o gráfico que originou a seleção continua mostrando todas as categorias (com a escolhida em evidência).
+const sem = (f, chaves) => chaves.length ? { ...f, ...Object.fromEntries(chaves.map(k => [k, []])) } : f;
 
 // Construtor de WHERE com parâmetros.
 class Q {
@@ -51,6 +55,16 @@ class Q {
   get vazio() { return !this.t.length; }
 }
 const anos = lista => (lista || []).map(Number);
+const marcas = lista => lista.map(() => '?').join(',');
+// col IN (SELECT chave FROM tabela WHERE descricao IN (...)): filtro por descrição através da tabela de legenda.
+const porDescricao = (q, col, tabela, chave, descricao, lista) => lista?.length ? q.add(`${col} IN (SELECT ${chave} FROM ${tabela} WHERE ${descricao} IN (${marcas(lista)}))`, ...lista) : q;
+// Período clicado no eixo do tempo: 'AAAA' (visão anual) ou 'AAAA-MM' (visão mensal).
+function porPeriodo(q, col, lista) {
+  if (!lista?.length) return q;
+  const a = lista.filter(x => String(x).length === 4).map(Number), m = lista.filter(x => String(x).length > 4);
+  const termos = [...(a.length ? [`year(${col}) IN (${marcas(a)})`] : []), ...(m.length ? [`strftime(${col}, '%Y-%m') IN (${marcas(m)})`] : [])];
+  return q.add('(' + termos.join(' OR ') + ')', ...a, ...m);
+}
 
 // Estabelecimentos[CNES] → fato.
 function estab(q, col, f, unidades = f.unidades, tipo = f.tipoUnidade, tabela = 'estab') {
@@ -63,8 +77,8 @@ function estab(q, col, f, unidades = f.unidades, tipo = f.tipoUnidade, tabela = 
 const porProc = (q, col, f) => q.add(f.procedimento?.length ? `${col} IN (SELECT CódProc FROM proc WHERE DescProc IN (${f.procedimento.map(() => '?').join(',')}))` : null, ...(f.procedimento || []));
 
 // ✓ SIH (ou ✓ SIH_RJ) com os segmentadores relacionados. `opcoes`: ano → Calendario (ano da Competência); mes/anoSaida etc. tratados pelo chamador.
-function sih(f, { alias = 's', ano = f.ano, carater = true, extra } = {}) {
-  const q = new Q();
+function sih(f0, { alias = 's', ano = f0.ano, carater = true, extra, sem: tirar = [] } = {}) {
+  const f = sem(f0, tirar), q = new Q();
   estab(q, `${alias}.CNES`, f);
   if (ano?.length) q.em(`year(${alias}."Competência")`, anos(ano));
   if (carater) {
@@ -74,29 +88,44 @@ function sih(f, { alias = 's', ano = f.ano, carater = true, extra } = {}) {
     q.em(`${alias}.RESOLUTIVIDADE_CID`, f.resolutividade);
   }
   porProc(q, `${alias}.PROC_REA`, f);
+  porPeriodo(q, `${alias}."Competência"`, f.periodoSel);
+  porDescricao(q, `${alias}.CNES`, 'estab', 'CNES', 'Estabelecimento', f.estabSel);
+  porDescricao(q, `${alias}.PROC_REA`, 'proc', 'CódProc', 'DescProc', f.procSel);
+  porDescricao(q, `${alias}.GrupoProc`, 'grupo', 'CódGrupo', 'DescGrupo', f.grupoSel);
   extra?.(q);
   return q;
 }
 // ✓ SIH_SP: filtros próprios (CNES, ano) e, havendo filtro no SIH, as competências desse SIH (relação muitos-para-muitos por Competência).
-function sp(f, { ano = f.ano, comSih = true } = {}) {
-  const q = new Q();
+function sp(f0, { ano = f0.ano, comSih = true, sem: tirar = [] } = {}) {
+  const f = sem(f0, tirar), q = new Q();
   estab(q, 'p.SP_CNES', f);
   if (ano?.length) q.em('year(p."Competência")', anos(ano));
   if (f.procedimento?.length) q.add(`p.SP_ATOPROF IN (SELECT CódProc FROM proc WHERE DescProc IN (${f.procedimento.map(() => '?').join(',')}))`, ...f.procedimento);
+  porPeriodo(q, 'p."Competência"', f.periodoSel);
+  porDescricao(q, 'p.SP_CNES', 'estab', 'CNES', 'Estabelecimento', f.estabSel);
+  porDescricao(q, 'p.GrupoProc', 'grupo', 'CódGrupo', 'DescGrupo', f.spGrupoSel);
+  porDescricao(q, 'p.SubGrupoProc', 'subgrupo', 'CódSubGrupo', 'DescSubGrupo', f.spSubgrupoSel);
+  porDescricao(q, 'p.SP_ATOPROF', 'proc', 'CódProc', 'DescProc', f.spProcSel);
   if (comSih) {
-    const s = sih(f, { alias: 's2', ano });
+    const s = sih(f, { alias: 's2', ano, sem: ['periodoSel', 'estabSel'] });
     if (!s.vazio) q.add(`p."Competência" IN (SELECT "Competência" FROM sih s2${s.sql})`, ...s.v);
   }
   return q;
 }
 // ✓ SIA com os segmentadores relacionados (MVM não é filtrado pelo Calendario).
-function sia(f, { alias = 'a', ano = f.ano, tabela } = {}) {
-  const q = new Q();
+function sia(f0, { alias = 'a', ano = f0.ano, sem: tirar = [] } = {}) {
+  const f = sem(f0, tirar), q = new Q();
   estab(q, `${alias}.CODUNI`, f);
   if (ano?.length) q.em(`year(${alias}.MVM)`, anos(ano));
   if (f.tipoProducao?.length) q.add(`${alias}.CATEND IN (SELECT CATEND FROM carater_atend WHERE " Descrição" IN (${f.tipoProducao.map(() => '?').join(',')}))`, ...f.tipoProducao);
   if (f.municipio?.length) q.add(`TRY_CAST(${alias}.MUN_RESIDENCIA AS BIGINT) IN (SELECT CO_MUNICIPIO FROM mun_sia WHERE CO_SIGLA_ESTADO || '|' || NO_MUNICIPIO IN (${f.municipio.map(() => '?').join(',')}))`, ...f.municipio);
   porProc(q, `${alias}.PROC_ID`, f);
+  porPeriodo(q, `${alias}.MVM`, f.periodoSel);
+  porDescricao(q, `${alias}.CODUNI`, 'estab', 'CNES', 'Estabelecimento', f.estabSel);
+  porDescricao(q, `${alias}.PROC_ID`, 'sia_proc', 'CódProc', 'DescProc', f.siaProcSel);
+  porDescricao(q, `${alias}.CBOCOD`, 'legenda_cbo', 'CBOCOD', 'Desc_CBO', f.cboSel);
+  q.em(`COALESCE(${alias}.SEXO, '(Em branco)')`, f.sexoSel);
+  if (f.municipioSel?.length) q.add(`TRY_CAST(${alias}.MUN_RESIDENCIA AS BIGINT) IN (SELECT CO_MUNICIPIO FROM mun_sia WHERE CO_SIGLA_ESTADO || '|' || NO_MUNICIPIO IN (${marcas(f.municipioSel)}))`, ...f.municipioSel);
   return q;
 }
 function siaSih(f, ano = f.ano) {
@@ -162,38 +191,43 @@ export const consultasMAC = {
   },
 
   ambulatorial: f => {
-    const a = sia(f);
+    // Cada gráfico ignora o próprio filtro cruzado (continua mostrando todas as categorias, com a escolhida em evidência).
+    const A = (...tirar) => sia(f, { sem: tirar });
+    const a = A(), aTempo = A('periodoSel'), aSexo = A('sexoSel'), aOrigem = A('municipioSel'), aCbo = A('cboSel'), aProc = A('siaProcSel'), aEstab = A('estabSel');
     const filtroCartao = ` AND a.CódGrupoProc NOT IN ('07', '08') AND a.CódSubGrupProc NOT IN ('0102') AND a.PROC_ID < '0202000000'`;
     const chave = mesChave('a.MVM', f.gran);
-    const por = (campo, juncao, nome) => `SELECT ${campo} AS nome, SUM(a.QTDAPR) AS qtd, SUM(a.VALAPR) AS valor FROM sia a${juncao}${a.sql} GROUP BY ${campo}`;
+    const por = (campo, juncao, q) => `SELECT ${campo} AS nome, SUM(a.QTDAPR) AS qtd, SUM(a.VALAPR) AS valor FROM sia a${juncao}${q.sql} GROUP BY ${campo}`;
+    const cbo = ["COALESCE(c.Desc_CBO, '(Em branco)')", ' LEFT JOIN legenda_cbo c ON c.CBOCOD = a.CBOCOD', aCbo];
     return {
       cartoes: consulta(`SELECT (SELECT COUNT(a.QTDAPR) FROM sia a${a.sql || ' WHERE true'}${filtroCartao}) AS atendimentos,
         (SELECT SUM(a.QTDAPR) FROM sia a${a.sql}) AS procedimentos, (SELECT SUM(a.VALAPR) FROM sia a${a.sql}) AS valor`, [...a.v, ...a.v, ...a.v]),
       faturamento: consulta(`SELECT ${chave} AS mes, SUM(a.VALAPR) AS aprovado,
         CASE WHEN SUM(a.VALPRO) - SUM(a.VALAPR) > 0 THEN SUM(a.VALPRO) - SUM(a.VALAPR) END AS rejeitado, SUM(a.VALPRO) AS apresentado
-        FROM sia a${a.sql} GROUP BY 1 ORDER BY 1`, a.v),
+        FROM sia a${aTempo.sql} GROUP BY 1 ORDER BY 1`, aTempo.v),
       procedimentos: consulta(`SELECT ${chave} AS mes, SUM(a.QTDAPR) AS aprovado,
         CASE WHEN SUM(a.QTDPRO) - SUM(a.QTDAPR) > 0 THEN SUM(a.QTDPRO) - SUM(a.QTDAPR) END AS rejeitado, SUM(a.QTDPRO) AS apresentado
-        FROM sia a${a.sql} GROUP BY 1 ORDER BY 1`, a.v),
-      sexo: consulta(`SELECT COALESCE(a.SEXO, '(Em branco)') AS nome, SUM(a.QTDAPR) AS valor, SUM(a.VALAPR) AS faturamento FROM sia a${a.sql} GROUP BY 1 ORDER BY 2 DESC NULLS LAST, 1`, a.v),
+        FROM sia a${aTempo.sql} GROUP BY 1 ORDER BY 1`, aTempo.v),
+      sexo: consulta(`SELECT COALESCE(a.SEXO, '(Em branco)') AS nome, SUM(a.QTDAPR) AS valor, SUM(a.VALAPR) AS faturamento FROM sia a${aSexo.sql} GROUP BY 1 ORDER BY 2 DESC NULLS LAST, 1`, aSexo.v),
       origem: consulta(`SELECT m.CO_SIGLA_ESTADO AS uf, m.NO_MUNICIPIO AS municipio, SUM(a.QTDAPR) AS qtd, SUM(a.VALAPR) AS valor
-        FROM sia a JOIN mun_sia m ON m.CO_MUNICIPIO = TRY_CAST(a.MUN_RESIDENCIA AS BIGINT)${a.sql} GROUP BY 1, 2
-        HAVING SUM(a.QTDAPR) IS NOT NULL ORDER BY 3 DESC, 1, 2`, a.v),
-      cboQtd: consulta(`SELECT * FROM (${por('COALESCE(c.Desc_CBO, \'(Em branco)\')', ' LEFT JOIN legenda_cbo c ON c.CBOCOD = a.CBOCOD', 'cbo')}) WHERE qtd IS NOT NULL ORDER BY qtd DESC, nome`, a.v),
-      cboValor: consulta(`SELECT * FROM (${por('COALESCE(c.Desc_CBO, \'(Em branco)\')', ' LEFT JOIN legenda_cbo c ON c.CBOCOD = a.CBOCOD', 'cbo')}) WHERE valor IS NOT NULL ORDER BY valor DESC, nome`, a.v),
+        FROM sia a JOIN mun_sia m ON m.CO_MUNICIPIO = TRY_CAST(a.MUN_RESIDENCIA AS BIGINT)${aOrigem.sql} GROUP BY 1, 2
+        HAVING SUM(a.QTDAPR) IS NOT NULL ORDER BY 3 DESC, 1, 2`, aOrigem.v),
+      cboQtd: consulta(`SELECT * FROM (${por(...cbo)}) WHERE qtd IS NOT NULL ORDER BY qtd DESC, nome`, aCbo.v),
+      cboValor: consulta(`SELECT * FROM (${por(...cbo)}) WHERE valor IS NOT NULL ORDER BY valor DESC, nome`, aCbo.v),
       procedimentoHierarquia: consulta(`SELECT COALESCE(g.DescGrupo, '(Em branco)') AS n1, COALESCE(sg.DescSubGrupo, '(Em branco)') AS n2, COALESCE(p.DescProc, '(Em branco)') AS n3,
         SUM(a.QTDAPR) AS qtd, SUM(a.VALAPR) AS valor FROM sia a LEFT JOIN sia_grupo g ON g.CódGrupo = a.CódGrupoProc LEFT JOIN sia_subgrupo sg ON sg.CódSubGrupo = a.CódSubGrupProc
-        LEFT JOIN sia_proc p ON p.CódProc = a.PROC_ID${a.sql} GROUP BY 1, 2, 3`, a.v),
+        LEFT JOIN sia_proc p ON p.CódProc = a.PROC_ID${aProc.sql} GROUP BY 1, 2, 3`, aProc.v),
       estabelecimentoHierarquia: consulta(`SELECT COALESCE(e."Tipo de unidade", '(Em branco)') AS n1, COALESCE(e.Estabelecimento, '(Em branco)') AS n2, SUM(a.QTDAPR) AS qtd, SUM(a.VALAPR) AS valor
-        FROM sia a LEFT JOIN estab e ON e.CNES = a.CODUNI${a.sql} GROUP BY 1, 2`, a.v)
+        FROM sia a LEFT JOIN estab e ON e.CNES = a.CODUNI${aEstab.sql} GROUP BY 1, 2`, aEstab.v)
     };
   },
 
   internacoes: f => {
-    const s = sih(f), r = sih(f, { alias: 'r' }), p = sp(f);
+    // Séries no tempo ignoram o período clicado; cada ranking ignora o próprio filtro cruzado.
+    const s = sih(f, { sem: ['periodoSel'] }), r = sih(f, { alias: 'r', sem: ['periodoSel'] }), p = sp(f, { sem: ['periodoSel'] });
     const chave = col => mesChave(col, f.gran);
-    const sCartoes = sih(f), lq = estab(new Q(), 'l.CNES', f);
-    const flat = (n1, juncao) => `SELECT COALESCE(${n1}, '(Em branco)') AS nome, COUNT(DISTINCT s.N_AIH) AS qtd, SUM(s.VAL_TOT) AS valor, MIN(s.PROC_REA) AS codigo FROM sih s${juncao}${sCartoes.sql} GROUP BY ${n1}`;
+    const sCartoes = sih(f), sProc = sih(f, { sem: ['procSel'] }), sGrupo = sih(f, { sem: ['grupoSel'] }), sEstab = sih(f, { sem: ['estabSel'] });
+    const lq = porDescricao(estab(new Q(), 'l.CNES', f), 'l.CNES', 'estab', 'CNES', 'Estabelecimento', f.estabSel);
+    const flat = (n1, juncao, q) => `SELECT COALESCE(${n1}, '(Em branco)') AS nome, COUNT(DISTINCT s.N_AIH) AS qtd, SUM(s.VAL_TOT) AS valor, MIN(s.PROC_REA) AS codigo FROM sih s${juncao}${q.sql} GROUP BY ${n1}`;
     return {
       cartoes: consulta(`SELECT COUNT(DISTINCT s.N_AIH) AS aih, SUM(s.VAL_TOT) AS valor, SUM(s.VAL_SH) AS val_sh, SUM(s.VAL_SP) AS val_sp FROM sih s${sCartoes.sql}`, sCartoes.v),
       // Leitos SUS cadastrados no CNES (respeitando os estabelecimentos selecionados): base da taxa de ocupação.
@@ -202,30 +236,31 @@ export const consultasMAC = {
         FROM sih s${s.sql} GROUP BY 1 ORDER BY 1`, s.v),
       rejeitadas: consulta(`SELECT ${chave('r."Competência"')} AS mes, SUM(r.VAL_TOT) AS valor, COUNT(DISTINCT r.N_AIH) AS aih FROM sih_rj r${r.sql} GROUP BY 1 ORDER BY 1`, r.v),
       profissionais: consulta(`SELECT ${chave('p."Competência"')} AS mes, ${valorProfissional} AS valor FROM sih_sp p${p.sql} GROUP BY 1 ORDER BY 1`, p.v),
-      procedimentos: consulta(`SELECT * FROM (${flat('d.DescProc', ' LEFT JOIN proc d ON d.CódProc = s.PROC_REA')}) ORDER BY qtd DESC, nome`, sCartoes.v),
+      procedimentos: consulta(`SELECT * FROM (${flat('d.DescProc', ' LEFT JOIN proc d ON d.CódProc = s.PROC_REA', sProc)}) ORDER BY qtd DESC, nome`, sProc.v),
       subgrupoHierarquia: consulta(`SELECT COALESCE(sg.DescSubGrupo, '(Em branco)') AS n1, COALESCE(d.DescProc, '(Em branco)') AS n2, COUNT(DISTINCT s.N_AIH) AS qtd, SUM(s.VAL_TOT) AS valor
-        FROM sih s LEFT JOIN subgrupo sg ON sg.CódSubGrupo = s.SubGrupoProc LEFT JOIN proc d ON d.CódProc = s.PROC_REA${sCartoes.sql} GROUP BY 1, 2`, sCartoes.v),
+        FROM sih s LEFT JOIN subgrupo sg ON sg.CódSubGrupo = s.SubGrupoProc LEFT JOIN proc d ON d.CódProc = s.PROC_REA${sProc.sql} GROUP BY 1, 2`, sProc.v),
       grupos: consulta(`SELECT * FROM (SELECT COALESCE(g.DescGrupo, '(Em branco)') AS nome, COUNT(DISTINCT s.N_AIH) AS qtd, SUM(s.VAL_TOT) AS valor FROM sih s
-        LEFT JOIN grupo g ON g.CódGrupo = s.GrupoProc${sCartoes.sql} GROUP BY 1) ORDER BY qtd DESC, nome`, sCartoes.v),
+        LEFT JOIN grupo g ON g.CódGrupo = s.GrupoProc${sGrupo.sql} GROUP BY 1) ORDER BY qtd DESC, nome`, sGrupo.v),
       estabelecimentos: consulta(`SELECT * FROM (SELECT COALESCE(e.Estabelecimento, '(Em branco)') AS nome, COUNT(DISTINCT s.N_AIH) AS qtd, SUM(s.VAL_TOT) AS valor FROM sih s
-        LEFT JOIN estab e ON e.CNES = s.CNES${sCartoes.sql} GROUP BY 1) ORDER BY valor DESC NULLS LAST, nome`, sCartoes.v)
+        LEFT JOIN estab e ON e.CNES = s.CNES${sEstab.sql} GROUP BY 1) ORDER BY valor DESC NULLS LAST, nome`, sEstab.v)
     };
   },
 
   hospitalar: f => {
     const p = sp(f), s = sih(f);
-    const pm = sp(f), sm = sih(f);
+    const pm = sp(f, { sem: ['periodoSel'] }), sm = sih(f, { sem: ['periodoSel'] });
+    const pGrupo = sp(f, { sem: ['spGrupoSel'] }), pSub = sp(f, { sem: ['spSubgrupoSel'] }), pProc = sp(f, { sem: ['spProcSel'] });
     const chave = col => mesChave(col, f.gran);
-    const hier = (campo, juncao, extra = '') => `SELECT COALESCE(${campo}, '(Em branco)') AS nome, SUM(p.SP_QT_PROC) AS valor${extra} FROM sih_sp p${juncao}${p.sql} GROUP BY ${campo}`;
+    const hier = (campo, juncao, extra = '', q = p) => `SELECT COALESCE(${campo}, '(Em branco)') AS nome, SUM(p.SP_QT_PROC) AS valor${extra} FROM sih_sp p${juncao}${q.sql} GROUP BY ${campo}`;
     return {
       cartoes: consulta(`SELECT (SELECT SUM(p.SP_QT_PROC) FROM sih_sp p${p.sql}) AS secundarios, (SELECT SUM(s.VAL_SH) FROM sih s${s.sql}) AS val_sh, (SELECT SUM(s.VAL_SP) FROM sih s${s.sql}) AS val_sp`,
         [...p.v, ...s.v, ...s.v]),
       profissionais: consulta(`SELECT ${chave('p."Competência"')} AS mes, SUM(p.SP_QT_PROC) AS valor FROM sih_sp p${pm.sql} GROUP BY 1 ORDER BY 1`, pm.v),
       servicos: consulta(`SELECT ${chave('s."Competência"')} AS mes, SUM(s.VAL_SH) AS valor FROM sih s${sm.sql} GROUP BY 1 ORDER BY 1`, sm.v),
-      grupos: consulta(`SELECT * FROM (${hier('g.DescGrupo', ' LEFT JOIN grupo g ON g.CódGrupo = p.GrupoProc', ', MIN(g.CódGrupo) AS codigo')}) WHERE valor IS NOT NULL ORDER BY valor DESC, nome`, p.v),
-      subgrupos: consulta(`SELECT * FROM (${hier('sg.DescSubGrupo', ' LEFT JOIN subgrupo sg ON sg.CódSubGrupo = p.SubGrupoProc', ', MIN(sg.CódSubGrupo) AS codigo')}) WHERE valor IS NOT NULL ORDER BY valor DESC, nome`, p.v),
+      grupos: consulta(`SELECT * FROM (${hier('g.DescGrupo', ' LEFT JOIN grupo g ON g.CódGrupo = p.GrupoProc', ', MIN(g.CódGrupo) AS codigo', pGrupo)}) WHERE valor IS NOT NULL ORDER BY valor DESC, nome`, pGrupo.v),
+      subgrupos: consulta(`SELECT * FROM (${hier('sg.DescSubGrupo', ' LEFT JOIN subgrupo sg ON sg.CódSubGrupo = p.SubGrupoProc', ', MIN(sg.CódSubGrupo) AS codigo', pSub)}) WHERE valor IS NOT NULL ORDER BY valor DESC, nome`, pSub.v),
       procedimentos: consulta(`SELECT * FROM (${hier('d.DescProc', ' LEFT JOIN proc d ON d.CódProc = p.SP_ATOPROF LEFT JOIN grupo g ON g.CódGrupo = p.GrupoProc LEFT JOIN subgrupo sg ON sg.CódSubGrupo = p.SubGrupoProc',
-        ', MIN(d.CódProc) AS codigo, MIN(sg.DescSubGrupo) AS subgrupo, MIN(g.DescGrupo) AS grupo')}) WHERE valor IS NOT NULL ORDER BY valor DESC, nome`, p.v)
+        ', MIN(d.CódProc) AS codigo, MIN(sg.DescSubGrupo) AS subgrupo, MIN(g.DescGrupo) AS grupo', pProc)}) WHERE valor IS NOT NULL ORDER BY valor DESC, nome`, pProc.v)
     };
   },
 
