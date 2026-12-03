@@ -275,6 +275,8 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
   const series = [...new Set(itens.map(x => x.serie ?? ''))];
   const valor = new Map(itens.map(x => [x.nome + SEP + (x.serie ?? ''), x.valor]));
   const horizontal = forma === 'barra';
+  // Poucas colunas = barras largas e espaço de sobra: o valor cresce. Muitas colunas: fonte compacta.
+  const fonteRotulo = horizontal || forma === 'linha' ? 11 : cats.length <= 4 ? 16 : cats.length <= 8 ? 14 : cats.length <= 14 ? 12 : 11;
   const total = c => series.filter(n => !eixo2.includes(n)).reduce((soma, n) => soma + Number(valor.get(c + SEP + n) || 0), 0);
   const u = nome => eixo2.includes(nome) ? unidade2 : unidade;
   const rotulo = (v, nome) => v == null ? '' : empilhado === '100' ? Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + '%' : breve(v, u(nome));
@@ -301,7 +303,7 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
       // linhaZero: referência tracejada em zero (taxas de evolução, que ficam acima e abaixo de zero).
       markLine: linha && linhaZero ? { silent: true, symbol: 'none', label: { show: false }, lineStyle: { type: 'dashed', width: 1.2, color: cores.texto, opacity: .55 }, data: [{ yAxis: 0 }] } : undefined,
       areaStyle: linha && areaUnica ? areaGradiente(cd) : linha && areaMultipla ? areaGradiente(cd, .4, .24) : undefined,
-      label: { show: linha ? rotulos : comRotulo, position: dentro && !linha ? 'inside' : horizontal ? (espelhado ? 'left' : 'right') : 'top', distance: 5, color: dentro && !linha ? '#fff' : texto, fontSize: 11, fontWeight: 600,
+      label: { show: linha ? rotulos : comRotulo, position: dentro && !linha ? 'inside' : horizontal ? (espelhado ? 'left' : 'right') : 'top', distance: 5, color: dentro && !linha ? '#fff' : texto, fontSize: fonteRotulo, fontWeight: 600,
         formatter: p => segmentos && !p.value ? '' : rotulo(p.value, nome) },
       labelLayout: { hideOverlap: true },
       data: cats.map(c => {
@@ -313,7 +315,7 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
         const ponto = { name: c, value: empilhado === '100' && !eixo2.includes(nome) ? (total(c) ? 100 * v / total(c) : null) : v,
           ...(destaque.size ? { itemStyle: realce, symbolSize: linha && !apagado ? 12 : undefined } : {}) };
         if (!empilhado || linha || topo.get(c) !== nome) return ponto;
-        return { ...ponto, itemStyle: { ...realce, borderRadius: raio }, label: somaNoTopo && rotulos ? { show: true, position: horizontal ? (espelhado ? 'left' : 'right') : 'top', distance: 5, color: texto, fontSize: 11, fontWeight: 600,
+        return { ...ponto, itemStyle: { ...realce, borderRadius: raio }, label: somaNoTopo && rotulos ? { show: true, position: horizontal ? (espelhado ? 'left' : 'right') : 'top', distance: 5, color: texto, fontSize: fonteRotulo, fontWeight: 600,
           formatter: () => breve(total(c), unidade) } : undefined };
       })
     };

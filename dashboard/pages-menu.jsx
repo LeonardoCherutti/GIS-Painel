@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { paginas } from './paginas.js';
 
 export const rotasNativas = {'Painel':'/painel','Metas e problemas':'/metas','Financiamento MAC':'/financeiro','Produção ambulatorial':'/ambulatorial',
@@ -22,9 +23,9 @@ export function PaginasRelatorio({estudo,pagina}) {
     <button ref={botao} className="bi-page-grid-button" type="button" aria-label="Abrir páginas do relatório" title="Páginas do relatório" aria-expanded={aberto} onClick={()=>setAberto(true)}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="9.5" y="3" width="5" height="5" rx="1"/><rect x="16" y="3" width="5" height="5" rx="1"/><rect x="3" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><rect x="16" y="9.5" width="5" height="5" rx="1"/><rect x="3" y="16" width="5" height="5" rx="1"/><rect x="9.5" y="16" width="5" height="5" rx="1"/><rect x="16" y="16" width="5" height="5" rx="1"/></svg>
     </button>
-    {aberto&&<div className="bi-page-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setAberto(false);}}>
+    {aberto&&createPortal(<div className="bi-page-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setAberto(false);}}>
       <section className="bi-page-modal" role="dialog" aria-modal="true" aria-labelledby="bi-page-modal-title">
-        <div className="bi-page-modal-head"><h2 id="bi-page-modal-title">Páginas do relatório</h2><button type="button" className="bi-page-modal-close" aria-label="Fechar páginas do relatório" onClick={()=>{setAberto(false);botao.current?.focus();}}>×</button></div>
+        <div className="bi-page-modal-head"><h2 id="bi-page-modal-title">Páginas do relatório</h2></div>
         <nav className="bi-page-modal-grid" aria-label="Páginas do monitoramento">
           {ordemInicio.map(nome=>{
             const item=paginas.find(p=>p[0]===nome);if(!item)return null;
@@ -35,6 +36,6 @@ export function PaginasRelatorio({estudo,pagina}) {
           })}
         </nav>
       </section>
-    </div>}
+    </div>, document.body)}
   </>;
 }

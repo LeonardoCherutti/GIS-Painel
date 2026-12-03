@@ -1,8 +1,15 @@
 import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { compactarTextoMoeda } from './graficos.jsx';
 
 export const mes = competencia => typeof competencia === 'string' && competencia.length >= 6 ? competencia.slice(4) + '/' + competencia.slice(0, 4) : '—';
 export const alternar = (itens, id) => itens.includes(id) ? itens.filter(x => x !== id) : [...itens, id];
+
+// Botões de ação do painel (filtros, menu de páginas) ficam no cabeçalho do site, ao lado do botão de tema.
+export function AcoesTopo({ children }) {
+  const alvo = typeof document !== 'undefined' && document.getElementById('acoes-topo');
+  return alvo ? createPortal(children, alvo) : <>{children}</>;
+}
 
 export function Menu({ titulo, resumo, children }) {
   const ref = useRef(null);
@@ -34,7 +41,7 @@ export function Menu({ titulo, resumo, children }) {
 export function Seletor({ titulo, opcoes = [], valor, aoMudar }) {
   return <div className="bi-campo"><span>{titulo}</span>
     <Menu titulo={valor.length ? valor.length + ' selecionado(s)' : 'Todos'}>
-      {opcoes.map(([id, texto]) => <label key={id}><input type="checkbox" checked={valor.includes(id)} onChange={() => aoMudar(alternar(valor, id))}/>{texto}</label>)}
+      {opcoes.map(([id, texto]) => <label key={id}><input type="checkbox" checked={valor.includes(id)} onChange={() => {}} onClick={ev => aoMudar(ev.ctrlKey || ev.metaKey ? alternar(valor, id) : valor.length === 1 && valor[0] === id ? [] : [id])}/>{texto}</label>)}
     </Menu>
   </div>;
 }

@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { abrirDados, analisarEstudo } from './data.js';
 import { ESTUDOS } from './estudos.js';
 import { PAGINAS_APS, InicioAPS } from './estudo-aps.jsx';
 import { PAGINAS_MAC, InicioMAC } from './estudo-mac.jsx';
-import { Menu } from './ui.jsx';
+import { AcoesTopo, Menu } from './ui.jsx';
 import { CarregandoGraficos } from './graficos.jsx';
 
 // Casca dos estudos APS e MAC: abre os dados do município, aplica os segmentadores de cada página e desenha a página escolhida.
@@ -13,7 +14,27 @@ const ESTUDO = {
 };
 const todasPaginas = tipo => [['inicio', 'Início'], ...Object.entries(ESTUDO[tipo].paginas).map(([rota, v]) => [rota, v[5] || v[0]])];
 // Menu e Início mostram só as páginas de entrada: as tabelas de detalhe abrem pelo Detalhe e a visão por mês de faturamento abre pela própria tela de defasagem.
-const OCULTAS = new Set(['detalhe-sih', 'detalhe-sia', 'servicos-profissionais', 'reprocessamentos-aih', 'faturamento-e-saida']);
+// Resumo do que cada tela analisa (aparece acima do título; o título já diz o nome da tela).
+const RESUMOS = {
+  aps: {
+    'inicio': 'Panorama do município na Atenção Primária', 'visao-geral': 'Cobertura, situação e fragilidades da APS em um só quadro',
+    'cobertura-e-equipes': 'Equipes credenciadas, cobertura e pagamento', 'rede-e-profissionais': 'Estabelecimentos, equipes e vínculos dos profissionais',
+    'producao-da-aps': 'Atendimentos realizados pelas equipes da APS', 'produtividade': 'Atendimentos realizados frente ao esperado por carga horária',
+    'cnes': 'Estabelecimentos, leitos e profissionais cadastrados', 'procedimentos-da-aps': 'Procedimentos realizados na Atenção Primária',
+    'vinculo-e-qualidade': 'Classificação do vínculo e qualidade da APS', 'producao-ambulatorial': 'Produção ambulatorial na Atenção Primária',
+    'media-e-alta-complexidade': 'Teto, produção e repasses de média e alta complexidade', 'fragilidades': 'Pontos frágeis da APS pelas regras do estudo'
+  },
+  mac: {
+    'inicio': 'Panorama do município em média e alta complexidade', 'cnes': 'Estabelecimentos, leitos e profissionais cadastrados',
+    'faturamento': 'Quanto o município fatura no ambulatório e nas internações', 'faturamento-e-saida': 'Tempo entre a alta e o faturamento das internações',
+    'saida-e-faturamento': 'Tempo entre a alta e o faturamento das internações', 'producao-ambulatorial': 'Atendimentos ambulatoriais, origem do paciente e resultados das categorias profissionais',
+    'internacoes': 'Internações por caráter, leito, complexidade e situação da AIH', 'producao-hospitalar': 'Produção hospitalar por procedimento e estabelecimento',
+    'comparativo': 'Comparação lado a lado entre estabelecimentos e anos', 'taxa-de-evolucao': 'Evolução da produção ao longo dos anos',
+    'especialidades': 'Produção por especialidade e procedimento', 'reprocessamentos': 'AIHs rejeitadas e reapresentadas, por mês da alta',
+    'detalhe': 'Registros detalhados das bases do SIH e SIA'
+  }
+};
+const OCULTAS = new Set(['detalhe-sih', 'detalhe-sia', 'servicos-profissionais', 'reprocessamentos-aih', 'saida-e-faturamento']);
 const listaPaginas = tipo => todasPaginas(tipo).filter(([rota]) => !OCULTAS.has(rota));
 
 // Estabelecimento e Tipo de unidade são sincronizados entre as páginas do MAC.
@@ -44,16 +65,15 @@ function PaginasEstudo({ tipo, estudo, pagina }) {
     <button ref={botao} className="bi-page-grid-button" type="button" aria-label="Abrir páginas do relatório" title="Páginas do relatório" aria-expanded={aberto} onClick={() => setAberto(true)}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="9.5" y="3" width="5" height="5" rx="1"/><rect x="16" y="3" width="5" height="5" rx="1"/><rect x="3" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><rect x="16" y="9.5" width="5" height="5" rx="1"/><rect x="3" y="16" width="5" height="5" rx="1"/><rect x="9.5" y="16" width="5" height="5" rx="1"/><rect x="16" y="16" width="5" height="5" rx="1"/></svg>
     </button>
-    {aberto && <div className="bi-page-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setAberto(false); }}>
+    {aberto && createPortal(<div className="bi-page-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setAberto(false); }}>
       <section className="bi-page-modal" role="dialog" aria-modal="true" aria-labelledby="bi-page-modal-title">
-        <div className="bi-page-modal-head"><h2 id="bi-page-modal-title">Páginas do relatório</h2>
-          <button type="button" className="bi-page-modal-close" aria-label="Fechar páginas do relatório" onClick={() => { setAberto(false); botao.current?.focus(); }}>×</button></div>
+        <div className="bi-page-modal-head"><h2 id="bi-page-modal-title">Páginas do relatório</h2></div>
         <nav className="bi-page-modal-grid" aria-label={'Páginas do ' + ESTUDO[tipo].rotulo.toLowerCase()}>
           {listaPaginas(tipo).map(([rota, titulo]) => <a key={rota} className={'bi-inicio-tile bi-page-modal-tile' + (rota === pagina ? ' atual' : '')} aria-current={rota === pagina ? 'page' : undefined}
             href={'#/' + tipo + '/' + estudo.id + '/' + rota} onClick={() => setAberto(false)}>{titulo}</a>)}
         </nav>
       </section>
-    </div>}
+    </div>, document.body)}
   </>;
 }
 
@@ -74,8 +94,8 @@ export function PainelEstudo({ tipo, estudo, subtela }) {
 
   useEffect(() => {
     if (!filtrosAbertos) return;
-    const fora = ev => { if (!controles.current?.contains(ev.target)) abrirFiltros(false); };
-    const tecla = ev => { if (ev.key === 'Escape') { abrirFiltros(false); controles.current?.querySelector('.bi-abrir-filtros')?.focus(); } };
+    const fora = ev => { if (!controles.current?.contains(ev.target) && !ev.target.closest?.('.bi-abrir-filtros')) abrirFiltros(false); };
+    const tecla = ev => { if (ev.key === 'Escape') { abrirFiltros(false); document.querySelector('.bi-abrir-filtros')?.focus(); } };
     document.addEventListener('pointerdown', fora); document.addEventListener('keydown', tecla);
     return () => { document.removeEventListener('pointerdown', fora); document.removeEventListener('keydown', tecla); };
   }, [filtrosAbertos]);
@@ -131,24 +151,26 @@ export function PainelEstudo({ tipo, estudo, subtela }) {
   const props = { dados: resultado, filtros, setFiltros, mudar, cruzar, opcoes, estudo, paginas: todasPaginas(tipo) };
   return <article className="bi">
     <div className="bi-heading">
-      <div><div className="eyebrow">{def.rotulo} · {titulo}</div><h1>{titulo}</h1><p>{estudo.titulo} · {estudo.uf}</p></div>
+      <div><div className="eyebrow">{def.rotulo} · {RESUMOS[tipo]?.[pagina] || titulo}</div><h1>{titulo}</h1><p>{estudo.titulo} · {estudo.uf}</p></div>
       <div className="bi-links">
+    <AcoesTopo>{painel.length > 0 && <button className="bi-abrir-filtros btn" aria-label={filtrosAbertos ? 'Fechar filtros' : 'Abrir filtros'} title="Filtros" aria-expanded={filtrosAbertos} aria-controls="filtros-do-painel" onClick={() => abrirFiltros(a => !a)}>
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5h16l-6.5 7.5V19l-3 1v-7.5L4 5Z"/></svg></button>}<PaginasEstudo tipo={tipo} estudo={estudo} pagina={pagina}/></AcoesTopo>
     {campos.length > 0 && <div className="bi-controles" ref={controles}>
-      {painel.length > 0 && <button className="bi-abrir-filtros btn" aria-label={filtrosAbertos ? 'Fechar filtros' : 'Abrir filtros'} title="Filtros" aria-expanded={filtrosAbertos} aria-controls="filtros-do-painel" onClick={() => abrirFiltros(a => !a)}>
-        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5h16l-6.5 7.5V19l-3 1v-7.5L4 5Z"/></svg></button>}
       {ativos.length > 0 && <div className="bi-chips">{ativos.map(x => <button key={x.chave + x.id} aria-label={'Remover filtro ' + x.titulo} onClick={() => mudar(x.chave, x.id, x.unico)}>{x.titulo} ×</button>)}
         <button className="bi-limpar" onClick={limpar}>Remover filtros</button></div>}
       {filtrosAbertos && <aside className="bi-filtros" id="filtros-do-painel" aria-label="Filtros">
         <div className="bi-filtros-cabecalho"><h2>Filtros</h2><button aria-label="Fechar filtros" onClick={() => abrirFiltros(false)}>×</button></div>
+        <p className="bi-dica">Ctrl+clique soma opções; o clique simples escolhe só uma.</p>
         {painel.map(c => <div className="bi-campo" key={c[0]}><span>{c[1]}</span>
           <Menu titulo={filtros[c[0]].length ? (c[2] === 'unico' ? opcoesDe(c).find(x => x[0] === filtros[c[0]][0])?.[1] ?? filtros[c[0]][0] : filtros[c[0]].length + ' selecionado(s)') : 'Todos'}>
             {opcoesDe(c).map(([id, texto]) => <label key={id}><input type={c[2] === 'unico' ? 'radio' : 'checkbox'} name={c[0]} checked={filtros[c[0]].includes(id)}
-              onChange={() => mudar(c[0], id, c[2] === 'unico')} onClick={() => { if (c[2] === 'unico' && filtros[c[0]].includes(id)) mudar(c[0], id, true); }}/>{texto}</label>)}
+              onChange={() => { if (c[2] === 'unico') mudar(c[0], id, true); }}
+              onClick={ev => { if (c[2] === 'unico') { if (filtros[c[0]].includes(id)) mudar(c[0], id, true); } else cruzar(c[0], id, { multiplo: ev.ctrlKey || ev.metaKey }); }}/>{texto}</label>)}
           </Menu></div>)}
         <button className="bi-limpar-modal" onClick={limpar}>Limpar filtros</button>
       </aside>}
     </div>}
-      <PaginasEstudo tipo={tipo} estudo={estudo} pagina={pagina}/></div>
+    </div>
     </div>
     {!dadosPaginaPronta && Pagina && entrada[2] ? <p role="status">Calculando indicadores…</p>
       : <div aria-busy={ocupado || carregando}><CarregandoGraficos.Provider value={carregando}><Pagina {...props}/></CarregandoGraficos.Provider>

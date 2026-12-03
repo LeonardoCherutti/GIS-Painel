@@ -11,7 +11,7 @@ import { TelaDetalhe } from './detalhe.jsx';
 import { TelaMetas } from './metas.jsx';
 import { Ambulatorial, Hospitalar, Regional, Financeiro } from './paginas-mac.jsx';
 import { APS, ProcedimentosAPS } from './paginas-aps.jsx';
-import { Menu, mes, alternar } from './ui.jsx';
+import { AcoesTopo, Menu, mes, alternar } from './ui.jsx';
 import { PainelEstudo } from './estudo.jsx';
 import './style.css';
 
@@ -127,8 +127,8 @@ function Painel({estudo,pagina}){
   const campos=filtrosPagina[pagina]||[];
   useEffect(()=>{
     if(!filtrosAbertos)return;
-    const fora=ev=>{if(!controles.current?.contains(ev.target))abrirFiltros(false);};
-    const tecla=ev=>{if(ev.key==='Escape'){abrirFiltros(false);controles.current?.querySelector('.bi-abrir-filtros')?.focus();}};
+    const fora=ev=>{if(!controles.current?.contains(ev.target)&&!ev.target.closest?.('.bi-abrir-filtros'))abrirFiltros(false);};
+    const tecla=ev=>{if(ev.key==='Escape'){abrirFiltros(false);document.querySelector('.bi-abrir-filtros')?.focus();}};
     document.addEventListener('pointerdown',fora);document.addEventListener('keydown',tecla);
     return()=>{document.removeEventListener('pointerdown',fora);document.removeEventListener('keydown',tecla);};
   },[filtrosAbertos]);
@@ -173,9 +173,9 @@ function Painel({estudo,pagina}){
       <div><div className="eyebrow">Monitoramento · {eyebrow}</div><h1>{titulo}</h1>
         <p>{estudo.titulo} · {estudo.uf}{referencia&&'　|　'+referencia}</p></div>
       <div className="bi-links">
+    <AcoesTopo><button className="bi-abrir-filtros btn" aria-label={filtrosAbertos?'Fechar filtros':'Abrir filtros'} title="Filtros" aria-expanded={filtrosAbertos} aria-controls="filtros-do-painel"
+        onClick={()=>abrirFiltros(a=>!a)}><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5h16l-6.5 7.5V19l-3 1v-7.5L4 5Z"/></svg></button><PaginasRelatorio estudo={estudo} pagina={pagina}/></AcoesTopo>
     {campos.length>0&&<div className="bi-controles" ref={controles}>
-      <button className="bi-abrir-filtros btn" aria-label={filtrosAbertos?'Fechar filtros':'Abrir filtros'} title="Filtros" aria-expanded={filtrosAbertos} aria-controls="filtros-do-painel"
-        onClick={()=>abrirFiltros(a=>!a)}><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5h16l-6.5 7.5V19l-3 1v-7.5L4 5Z"/></svg></button>
       {ativos.length>0&&<div className="bi-chips">{ativos.map(x=><button key={x.chave+x.id} aria-label={'Remover filtro '+x.titulo}
         onClick={()=>x.chave==='grupo'?setFiltros(f=>({...f,grupo:[],subgrupo:[],procedimento:[]})):x.chave==='subgrupo'?setFiltros(f=>({...f,subgrupo:[],procedimento:[]})):mudar(x.chave,x.id)}>{x.titulo} ×</button>)}
         <button className="bi-limpar" onClick={limpar}>Remover filtros</button></div>}
@@ -183,12 +183,12 @@ function Painel({estudo,pagina}){
         <div className="bi-filtros-cabecalho"><h2>Filtros</h2><button aria-label="Fechar filtros" onClick={()=>abrirFiltros(false)}>×</button></div>
         {campos.map(([chave,rotulo])=><div className="bi-campo" key={chave}><span>{rotulo}</span>
           <Menu titulo={filtros[chave].length?filtros[chave].length+' selecionado(s)':'Todos'}>
-            {(opcoes[chave]||[]).map(([id,texto])=><label key={id}><input type="checkbox" checked={filtros[chave].includes(id)} onChange={()=>mudar(chave,id)}/>{texto}</label>)}
+            {(opcoes[chave]||[]).map(([id,texto])=><label key={id}><input type="checkbox" checked={filtros[chave].includes(id)} onChange={()=>{}} onClick={ev=>setFiltros(f=>({...f,[chave]:ev.ctrlKey||ev.metaKey?alternar(f[chave],id):f[chave].length===1&&f[chave][0]===id?[]:[id]}))}/>{texto}</label>)}
           </Menu></div>)}
         <button className="bi-limpar-modal" onClick={limpar}>Limpar filtros</button>
       </aside>}
     </div>}
-      {estudo.link&&<PaginasRelatorio estudo={estudo} pagina={pagina}/>}</div>
+    </div>
     </div>
     {!e?<p role="status">Calculando indicadores…</p>:<div aria-busy={ocupado||carregando}><CarregandoGraficos.Provider value={carregando}>{telas[pagina]()}</CarregandoGraficos.Provider>
       <p className="bi-credit">Fonte dos dados: {fontes[pagina]}. Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p></div>}

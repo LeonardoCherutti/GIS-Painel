@@ -3,7 +3,7 @@
 // Os dados vêm do R2 por um proxy local (o R2 não aceita chamadas diretas de localhost por CORS).
 import { context } from 'esbuild';
 import { createServer } from 'node:http';
-import { mkdir, readFile, writeFile, cp, rm } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, cp } from 'node:fs/promises';
 import { watch, createReadStream, existsSync, statSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { extname, join, posix } from 'node:path';
@@ -12,7 +12,6 @@ const PORTA = Number(process.env.PORTA || 8765), PORTA_DADOS = PORTA + 1;
 const R2 = process.env.DADOS_ORIGEM || 'https://pub-492b17c0d9134182aa806f80cbe5c932.r2.dev';
 const out = 'dist-dev', engine = 'node_modules/@duckdb/duckdb-wasm/dist';
 
-await rm(out, { recursive: true, force: true });
 await mkdir(out + '/bi/v1.1.1/wasm_eh', { recursive: true });
 await cp('assets', out + '/assets', { recursive: true });
 await cp('assets/favicon.ico', out + '/favicon.ico');
