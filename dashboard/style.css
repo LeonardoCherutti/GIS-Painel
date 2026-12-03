@@ -332,7 +332,7 @@ html{scrollbar-gutter:stable}
 /* Faturamento (MAC): caixas finas e arredondadas com o título sobre a borda, anos à esquerda e valores à direita */
 .bi-fat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2.4rem 3rem;align-items:stretch;padding-top:1rem}
 .bi-fat-caixa{margin:0;min-width:0;display:grid;grid-template-columns:minmax(9rem,auto) minmax(0,1fr);align-items:stretch;gap:0;padding:1.4rem 1.4rem 1.2rem 0;
-  border:1px solid color-mix(in srgb,var(--accent) 55%,transparent);border-radius:20px;background:var(--surface);box-shadow:0 2px 8px rgb(15 31 38 / 8%)}
+  border:1px solid color-mix(in srgb,var(--accent) 55%,transparent);border-radius:20px;background:transparent;box-shadow:0 2px 8px rgb(15 31 38 / 8%)}
 .bi-fat-caixa legend{margin-left:1.2rem;padding:0 .5rem;font-size:clamp(1.4rem,2.2vw,2rem);font-weight:300;letter-spacing:-.01em;color:var(--ink)}
 .bi-fat-caixa.hospitalar{grid-column:2;grid-row:1 / span 2}
 .bi-fat-caixa.total{grid-column:1;grid-row:1}.bi-fat-caixa.ambulatorial{grid-column:1;grid-row:2}
