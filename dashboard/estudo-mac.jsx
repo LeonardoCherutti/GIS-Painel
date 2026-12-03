@@ -135,7 +135,7 @@ function BotoesFiltro({ rotulo, itens, filtros, chave, cruzar, unico = true }) {
 }
 
 // Faturamento e Saída / Saída e Faturamento: AIH por mês (de saída ou de faturamento), com as dicas de média de AIH, permanência e diária.
-// O ano e o mês escolhidos e a resolutividade ficam em botões na própria página; o caráter de atendimento (muitas opções) fica no painel de filtros.
+// O ano e o mês escolhidos ficam em botões na própria página; os demais filtros (caráter, CIDs sensíveis à APS etc.) ficam no painel de filtros.
 function ColunasAIH({ e, tituloEixo, estudo, inverter, explicacao, filtros, cruzar, opcoes, chaves, rotuloEixo }) {
   const c = um(e.cartoes);
   const anos = (opcoes[chaves.ano] || []).map(x => x[0]);
@@ -149,7 +149,6 @@ function ColunasAIH({ e, tituloEixo, estudo, inverter, explicacao, filtros, cruz
     <div className="bi-filtros-pagina">
       <BotoesFiltro rotulo={'Ano de ' + rotuloEixo} itens={anos.map(a => [a, a])} filtros={filtros} chave={chaves.ano} cruzar={cruzar}/>
       <BotoesFiltro rotulo={'Mês de ' + rotuloEixo} itens={MESES.map((m, i) => [String(i + 1), m])} filtros={filtros} chave={chaves.mes} cruzar={cruzar}/>
-      <BotoesFiltro rotulo="Resolutividade do CID" itens={opcoes.resolutividade || []} filtros={filtros} chave="resolutividade" cruzar={cruzar}/>
     </div>
     <div className="bi-grids" style={{ gridTemplateColumns: '12rem 1fr', alignItems: 'start' }}>
       <div><Cartoes classe="bi-cards-auto" itens={[['Total de internações', n(c.aih)]]}/><Cartoes classe="bi-cards-auto" itens={[['Valor total', moeda(c.valor)]]}/></div>
@@ -440,8 +439,8 @@ export const BASE = [['unidades', 'Estabelecimento'], ['tipoUnidade', 'Tipo de u
 export const PAGINAS_MAC = {
   'cnes': ['CNES', CNESMAC, 'cnes', BASE, 'CNES (DATASUS)'],
   'faturamento': ['Faturamento', FaturamentoMAC, 'faturamento', [['ano', 'Ano', 'cruzado'], ...BASE], 'SIA/SIH (DATASUS)'],
-  'faturamento-e-saida': ['Defasagem do faturamento · por mês de faturamento',FaturamentoSaidaMAC, 'faturamentoSaida', [['anoFat', 'Ano de faturamento', 'cruzado'], ['mesFat', 'Mês de faturamento', 'cruzado'], ['carater', 'Caráter de atendimento'], ['resolutividade', 'Resolutividade do CID', 'cruzado'], ...BASE], 'SIH/SUS (DATASUS)'],
-  'saida-e-faturamento': ['Defasagem do faturamento · por mês de saída', SaidaFaturamentoMAC, 'saidaFaturamento', [['anoSaida', 'Ano de saída', 'cruzado'], ['mesSaida', 'Mês de saída', 'cruzado'], ['carater', 'Caráter de atendimento'], ['resolutividade', 'Resolutividade do CID', 'cruzado'], ...BASE], 'SIH/SUS (DATASUS)', 'Defasagem do faturamento'],
+  'faturamento-e-saida': ['Defasagem do faturamento · por mês de faturamento',FaturamentoSaidaMAC, 'faturamentoSaida', [['anoFat', 'Ano de faturamento', 'cruzado'], ['mesFat', 'Mês de faturamento', 'cruzado'], ['carater', 'Caráter de atendimento'], ['resolutividade', 'CIDs sensíveis à APS'], ...BASE], 'SIH/SUS (DATASUS)'],
+  'saida-e-faturamento': ['Defasagem do faturamento · por mês de saída', SaidaFaturamentoMAC, 'saidaFaturamento', [['anoSaida', 'Ano de saída', 'cruzado'], ['mesSaida', 'Mês de saída', 'cruzado'], ['carater', 'Caráter de atendimento'], ['resolutividade', 'CIDs sensíveis à APS'], ...BASE], 'SIH/SUS (DATASUS)', 'Defasagem do faturamento'],
   'producao-ambulatorial': ['Produção Ambulatorial', AmbulatorialMAC, 'ambulatorial', [['ano', 'Ano'], ['tipoProducao', 'Tipo de produção', 'unico'], ['municipio', 'Município de residência do paciente', 'unico'], ...BASE,
     X.periodo, X.bpaC, X.sexo, X.municipio, X.uf, X.tipo, X.cbo, X.siaGrupo, X.siaSub, X.siaProc, X.estab], 'SIA/SUS (DATASUS)'],
   'internacoes': ['Internações', InternacoesMAC, 'internacoes', [['ano', 'Ano'], ['carater', 'Caráter de atendimento'], ['leito', 'Leito'], ['resolutividade', 'CID principal sensível à Atenção Básica?', 'unico'], ['complexidade', 'Complexidade'], ...BASE,

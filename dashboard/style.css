@@ -347,3 +347,12 @@ html{scrollbar-gutter:stable}
 @media(max-width:1100px){.bi-fat{grid-template-columns:1fr}.bi-fat-caixa.total,.bi-fat-caixa.ambulatorial,.bi-fat-caixa.hospitalar{grid-column:1;grid-row:auto}}
 @media(max-width:640px){.bi-fat-caixa{grid-template-columns:1fr;padding:1.2rem}.bi-fat-anos{padding:0 0 1rem}.bi-fat-valores{padding:1rem 0 0;border-left:0;border-top:2px solid var(--ink)}}
 .bi-acoes-pagina .btn.atual{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+/* Barras de rolagem: finas, arredondadas e na cor do tema (em vez do padrão branco do navegador). */
+*{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--accent) 45%,transparent) transparent}
+*::-webkit-scrollbar{width:10px;height:10px}
+*::-webkit-scrollbar-track{background:transparent}
+*::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--accent) 40%,transparent);border-radius:999px;border:2px solid transparent;background-clip:content-box}
+*::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--accent) 70%,transparent);background-clip:content-box}
+*::-webkit-scrollbar-button{display:none;width:0;height:0}
+*::-webkit-scrollbar-corner{background:transparent}
