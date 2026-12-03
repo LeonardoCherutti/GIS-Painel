@@ -299,3 +299,18 @@ button.bi-decomp-no:focus-visible{outline:2px solid var(--accent);outline-offset
 .bi-filtros-pagina{display:flex;flex-direction:column;gap:.55rem;margin-bottom:1rem}
 .bi-filtro-botoes{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
 .bi-filtro-rotulo{min-width:11rem;font-size:.8rem;font-weight:600;color:var(--ink-2)}
+
+/* Comparativo A × B: dois lados, A espelhado à esquerda */
+.bi-comparar{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;align-items:start}
+.bi-comparativo-lado{display:flex;flex-direction:column;gap:.7rem;min-width:0}
+.bi-comparativo-rotulo{display:flex;flex-direction:column;gap:.15rem;padding:.7rem 1rem;border-top:4px solid var(--accent)}
+.bi-comparativo-rotulo span{font-size:.75rem;color:var(--ink-2)}
+.bi-comparativo-rotulo strong{font-size:1.05rem}
+.bi-comparativo-lado.lado-a .bi-comparativo-rotulo{border-top-color:#3a9d5d;text-align:right}
+.bi-comparativo-lado.lado-a .bi-filtro-botoes{justify-content:flex-end}
+.bi-comparativo-lado .bi-filtro-rotulo{min-width:0}
+.bi-abas-rodape{margin-top:1.2rem}
+@media(max-width:900px){.bi-comparar{grid-template-columns:1fr}}
+
+.bi-seletor{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
+.bi-seletor select{font:inherit;font-size:.82rem;padding:.42rem .6rem;max-width:min(36rem,100%);border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}

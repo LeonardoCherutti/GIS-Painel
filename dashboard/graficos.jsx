@@ -1,10 +1,10 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import * as echarts from 'echarts/core';
 import { LineChart, BarChart, PieChart } from 'echarts/charts';
-import { GridComponent, TooltipComponent, LegendComponent, TitleComponent } from 'echarts/components';
+import { GridComponent, TooltipComponent, LegendComponent, TitleComponent, MarkLineComponent } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
 
-echarts.use([LineChart, BarChart, PieChart, GridComponent, TooltipComponent, LegendComponent, TitleComponent, CanvasRenderer]);
+echarts.use([LineChart, BarChart, PieChart, GridComponent, TooltipComponent, LegendComponent, TitleComponent, MarkLineComponent, CanvasRenderer]);
 // Verdadeiro enquanto a página busca dados de filtros novos: os gráficos mantêm o desenho anterior, mostram o carregamento
 // e só redesenham (com a animação de transição) quando os dados novos chegam.
 export const CarregandoGraficos = createContext(false);
@@ -251,7 +251,7 @@ function dadosDaMedida(linhas, medida, tipo, limite) {
 
 // Gráfico genérico de séries (colunas, linhas ou barras; agrupado, empilhado ou 100%). Itens: { nome (categoria), serie, valor }.
 function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
-  const { forma = 'coluna', empilhado = false, eixo2 = [], unidade2 = '', rotulos = true, cor = {}, legenda = true, area = false } = cfg;
+  const { forma = 'coluna', empilhado = false, eixo2 = [], unidade2 = '', rotulos = true, cor = {}, legenda = true, area = false, espelhado = false, linhaZero = false } = cfg;
   const destaque = new Set((cfg.destaque || []).map(String));
   const texto = cores.texto, SEP = '\u0000';
   const cats = [...new Set(itens.map(x => x.nome))];
@@ -280,8 +280,10 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
       name: nome || 'Valor', type: linha ? 'line' : 'bar', yAxisIndex: eixo2.includes(nome) ? 1 : 0,
       stack: empilhado && !linha ? 'total' : undefined, smooth: linha ? 0.3 : undefined, smoothMonotone: linha ? 'x' : undefined, symbol: linha ? 'circle' : undefined, symbolSize: linha ? 7 : undefined,
       ...espessura, itemStyle: { color: cd, borderWidth: 0, borderRadius: linha || empilhado ? undefined : raio }, lineStyle: linha ? { width: 2.5, color: cd } : undefined, emphasis: { focus: 'series' },
+      // linhaZero: referência tracejada em zero (taxas de evolução, que ficam acima e abaixo de zero).
+      markLine: linha && linhaZero ? { silent: true, symbol: 'none', label: { show: false }, lineStyle: { type: 'dashed', width: 1.2, color: cores.texto, opacity: .55 }, data: [{ yAxis: 0 }] } : undefined,
       areaStyle: linha && areaUnica ? areaGradiente(cd) : linha && areaMultipla ? areaGradiente(cd, .4, .24) : undefined,
-      label: { show: linha ? rotulos : comRotulo, position: dentro && !linha ? 'inside' : horizontal ? 'right' : 'top', distance: 5, color: dentro && !linha ? '#fff' : texto, fontSize: 11, fontWeight: 600,
+      label: { show: linha ? rotulos : comRotulo, position: dentro && !linha ? 'inside' : horizontal ? (espelhado ? 'left' : 'right') : 'top', distance: 5, color: dentro && !linha ? '#fff' : texto, fontSize: 11, fontWeight: 600,
         formatter: p => rotulo(p.value, nome) },
       labelLayout: { hideOverlap: true },
       data: cats.map(c => {
@@ -293,7 +295,7 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
         const ponto = { name: c, value: empilhado === '100' && !eixo2.includes(nome) ? (total(c) ? 100 * v / total(c) : null) : v,
           ...(destaque.size ? { itemStyle: realce, symbolSize: linha && !apagado ? 12 : undefined } : {}) };
         if (!empilhado || linha || topo.get(c) !== nome) return ponto;
-        return { ...ponto, itemStyle: { ...realce, borderRadius: raio }, label: somaNoTopo && rotulos ? { show: true, position: horizontal ? 'right' : 'top', distance: 5, color: texto, fontSize: 11, fontWeight: 600,
+        return { ...ponto, itemStyle: { ...realce, borderRadius: raio }, label: somaNoTopo && rotulos ? { show: true, position: horizontal ? (espelhado ? 'left' : 'right') : 'top', distance: 5, color: texto, fontSize: 11, fontWeight: 600,
           formatter: () => breve(total(c), unidade) } : undefined };
       })
     };
@@ -305,7 +307,7 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
   if (eixo2.length) yValor.push({ ...eixo, type: 'value', show: false, position: 'right' });
   return {
     legend: legenda && (series.length > 1 || series[0]) ? { top: 0, left: 0, type: 'scroll', icon: 'circle', itemWidth: 9, itemHeight: 9, textStyle: { color: texto } } : undefined,
-    grid: horizontal ? { left: espaco + 10, right: 80, top: legenda && series.length > 1 ? 34 : 14, bottom: 12 } : { left: 14, right: 14, top: legenda && series.length > 1 ? 50 : 32, bottom: 34 },
+    grid: horizontal ? { left: espelhado ? 80 : espaco + 10, right: espelhado ? espaco + 10 : 80, top: legenda && series.length > 1 ? 34 : 14, bottom: 12 } : { left: 14, right: 14, top: legenda && series.length > 1 ? 50 : 32, bottom: 34 },
     tooltip: { trigger: 'axis', renderMode: 'richText', confine: true, axisPointer: { type: barras.length ? 'shadow' : 'line' },
       formatter: pontos => {
         const lista2 = [].concat(pontos).filter(p => p.value != null);
@@ -316,9 +318,9 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
           return p.marker + ' ' + p.seriesName + '   ' + fmt(real, u(p.seriesName)) + (empilhado === '100' ? '  (' + Number(p.value).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%)' : '');
         }), ...(dicas.get(String(cabecalho)) || [])].join('\n');
       } },
-    xAxis: horizontal ? { ...eixo, type: 'value', show: false, max: empilhado === '100' ? 100 : undefined }
+    xAxis: horizontal ? { ...eixo, type: 'value', show: false, inverse: espelhado, max: empilhado === '100' ? 100 : undefined }
       : { ...eixo, type: 'category', data: cats, axisLabel: { color: texto, hideOverlap: true, margin: 10 } },
-    yAxis: horizontal ? { ...eixo, type: 'category', inverse: true, data: cats, axisLabel: { interval: 0, color: texto, width: espaco, overflow: 'truncate', fontSize: largura < 500 ? 10 : 12 } }
+    yAxis: horizontal ? { ...eixo, type: 'category', inverse: true, position: espelhado ? 'right' : 'left', data: cats, axisLabel: { interval: 0, color: texto, width: espaco, overflow: 'truncate', fontSize: largura < 500 ? 10 : 12 } }
       : yValor.length > 1 ? yValor : yValor[0],
     series: lista
   };

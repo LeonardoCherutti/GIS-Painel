@@ -218,11 +218,18 @@ export function HospitalarMAC({ dados: e, filtros, setFiltros, opcoes, cruzar })
 }
 
 // Comparativo A × B. A = SIA_Comparativo e ✓ SIH_Comparativo; B = ✓ SIA e ✓ SIH (modelos distintos de estabelecimento).
-export function ComparativoMAC({ dados: e }) {
+// Comparativo A × B: A (verde) e B (azul-petróleo) lado a lado, com as barras espelhadas; ano de cada lado em botões e as telas em botões no rodapé.
+const COR_A = { '': '#3a9d5d' }, COR_B = {};
+export function ComparativoMAC({ dados: e, filtros, cruzar, opcoes }) {
   const [aba, definirAba] = useState('amb');
-  const abas = [['amb', 'Ambulatorial por subgrupo'], ['int', 'Internações por subgrupo'], ['diaria', 'Valor médio da diária'], ['perm', 'Média de permanência'], ['evo', 'Evolução da diária']];
+  const abas = [['amb', 'Ambulatorial por subgrupo'], ['int', 'Internações por subgrupo'], ['diaria', 'Valor médio da diária'], ['perm', 'Média de permanência'], ['evo', 'História']];
   const A = um(e.rotuloA).rotulo, B = um(e.rotuloB).rotulo;
-  const lado = (rotulo, nome, conteudo) => <div className="bi-comparativo-lado"><div className="bi-box bi-comparativo-rotulo"><span>{nome}</span><strong>{rotulo}</strong></div>{conteudo}</div>;
+  const lado = (rotulo, nome, conteudo) => {
+    const a = nome.endsWith('A'), chave = a ? 'anoA' : 'anoB';
+    return <div className={'bi-comparativo-lado ' + (a ? 'lado-a' : 'lado-b')}><div className="bi-box bi-comparativo-rotulo"><span>{nome}</span><strong>{rotulo}</strong></div>
+      <BotoesFiltro rotulo="Ano" itens={opcoes[a ? 'anoA' : 'ano'] || []} filtros={filtros} chave={chave} cruzar={cruzar}/>{conteudo}</div>;
+  };
+  const eA = { cor: COR_A, espelhado: true }, eB = { cor: COR_B };
   const hierA = e.hierA.map(x => ({ ...x, valor_total: Number(x.valor_total), dias: Number(x.dias), diarias: Number(x.diarias), aih: Number(x.aih), proc_rea: Number(x.proc_rea) }));
   const hierB = e.hierB.map(x => ({ ...x, valor_total: Number(x.valor_total), dias: Number(x.dias), aih: Number(x.aih), proc_rea: Number(x.proc_rea) }));
   const N = ['n1', 'n2', 'n3'];
@@ -234,29 +241,39 @@ export function ComparativoMAC({ dados: e }) {
   const sub = linhas => linhas.map(x => ({ nome: x.nome, valor: Number(x.valor), dica: x.faturamento == null ? undefined : ['Valor total   ' + fmt(x.faturamento, 'moeda')] }));
   const ambA = e.ambA.map(x => ({ ...x, faturamento: undefined }));
   return <>
-    <Abas rotulo="Tela do comparativo" opcoes={abas} valor={aba} aoMudar={definirAba}/>
-    <div className="bi-comparativo">
-      {aba === 'amb' && <>{lado(A, 'Estabelecimento A', <G titulo="Total de atendimentos" forma="barra" classe="bi-g-topo" legenda={false} itens={sub(ambA)}/>)}
-        {lado(B, 'Estabelecimento B', <G titulo="Total de atendimentos" forma="barra" classe="bi-g-topo" legenda={false} itens={sub(e.ambB)}/>)}</>}
-      {aba === 'int' && <>{lado(A, 'Estabelecimento A', <G titulo="Total de internações" forma="barra" classe="bi-g-topo" legenda={false} itens={sub(e.intA).map((x, i) => ({ ...x, dica: ['Valor   ' + fmt(e.intA[i].faturamento, 'moeda')] }))}/>)}
-        {lado(B, 'Estabelecimento B', <G titulo="Total de internações" forma="barra" classe="bi-g-topo" legenda={false} itens={sub(e.intB).map((x, i) => ({ ...x, dica: ['Valor   ' + fmt(e.intB[i].faturamento, 'moeda')] }))}/>)}</>}
+    <div className="bi-comparativo bi-comparar">
+      {aba === 'amb' && <>{lado(A, 'Estabelecimento A', <G titulo="Total de atendimentos" forma="barra" classe="bi-g-topo" legenda={false} serie={eA} itens={sub(ambA)}/>)}
+        {lado(B, 'Estabelecimento B', <G titulo="Total de atendimentos" forma="barra" classe="bi-g-topo" legenda={false} serie={eB} itens={sub(e.ambB)}/>)}</>}
+      {aba === 'int' && <>{lado(A, 'Estabelecimento A', <G titulo="Total de internações" forma="barra" classe="bi-g-topo" legenda={false} serie={eA} itens={sub(e.intA).map((x, i) => ({ ...x, dica: ['Valor   ' + fmt(e.intA[i].faturamento, 'moeda')] }))}/>)}
+        {lado(B, 'Estabelecimento B', <G titulo="Total de internações" forma="barra" classe="bi-g-topo" legenda={false} serie={eB} itens={sub(e.intB).map((x, i) => ({ ...x, dica: ['Valor   ' + fmt(e.intB[i].faturamento, 'moeda')] }))}/>)}</>}
       {aba === 'diaria' && <>
-        {lado(A, 'Estabelecimento A', <Hierarquia titulo="Valor médio da diária" subtitulo="Grupo › Subgrupo › Procedimento, do menor para o maior valor." linhas={hierA} niveis={N} unidade="moeda" ordem="asc" medida={diaria} classe="bi-g-topo"
+        {lado(A, 'Estabelecimento A', <Hierarquia titulo="Valor médio da diária" subtitulo="Grupo › Subgrupo › Procedimento, do menor para o maior valor." linhas={hierA} niveis={N} unidade="moeda" ordem="asc" medida={diaria} classe="bi-g-topo" {...eA}
           dica={(ag, caminho) => ['Seu valor médio da diária   ' + fmt(doB(caminho, diaria), 'moeda'), 'Quantidade de AIHs deste grupo   ' + fmt(ag.proc_rea), 'Permanência (dias)   ' + fmt(ag.dias)]}/>)}
-        {lado(B, 'Estabelecimento B', <Hierarquia titulo="Valor médio da diária" subtitulo="Grupo › Subgrupo › Procedimento, do menor para o maior valor." linhas={hierB} niveis={N} unidade="moeda" ordem="asc" medida={diaria} classe="bi-g-topo"
+        {lado(B, 'Estabelecimento B', <Hierarquia titulo="Valor médio da diária" subtitulo="Grupo › Subgrupo › Procedimento, do menor para o maior valor." linhas={hierB} niveis={N} unidade="moeda" ordem="asc" medida={diaria} classe="bi-g-topo" {...eB}
           dica={ag => ['Permanência (dias)   ' + fmt(ag.dias)]}/>)}</>}
       {aba === 'perm' && <>
-        {lado(A, 'Estabelecimento A', <Hierarquia titulo="Média de permanência" subtitulo="Grupo › Subgrupo › Procedimento. No estabelecimento A, usa o total de diárias (QT_DIARIAS)." linhas={hierA} niveis={N} unidade="dec1" medida={ag => media(ag, 'diarias')} classe="bi-g-topo"
+        {lado(A, 'Estabelecimento A', <Hierarquia titulo="Média de permanência" subtitulo="Grupo › Subgrupo › Procedimento. No estabelecimento A, usa o total de diárias (QT_DIARIAS)." linhas={hierA} niveis={N} unidade="dec1" medida={ag => media(ag, 'diarias')} classe="bi-g-topo" {...eA}
           dica={(ag, caminho) => ['Média de permanência do seu hospital   ' + fmt(doB(caminho, g => media(g, 'dias')), 'dec1'), 'Total de internações   ' + fmt(ag.aih), 'Permanência total   ' + fmt(ag.dias)]}/>)}
-        {lado(B, 'Estabelecimento B', <Hierarquia titulo="Média de permanência" subtitulo="Grupo › Subgrupo › Procedimento." linhas={hierB} niveis={N} unidade="dec1" medida={ag => media(ag, 'dias')} classe="bi-g-topo"
+        {lado(B, 'Estabelecimento B', <Hierarquia titulo="Média de permanência" subtitulo="Grupo › Subgrupo › Procedimento." linhas={hierB} niveis={N} unidade="dec1" medida={ag => media(ag, 'dias')} classe="bi-g-topo" {...eB}
           dica={ag => ['Permanência total   ' + fmt(ag.dias), 'Total de internações   ' + fmt(ag.aih)]}/>)}</>}
-      {aba === 'evo' && <>{lado(A, 'Estabelecimento A', <G titulo="Valor médio da diária" subtitulo="Por mês de faturamento." forma="linha" unidade="moeda" classe="bi-g-alto" legenda={false} itens={evo(e.evoA)}/>)}
-        {lado(B, 'Estabelecimento B', <G titulo="Valor médio da diária" subtitulo="Por mês de faturamento." forma="linha" unidade="moeda" classe="bi-g-alto" legenda={false} itens={evo(e.evoB)}/>)}</>}
+      {aba === 'evo' && <>{lado(A, 'Estabelecimento A', <G titulo="História · valor médio da diária" subtitulo="Por mês de faturamento." forma="linha" unidade="moeda" classe="bi-g-alto" legenda={false} serie={{ cor: { '': '#3a9d5d' } }} itens={evo(e.evoA)}/>)}
+        {lado(B, 'Estabelecimento B', <G titulo="História · valor médio da diária" subtitulo="Por mês de faturamento." forma="linha" unidade="moeda" classe="bi-g-alto" legenda={false} itens={evo(e.evoB)}/>)}</>}
     </div>
+    <div className="bi-abas-rodape"><Abas rotulo="Tela do comparativo" opcoes={abas} valor={aba} aoMudar={definirAba}/></div>
   </>;
 }
 
-export function EvolucaoMAC({ dados: e, filtros }) {
+// Seletor do procedimento analisado (o mesmo filtro "Análise por procedimento" do painel, direto na página).
+function SeletorProcedimento({ filtros, setFiltros, opcoes }) {
+  const atual = filtros.procedimento?.[0] || '';
+  return <label className="bi-seletor"><span className="bi-filtro-rotulo">Análise por procedimento</span>
+    <select value={atual} onChange={ev => setFiltros(f => ({ ...f, procedimento: ev.target.value ? [ev.target.value] : [] }))}>
+      <option value="">Todos os procedimentos</option>
+      {(opcoes.procedimento || []).map(([id, texto]) => <option key={id} value={id}>{texto}</option>)}
+    </select></label>;
+}
+
+export function EvolucaoMAC({ dados: e, filtros, setFiltros, cruzar, opcoes }) {
   const [aba, definirAba] = useState('diaria');
   const abas = [['diaria', 'Valor médio da diária (mês a mês)'], ['sia', 'Faturamento ambulatorial (mês a mês)'], ['sih', 'Faturamento hospitalar (mês a mês)'], ['yoy', 'Valor médio da diária (ano a ano)']];
   const anterior = chave => { const [a, m] = chave.split('-').map(Number); return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, '0')}`; };
@@ -282,14 +299,18 @@ export function EvolucaoMAC({ dados: e, filtros }) {
     return { nome, valor: p == null || a == null ? null : p === 0 ? 0 : 100 * (a - p) / p };
   }).filter(Boolean);
   return <>
-    <Abas rotulo="Tela da taxa de evolução" opcoes={abas} valor={aba} aoMudar={definirAba}/>
-    {aba === 'diaria' && <G titulo="Valor médio das diárias de internação - evolução em relação ao mês anterior (MoM%)" forma="linha" unidade="taxa" classe="bi-g-topo bi-full" legenda={false}
+    <div className="bi-filtros-pagina">
+      <BotoesFiltro rotulo="Ano (Ctrl+clique soma anos)" itens={opcoes.ano || []} filtros={filtros} chave="ano" cruzar={cruzar} unico={false}/>
+      <SeletorProcedimento filtros={filtros} setFiltros={setFiltros} opcoes={opcoes}/>
+    </div>
+    {aba === 'diaria' && <G titulo="Valor médio das diárias de internação - evolução em relação ao mês anterior (MoM%)" subtitulo="Linha tracejada: variação zero." forma="linha" unidade="taxa" classe="bi-g-topo bi-full" legenda={false} serie={{ linhaZero: true }}
       itens={mom(dia, x => diariaDe(x), true)}/>}
-    {aba === 'sia' && <G titulo="Faturamento ambulatorial - evolução em relação ao mês anterior (MoM%)" forma="linha" unidade="taxa" classe="bi-g-topo bi-full" legenda={false}
+    {aba === 'sia' && <G titulo="Faturamento ambulatorial - evolução em relação ao mês anterior (MoM%)" subtitulo="Linha tracejada: variação zero." forma="linha" unidade="taxa" classe="bi-g-topo bi-full" legenda={false} serie={{ linhaZero: true }}
       itens={mom(sia, x => num(x.valor), true)}/>}
-    {aba === 'sih' && <G titulo="Faturamento hospitalar - evolução em relação ao mês anterior (MoM%)" forma="linha" unidade="taxa" classe="bi-g-topo bi-full" legenda={false}
+    {aba === 'sih' && <G titulo="Faturamento hospitalar - evolução em relação ao mês anterior (MoM%)" subtitulo="Linha tracejada: variação zero." forma="linha" unidade="taxa" classe="bi-g-topo bi-full" legenda={false} serie={{ linhaZero: true }}
       itens={mom(dia, x => num(x.valor), false)}/>}
-    {aba === 'yoy' && <G titulo="Valor médio das diárias de internação - evolução em relação ao ano anterior (YoY%)" subtitulo="Cada mês do ano contra o mesmo mês do ano anterior." forma="linha" unidade="taxa" classe="bi-g-topo bi-full" legenda={false} itens={yoy}/>}
+    {aba === 'yoy' && <G titulo="Valor médio das diárias de internação - evolução em relação ao ano anterior (YoY%)" subtitulo="Cada mês do ano contra o mesmo mês do ano anterior. Linha tracejada: variação zero." forma="linha" unidade="taxa" classe="bi-g-topo bi-full" legenda={false} serie={{ linhaZero: true }} itens={yoy}/>}
+    <div className="bi-abas-rodape"><Abas rotulo="Tela da taxa de evolução" opcoes={abas} valor={aba} aoMudar={definirAba}/></div>
   </>;
 }
 
@@ -390,8 +411,8 @@ export const PAGINAS_MAC = {
   'internacoes': ['Internações', InternacoesMAC, 'internacoes', [['ano', 'Ano'], ['carater', 'Caráter de atendimento'], ['leito', 'Leito'], ['resolutividade', 'CID principal sensível à Atenção Básica?', 'unico'], ['complexidade', 'Complexidade'], ...BASE,
     X.periodo, X.proc, X.estab], 'SIH/SUS (DATASUS)'],
   'producao-hospitalar': ['Produção hospitalar', HospitalarMAC, 'hospitalar', [['ano', 'Ano'], ...BASE, X.periodo, X.spProc], 'SIH/SUS (DATASUS)'],
-  'comparativo': ['Comparativo', ComparativoMAC, 'comparativo', [['procedimento', 'Procedimento', 'unico'], ['unidadesA', 'Estabelecimento A'], ['tipoUnidadeA', 'Tipo de unidade A'], ['anoA', 'Ano A', 'unico'], ['unidadesB', 'Estabelecimento B'], ['tipoUnidadeB', 'Tipo de unidade B'], ['anoB', 'Ano B', 'unico', 'ano']], 'SIA/SIH (DATASUS)'],
-  'taxa-de-evolucao': ['Taxa de evolução', EvolucaoMAC, 'evolucao', [['procedimento', 'Análise por procedimento', 'unico'], ['ano', 'Ano', 'unico'], ...BASE], 'SIA/SIH (DATASUS)'],
+  'comparativo': ['Comparativo', ComparativoMAC, 'comparativo', [['procedimento', 'Procedimento', 'unico'], ['unidadesA', 'Estabelecimento A'], ['tipoUnidadeA', 'Tipo de unidade A'], ['anoA', 'Ano A', 'cruzado'], ['unidadesB', 'Estabelecimento B'], ['tipoUnidadeB', 'Tipo de unidade B'], ['anoB', 'Ano B', 'cruzado', 'ano']], 'SIA/SIH (DATASUS)'],
+  'taxa-de-evolucao': ['Taxa de evolução', EvolucaoMAC, 'evolucao', [['procedimento', 'Análise por procedimento', 'unico'], ['ano', 'Ano', 'cruzado'], ...BASE], 'SIA/SIH (DATASUS)'],
   'especialidades': ['Especialidades', EspecialidadesMAC, 'especialidades', [['ano', 'Ano (SIA + SIH)', 'unico', 'anoEsp'], ['anoCmpt', 'Ano de competência (SIH)', 'unico'], ...BASE], 'SIA/SIH (DATASUS)'],
   'reprocessamentos': ['Reprocessamentos', ReprocessamentosMAC, 'reprocessamentos', [['mesAlta', 'Mês da alta'], ...BASE], 'SIH/SUS (DATASUS)'],
   'detalhe': ['Detalhe', DetalheMAC, null, [], 'DATASUS'],
