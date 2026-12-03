@@ -56,9 +56,10 @@ export function Hierarquia({ titulo, subtitulo, linhas, niveis, medida = ag => a
 // Árvore de decomposição (padrão do Power BI): uma coluna por nível, com cabeçalho; cada nó mostra nome, valor e uma barra
 // proporcional à participação no nó pai. Clicar num nó abre o próximo nível ao lado (um nó aberto por coluna), ligado por
 // conectores curvos; clicar de novo fecha. Colunas longas mostram os 10 maiores e "Mostrar mais".
+// O texto traz o percentual do total; a barra mostra a participação no item do nível anterior (o tooltip diz as duas).
 // linhas: objetos com os campos de `niveis` (texto) e medidas numéricas. rotulos: nome de cada nível (cabeçalhos).
 // medida(ag) → valor do nó (null some); texto(ag, total) → texto do valor; dica(ag) → linhas extras do tooltip do nó.
-const ARV = { largura: 224, espaco: 72, altura: 62, vao: 8, cabecalho: 40, passo: 10, mais: 34 };
+const ARV = { largura: 264, espaco: 72, altura: 62, vao: 8, cabecalho: 40, passo: 10, mais: 34 };
 
 function colunasDaArvore(linhas, niveis, medida, caminho, limites, rotuloRaiz) {
   const raizAg = agregar(linhas), total = medida(raizAg);
@@ -131,7 +132,7 @@ export function Arvore({ titulo, subtitulo, linhas, niveis, rotulos = [], medida
             const folha = c.nivel >= niveis.length - 1;
             return <div className="bi-decomp-coluna" key={c.nivel + '|' + (caminho.slice(0, Math.max(0, c.nivel)).join('›'))} style={{ left: x(i), width: ARV.largura }}>
               <div className="bi-decomp-cab" style={{ height: ARV.cabecalho }}>
-                <strong>{c.nivel < 0 ? (rotuloRaiz || 'Total') : (rotulos[c.nivel] || niveis[c.nivel])}</strong>
+                <strong>{c.nivel < 0 ? 'Total' : (rotulos[c.nivel] || niveis[c.nivel])}</strong>
                 {c.nivel >= 0 && <span>{c.total.toLocaleString('pt-BR')} {c.total === 1 ? 'item' : 'itens'}</span>}
               </div>
               {c.nos.map((no, j) => {
@@ -142,7 +143,7 @@ export function Arvore({ titulo, subtitulo, linhas, niveis, rotulos = [], medida
                   <span className="bi-decomp-barra"><i style={{ width: Math.max(0, Math.min(1, no.parte)) * 100 + '%' }}/></span>
                 </>;
                 const estilo = { top: ARV.cabecalho + c.ys[j], height: ARV.altura };
-                const ajuda = [no.nome, texto(no.ag, total), ...(dica?.(no.ag) || []), raiz || folha ? '' : aberto ? 'Clique para fechar este nível.' : 'Clique para detalhar por ' + (rotulos[c.nivel + 1] || 'próximo nível').toLowerCase() + '.'].filter(Boolean).join(String.fromCharCode(10));
+                const ajuda = [no.nome, texto(no.ag, total), raiz ? '' : percentual(no.valor, colunas[i - 1].nos[colunas[i - 1].escolhido]?.valor) + ' do item anterior', ...(dica?.(no.ag) || []), raiz || folha ? '' : aberto ? 'Clique para fechar este nível.' : 'Clique para detalhar por ' + (rotulos[c.nivel + 1] || 'próximo nível').toLowerCase() + '.'].filter(Boolean).join(String.fromCharCode(10));
                 const classe = 'bi-decomp-no' + (aberto ? ' aberto' : '') + (raiz ? ' raiz' : '') + (folha ? ' folha' : '');
                 return raiz || folha ? <div key={no.nome} className={classe} style={estilo} title={ajuda}>{conteudo}</div>
                   : <button key={no.nome} type="button" className={classe} style={estilo} aria-expanded={aberto}
