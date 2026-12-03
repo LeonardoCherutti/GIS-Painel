@@ -142,8 +142,7 @@ export function Arvore({ titulo, subtitulo, linhas, niveis, rotulos = [], medida
                   <span className="bi-decomp-barra"><i style={{ width: Math.max(0, Math.min(1, no.parte)) * 100 + '%' }}/></span>
                 </>;
                 const estilo = { top: ARV.cabecalho + c.ys[j], height: ARV.altura };
-                const ajuda = [no.nome, texto(no.ag, total), ...(dica?.(no.ag) || []), raiz || folha ? '' : aberto ? 'Clique para fechar este nível.' : 'Clique para detalhar por ' + (rotulos[c.nivel + 1] || 'próximo nível').toLowerCase() + '.'].filter(Boolean).join('
-');
+                const ajuda = [no.nome, texto(no.ag, total), ...(dica?.(no.ag) || []), raiz || folha ? '' : aberto ? 'Clique para fechar este nível.' : 'Clique para detalhar por ' + (rotulos[c.nivel + 1] || 'próximo nível').toLowerCase() + '.'].filter(Boolean).join(String.fromCharCode(10));
                 const classe = 'bi-decomp-no' + (aberto ? ' aberto' : '') + (raiz ? ' raiz' : '') + (folha ? ' folha' : '');
                 return raiz || folha ? <div key={no.nome} className={classe} style={estilo} title={ajuda}>{conteudo}</div>
                   : <button key={no.nome} type="button" className={classe} style={estilo} aria-expanded={aberto}
