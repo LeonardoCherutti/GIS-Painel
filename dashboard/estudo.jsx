@@ -10,7 +10,10 @@ const ESTUDO = {
   aps: { rotulo: 'Estudo APS', paginas: PAGINAS_APS, primeira: 'visao-geral' },
   mac: { rotulo: 'Estudo MAC', paginas: PAGINAS_MAC, primeira: 'inicio' }
 };
-const listaPaginas = tipo => [...(tipo === 'mac' ? [['inicio', 'Início']] : []), ...Object.entries(ESTUDO[tipo].paginas).map(([rota, v]) => [rota, v[0]])];
+const todasPaginas = tipo => [...(tipo === 'mac' ? [['inicio', 'Início']] : []), ...Object.entries(ESTUDO[tipo].paginas).map(([rota, v]) => [rota, v[5] || v[0]])];
+// Menu e Início mostram só as páginas de entrada: as tabelas de detalhe abrem pelo Detalhe e a visão por mês de faturamento abre pela própria tela de defasagem.
+const OCULTAS = new Set(['detalhe-sih', 'detalhe-sia', 'servicos-profissionais', 'reprocessamentos-aih', 'faturamento-e-saida']);
+const listaPaginas = tipo => todasPaginas(tipo).filter(([rota]) => !OCULTAS.has(rota));
 
 // Estabelecimento e Tipo de unidade são sincronizados entre as páginas do MAC (grupos de sincronização do Power BI).
 let sincronizados = { chave: '', unidades: [], tipoUnidade: [] };
@@ -108,12 +111,11 @@ export function PainelEstudo({ tipo, estudo, subtela }) {
   if (!fonte) return <article className="bi"><p role="status">{progresso}</p></article>;
   if (pagina === 'inicio') return <article className="bi">{dadosPaginaPronta ? <InicioMAC dados={resultado} estudo={estudo} paginas={listaPaginas('mac').filter(([r]) => r !== 'inicio')}/> : <p role="status">Carregando…</p>}</article>;
   const [titulo, Pagina, , , fontes] = entrada;
-  const props = { dados: resultado, filtros, setFiltros, mudar, opcoes, estudo, paginas: listaPaginas(tipo) };
+  const props = { dados: resultado, filtros, setFiltros, mudar, opcoes, estudo, paginas: todasPaginas(tipo) };
   return <article className="bi">
     <div className="bi-heading">
       <div><div className="eyebrow">{def.rotulo} · {titulo}</div><h1>{titulo}</h1><p>{estudo.titulo} · {estudo.uf}</p></div>
-      <div className="bi-links"><PaginasEstudo tipo={tipo} estudo={estudo} pagina={pagina}/></div>
-    </div>
+      <div className="bi-links">
     {campos.length > 0 && <div className="bi-controles" ref={controles}>
       <button className="bi-abrir-filtros btn" aria-label={filtrosAbertos ? 'Fechar filtros' : 'Abrir filtros'} title="Filtros" aria-expanded={filtrosAbertos} aria-controls="filtros-do-painel" onClick={() => abrirFiltros(a => !a)}>
         <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5h16l-6.5 7.5V19l-3 1v-7.5L4 5Z"/></svg></button>
@@ -129,6 +131,8 @@ export function PainelEstudo({ tipo, estudo, subtela }) {
         <button className="bi-limpar-modal" onClick={limpar}>Limpar filtros</button>
       </aside>}
     </div>}
+      <PaginasEstudo tipo={tipo} estudo={estudo} pagina={pagina}/></div>
+    </div>
     {!dadosPaginaPronta && Pagina && entrada[2] ? <p role="status">Calculando indicadores…</p>
       : <div aria-busy={ocupado}><Pagina {...props}/>
         <p className="bi-credit">Fonte dos dados: {fontes}. Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p></div>}

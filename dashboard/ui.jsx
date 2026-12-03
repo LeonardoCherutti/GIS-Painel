@@ -38,10 +38,11 @@ export function Seletor({ titulo, opcoes = [], valor, aoMudar }) {
   </div>;
 }
 
-// Cartões: [rótulo, texto]. Valor ausente (BLANK no Power BI) aparece como "(Em branco)".
+// Cartões: [rótulo, texto, tom?]. Valor em cima e título embaixo, centralizados (como no Power BI).
+// Valor ausente (BLANK no Power BI) aparece como "(Em branco)". tom: 'alerta' | 'atencao' | 'ok' colore o cartão.
 export function Cartoes({ itens, classe = '' }) {
-  return <div className={'bi-cards ' + classe}>{itens.map(([rotulo, texto]) => <div key={rotulo} className="bi-box">
-    <span>{rotulo}</span><strong>{texto ?? '(Em branco)'}</strong></div>)}</div>;
+  return <div className={'bi-cards ' + classe}>{itens.map(([rotulo, texto, tom]) => <div key={rotulo} className={'bi-box' + (tom ? ' bi-tom-' + tom : '')}>
+    <strong>{texto ?? '(Em branco)'}</strong><span>{rotulo}</span></div>)}</div>;
 }
 
 // Tabela simples: colunas [campo, título, formatador?]. Valores nulos aparecem em branco, como no Power BI.

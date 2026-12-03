@@ -70,7 +70,7 @@ function PainelExecutivo({dados, estudo}) {
     ['Cobertura da Atenção Primária (publicada)',emBranco(resumo.cobertura),'Resumo do indicador']
   ];
   return <>
-    <div className="bi-cards bi-cards-six bi-panel-cards">{cards.map(([label,value,caption])=><div className="bi-box" key={label}><span>{label}</span><strong>{value}</strong><small>{caption}</small></div>)}</div>
+    <div className="bi-cards bi-cards-six bi-panel-cards">{cards.map(([label,value,caption])=><div className="bi-box" key={label}><strong>{value}</strong><span>{label}</span><small>{caption}</small></div>)}</div>
     <div className="bi-grids bi-panel-grid">
       <section className="bi-box bi-full bi-panel-alerts"><h2>Alertas da competência</h2>
         <p>Pontos a verificar, ordenados pela severidade registrada na fonte.</p>
@@ -168,8 +168,7 @@ function Painel({estudo,pagina}){
     <div className="bi-heading">
       <div><div className="eyebrow">Monitoramento · {eyebrow}</div><h1>{titulo}</h1>
         <p>{estudo.titulo} · {estudo.uf}{referencia&&'　|　'+referencia}</p></div>
-      {estudo.link&&<div className="bi-links"><PaginasRelatorio estudo={estudo} pagina={pagina}/></div>}
-    </div>
+      <div className="bi-links">
     {campos.length>0&&<div className="bi-controles" ref={controles}>
       <button className="bi-abrir-filtros btn" aria-label={filtrosAbertos?'Fechar filtros':'Abrir filtros'} title="Filtros" aria-expanded={filtrosAbertos} aria-controls="filtros-do-painel"
         onClick={()=>abrirFiltros(a=>!a)}><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5h16l-6.5 7.5V19l-3 1v-7.5L4 5Z"/></svg></button>
@@ -185,6 +184,8 @@ function Painel({estudo,pagina}){
         <button className="bi-limpar-modal" onClick={limpar}>Limpar filtros</button>
       </aside>}
     </div>}
+      {estudo.link&&<PaginasRelatorio estudo={estudo} pagina={pagina}/>}</div>
+    </div>
     {!e?<p role="status">Calculando indicadores…</p>:<div aria-busy={ocupado}>{telas[pagina]()}
       <p className="bi-credit">Fonte dos dados: {fontes[pagina]}. Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p></div>}
   </article>;

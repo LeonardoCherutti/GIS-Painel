@@ -243,3 +243,23 @@ summary.bi-arvore-linha:hover{background:var(--surface-2)}
 .bi-arvore-linha b{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
 .bi-arvore-folha .bi-arvore-linha{padding-left:1.4rem}
 .bi-tabela-mais{display:flex;align-items:center;gap:.8rem;margin:.6rem 0 0;font-size:.82rem;color:var(--ink-2)}
+
+/* Cabeçalho: filtro e filtros aplicados ficam à esquerda do botão de páginas. */
+.bi-heading .bi-links{flex-wrap:nowrap;justify-content:flex-end;margin-left:auto;max-width:100%}
+.bi-heading .bi-controles{margin:0;flex-wrap:wrap;justify-content:flex-end}
+.bi-heading .bi-controles .bi-chips{flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:760px){.bi-heading .bi-links{flex-wrap:wrap;width:100%}}
+.bi-acoes-pagina{display:flex;justify-content:flex-end;gap:.5rem;margin:0 0 1rem}
+.bi-acoes-pagina .btn{font-size:.84rem;padding:.45rem .85rem;text-decoration:none}
+
+/* Cartões: valor em cima e título embaixo, centralizados (padrão Power BI). */
+.bi-cards .bi-box{align-items:center;justify-content:center;text-align:center;gap:.3rem;border-top:1px solid var(--line);background:color-mix(in srgb,var(--accent) 6%,var(--surface));border-radius:14px;min-height:96px}
+.bi-cards .bi-box strong{margin:0;line-height:1.1;font-weight:600;order:0}
+.bi-cards .bi-box span{flex:0 0 auto;order:1;font-size:.8rem;line-height:1.35}
+.bi-cards .bi-box small{order:2}
+.bi-cards .bi-tom-alerta{background:color-mix(in srgb,var(--c-alerta) 16%,var(--surface))}
+.bi-cards .bi-tom-alerta strong{color:var(--c-alerta)}
+.bi-cards .bi-tom-atencao{background:color-mix(in srgb,var(--warn) 16%,var(--surface))}
+.bi-cards .bi-tom-atencao strong{color:var(--warn)}
+.bi-cards .bi-tom-ok{background:color-mix(in srgb,var(--ok) 14%,var(--surface))}
+.bi-cards .bi-tom-ok strong{color:var(--ok)}

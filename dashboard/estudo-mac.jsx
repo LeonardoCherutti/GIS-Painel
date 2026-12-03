@@ -63,13 +63,14 @@ export function FaturamentoMAC({ dados: e }) {
 }
 
 // Faturamento e Saída / Saída e Faturamento: AIH por mês (de saída ou de faturamento), com as dicas de média de AIH, permanência e diária.
-function ColunasAIH({ e, tituloEixo }) {
+function ColunasAIH({ e, tituloEixo, estudo, inverter }) {
   const c = um(e.cartoes);
   const linhas = e.serie.map(x => {
     const dicas = ['Valor médio de AIH   ' + fmt(dividir(x.valor, x.linhas), 'moeda'), 'Média de permanência   ' + fmt(dividir(x.dias, x.linhas), 'dec1'), 'Valor médio da diária   ' + fmt(dividir(x.valor, x.dias), 'moeda')];
     return { mes: x.mes, aih: Number(x.aih), valor: Number(x.valor), dicas };
   });
   return <>
+    <div className="bi-acoes-pagina"><a className="btn" href={'#/mac/' + estudo.id + '/' + inverter}>Inverter lógica</a></div>
     <div className="bi-grids" style={{ gridTemplateColumns: '12rem 1fr', alignItems: 'start' }}>
       <Cartoes classe="bi-cards-auto" itens={[['Total de internações', n(c.aih)]]}/>
       <G titulo="Quantidade de AIHs" subtitulo={tituloEixo} forma="coluna" classe="bi-g-medio" legenda={false} serie={{ forma: 'coluna' }}
@@ -80,8 +81,8 @@ function ColunasAIH({ e, tituloEixo }) {
     </div>
   </>;
 }
-export const FaturamentoSaidaMAC = ({ dados }) => <ColunasAIH e={dados} tituloEixo="Por mês de saída (alta) da internação, dentro do mês de faturamento escolhido."/>;
-export const SaidaFaturamentoMAC = ({ dados }) => <ColunasAIH e={dados} tituloEixo="Por mês de faturamento (competência), dentro do mês de saída escolhido."/>;
+export const FaturamentoSaidaMAC = ({ dados, estudo }) => <ColunasAIH e={dados} estudo={estudo} inverter="saida-e-faturamento" tituloEixo="Por mês de saída (alta) da internação, dentro do mês de faturamento escolhido."/>;
+export const SaidaFaturamentoMAC = ({ dados, estudo }) => <ColunasAIH e={dados} estudo={estudo} inverter="faturamento-e-saida" tituloEixo="Por mês de faturamento (competência), dentro do mês de saída escolhido."/>;
 
 export function AmbulatorialMAC({ dados: e, filtros, setFiltros }) {
   const c = um(e.cartoes);
@@ -311,12 +312,12 @@ export function ReprocessamentosAIHMAC({ dados: e }) {
 
 const SIH_FILTROS = [['procedimento', 'Procedimento', 'unico'], ['ano', 'Ano', 'unico'], ['unidades', 'Estabelecimento'], ['tipoUnidade', 'Tipo de unidade']];
 const BASE = [['unidades', 'Estabelecimento'], ['tipoUnidade', 'Tipo de unidade']];
-// rota → [título, componente, consulta, campos do painel de filtros ([chave, rótulo, 'unico'?, chave das opções?]), fonte]
+// rota → [título, componente, consulta, campos do painel de filtros ([chave, rótulo, 'unico'?, chave das opções?]), fonte, rótulo no menu (opcional)]
 export const PAGINAS_MAC = {
   'cnes': ['CNES', CNESMAC, 'cnes', BASE, 'CNES (DATASUS)'],
   'faturamento': ['Faturamento', FaturamentoMAC, 'faturamento', [['ano', 'Ano', 'unico'], ...BASE], 'SIA/SIH (DATASUS)'],
-  'faturamento-e-saida': ['Faturamento e Saída', FaturamentoSaidaMAC, 'faturamentoSaida', [['anoFat', 'Ano de faturamento', 'unico'], ['mesFat', 'Mês de faturamento', 'unico'], ['carater', 'Caráter de atendimento'], ['resolutividade', 'Resolutividade do CID', 'unico'], ...BASE], 'SIH/SUS (DATASUS)'],
-  'saida-e-faturamento': ['Saída e Faturamento', SaidaFaturamentoMAC, 'saidaFaturamento', [['anoSaida', 'Ano de saída', 'unico'], ['mesSaida', 'Mês de saída', 'unico'], ['carater', 'Caráter de atendimento'], ['resolutividade', 'Resolutividade do CID', 'unico'], ...BASE], 'SIH/SUS (DATASUS)'],
+  'faturamento-e-saida': ['Defasagem do faturamento · por mês de faturamento',FaturamentoSaidaMAC, 'faturamentoSaida', [['anoFat', 'Ano de faturamento', 'unico'], ['mesFat', 'Mês de faturamento', 'unico'], ['carater', 'Caráter de atendimento'], ['resolutividade', 'Resolutividade do CID', 'unico'], ...BASE], 'SIH/SUS (DATASUS)'],
+  'saida-e-faturamento': ['Defasagem do faturamento · por mês de saída', SaidaFaturamentoMAC, 'saidaFaturamento', [['anoSaida', 'Ano de saída', 'unico'], ['mesSaida', 'Mês de saída', 'unico'], ['carater', 'Caráter de atendimento'], ['resolutividade', 'Resolutividade do CID', 'unico'], ...BASE], 'SIH/SUS (DATASUS)', 'Defasagem do faturamento'],
   'producao-ambulatorial': ['Produção Ambulatorial', AmbulatorialMAC, 'ambulatorial', [['ano', 'Ano', 'unico'], ['tipoProducao', 'Tipo de produção', 'unico'], ['municipio', 'Município de residência do paciente', 'unico'], ...BASE], 'SIA/SUS (DATASUS)'],
   'internacoes': ['Internações', InternacoesMAC, 'internacoes', [['ano', 'Ano', 'unico'], ['carater', 'Caráter de atendimento'], ['leito', 'Leito'], ['resolutividade', 'CID principal sensível à Atenção Básica?', 'unico'], ['complexidade', 'Complexidade'], ...BASE], 'SIH/SUS (DATASUS)'],
   'producao-hospitalar': ['Produção hospitalar', HospitalarMAC, 'hospitalar', [['ano', 'Ano', 'unico'], ...BASE], 'SIH/SUS (DATASUS)'],
