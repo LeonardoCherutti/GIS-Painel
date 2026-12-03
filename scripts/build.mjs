@@ -31,8 +31,15 @@ if (!temDados) {
   process.exit(0);
 }
 await build({
-  entryPoints: ['dashboard/app.jsx'], bundle: true, format: 'esm', target: 'es2022',
-  outfile: out + '/bi/app.js', minify: true, define: { 'process.env.NODE_ENV': '"production"' }
+  entryPoints: {
+    app: 'dashboard/app.jsx',
+    // Secondary entry points make esbuild extract shared dependencies to chunks.
+    // The catalog imports only app.js; the extra entries serve as split points.
+    graficos: 'dashboard/graficos.jsx',
+    data: 'dashboard/data.js'
+  }, bundle: true, splitting: true, format: 'esm', target: 'es2022',
+  outdir: out + '/bi', entryNames: '[name]', chunkNames: 'chunk-[hash]', assetNames: 'asset-[hash]',
+  minify: true, define: { 'process.env.NODE_ENV': '"production"' }
 });
 const appHash = createHash('sha256').update(await readFile(out + '/bi/app.js')).digest('hex').slice(0, 16);
 await cp(out + '/bi/app.js', out + '/bi/app-' + appHash + '.js');
