@@ -16,8 +16,12 @@ fato_aps_credenciamento fato_aps_equipe_pagamento fato_aps_plano fato_aps_produc
 fato_equipe_sem_financiamento fato_fns_repasse fato_fragilidade_cnes fato_indicador fato_mac_teto_evolucao fato_mac_teto_portaria fato_mac_teto_resumo
 fato_populacao fato_produtividade_vinculo fato_sia_mensal fato_sih_mensal fato_sisab_validacao`.split(/\s+/);
 export const OPCIONAIS_APS = {
-  fato_aps_sigtap: 'SELECT NULL::VARCHAR AS competencia, NULL::VARCHAR AS procedimento, NULL::BIGINT AS quantidade, NULL::BOOLEAN AS com_codigo WHERE false'
+  fato_aps_sigtap: 'SELECT NULL::VARCHAR AS competencia, NULL::VARCHAR AS procedimento, NULL::BIGINT AS quantidade, NULL::BOOLEAN AS com_codigo WHERE false',
+  // Parâmetros de regra publicados com os dados (codigo, valor). Sem a tabela, o painel não inventa parâmetro: omite o que depende dele.
+  fato_parametro: 'SELECT NULL::VARCHAR AS codigo, NULL::DOUBLE AS valor WHERE false'
 };
+// Códigos em fato_parametro usados pela Produtividade: horas por dia de um vínculo de 40 h e atendimentos esperados por hora.
+export const PARAMETROS_PRODUTIVIDADE = { horasDia: 'APS_HORAS_DIA_VINCULO', atendimentosHora: 'APS_ATENDIMENTOS_POR_HORA' };
 
 export const inicialAPS = { unidades: [], tipoUnidade: [], financiamento: [], tipoEquipe: [], catInd: [], catOdo: [], tipoEquipeProd: [], categoriaProd: [] };
 
@@ -138,9 +142,12 @@ export const consultasAPS = {
   produtividade: f => {
     const w = onde([], ['v.tipo_equipe', f.tipoEquipeProd], ['v.categoria', f.categoriaProd]);
     return {
-      serie: consulta(`SELECT c.rotulo AS nome, v.categoria AS serie, SUM(v.atendimentos) AS atendimentos, SUM(v.vinculos_40h) AS vinculos
-        FROM fato_produtividade_vinculo v JOIN dim_competencia_APS c ON c.competencia = v.competencia${w.sql}
-        GROUP BY c.competencia, c.rotulo, c.ordem, v.categoria ORDER BY c.ordem, v.categoria`, w.valores)
+      // Dias úteis (segunda a sexta) calculados pelo calendário de cada competência.
+      serie: consulta(`SELECT c.rotulo AS nome, v.categoria AS serie, SUM(v.atendimentos) AS atendimentos, SUM(v.vinculos_40h) AS vinculos, c.dias_uteis AS dias_uteis
+        FROM fato_produtividade_vinculo v JOIN (SELECT d.*, (SELECT COUNT(*) FROM generate_series(CAST(d.dia AS TIMESTAMP), CAST(last_day(d.dia) AS TIMESTAMP), INTERVAL 1 DAY) t(x) WHERE isodow(x) < 6) AS dias_uteis
+          FROM (SELECT *, CAST(strptime(CAST(competencia AS VARCHAR) || '01', '%Y%m%d') AS DATE) AS dia FROM dim_competencia_APS) d) c ON c.competencia = v.competencia${w.sql}
+        GROUP BY c.competencia, c.rotulo, c.ordem, c.dias_uteis, v.categoria ORDER BY c.ordem, v.categoria`, w.valores),
+      parametros: consulta(`SELECT codigo, valor FROM fato_parametro`)
     };
   },
   procedimentos: () => ({

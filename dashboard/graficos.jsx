@@ -172,7 +172,7 @@ function opcoes(tipo, itens, unidade, largura, cores, serie) {
     yAxis:{...eixo,type:'value',show:false},
     series:[['Valor do indicador selecionado',cores.media,'valor'],['Meta do indicador selecionado',cores.alerta,'meta']].map(([name,color,key])=>({
       name,type:'line',smooth:.3,symbol:'circle',symbolSize:7,lineStyle:{width:2.5,color},itemStyle:{color,borderWidth:0},
-      connectNulls:false,label:{show:true,position:'top',distance:7,color:texto,fontSize:11,fontWeight:600},
+      connectNulls:false,label:{show:true,position:'top',distance:7,color:texto,fontSize:11,fontWeight:600,formatter:p=>p.value==null?'':breve(p.value,unidade)},
       data:itens.map(x=>({name:x.id||x.nome,value:x[key]}))
     }))};
   if (tipo === 'saldo') return {...comum,grid:{left:10,right:10,top:30,bottom:42},
@@ -281,7 +281,9 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
   const ref = useRef(null), atualizar = useRef(null), atual = useRef(null);
   const [medida, setMedida] = useState(inicial);
   const moeda = medida === 'valor';
-  const unidade = unidadeFixa || (moeda ? 'moeda' : '');
+  // Só o botão de alternar decide a unidade (valor = R$). Sem o botão, a unidade vem de `unidadeFixa`; o padrão é número puro,
+  // pois "valor" como medida inicial também nomeia contagens (profissionais, AIH, procedimentos).
+  const unidade = unidadeFixa || (alternavel && moeda ? 'moeda' : '');
   const titulo = titulos[alternavel && moeda ? 1 : 0];
   const itens = useMemo(() => dadosDaMedida(linhas, medida, tipo, limite), [linhas, medida, tipo, limite]);
   const temDados = itens.some(item => item.valor != null);

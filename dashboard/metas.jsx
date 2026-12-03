@@ -9,6 +9,8 @@ export function TelaMetas({ dados }) {
   const [codigo, setCodigo] = useState(() => opcoes.find(x => x.nome === 'População estimada')?.codigo || opcoes[0]?.codigo || '');
   // Segmentador "Indicador": seleção única obrigatória, valor inicial "População estimada".
   const linhas = useMemo(() => (dados.serieIndicador || []).filter(x => x.codigo === codigo).map(x => ({ ...x, id: x.competencia, nome: x.mes })), [dados.serieIndicador, codigo]);
+  // Unidade do indicador escolhido (R$, %, dias ou quantidade): vem do resumo do indicador, não do tipo do gráfico.
+  const unidade = linhas[0]?.unidade;
   const c = dados.cartoes?.[0] || {};
   const n = v => v == null ? null : Number(v).toLocaleString('pt-BR');
   return <div className="bi-goals">
@@ -26,7 +28,7 @@ export function TelaMetas({ dados }) {
     <label className="bi-goal-filter">Indicador<select value={codigo} onChange={ev => setCodigo(ev.target.value)}>
       {opcoes.map(x => <option value={x.codigo} key={x.codigo}>{x.nome}</option>)}
     </select></label>
-    <Grafico tipo="meta-linhas" inicial="qtd" alternavel={false} classe="bi-full bi-goal-chart" titulos={['Evolução do indicador e meta']}
+    <Grafico tipo="meta-linhas" inicial="qtd" alternavel={false} unidadeFixa={['moeda', 'taxa', 'dias'].includes(unidade) ? unidade : undefined} classe="bi-full bi-goal-chart" titulos={['Evolução do indicador e meta']}
       subtitulo="Escolha um indicador acima para ver a série mensal e a meta definida para ele." itens={linhas}
       mensagemVazia="Não há série mensal para o indicador selecionado."/>
   </div>;

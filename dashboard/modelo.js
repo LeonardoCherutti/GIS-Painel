@@ -107,7 +107,8 @@ export function consultasMetas(f) {
     indicadoresDisponiveis: consulta(`SELECT codigo, nome FROM dim_indicador ORDER BY ordem, nome`),
     // Valor = SUM(valor) do mês; Meta = MAX(fato_meta.meta) do indicador (sem filtro de mês), só nos meses com valor.
     serieIndicador: consulta(`SELECT m.competencia, c.rotulo AS mes, m.codigo, SUM(m.valor) AS valor,
-      (SELECT MAX(x.meta) FROM fato_meta x WHERE x.codigo = m.codigo) AS meta
+      (SELECT MAX(x.meta) FROM fato_meta x WHERE x.codigo = m.codigo) AS meta,
+      (SELECT MAX(r.unidade) FROM fato_indicador_resumo r WHERE r.codigo = m.codigo) AS unidade
       FROM fato_indicador_mensal m JOIN dim_competencia c ON c.competencia = m.competencia${w.sql}
       GROUP BY m.competencia, c.rotulo, c.ordem, m.codigo HAVING SUM(m.valor) IS NOT NULL ORDER BY c.ordem`, w.valores)
   };
@@ -148,19 +149,19 @@ export function consultasAmbulatorial(f) {
     cartoes: cartoesResumo({ qtd: 'MAC_AMB_QTD', valor: 'MAC_AMB_VALOR', taxa: 'MAC_AMB_APROVACAO', glosa: 'MAC_AMB_GLOSA', oci: 'MAC_OCI_QTD' }),
     linhaQtd: serieMensal({ qtd: 'MAC_AMB_QTD' }, f.meses),
     linhaValor: serieMensal({ qtd: 'MAC_AMB_VALOR' }, f.meses),
-    grupos: sia(true, w => `SELECT COALESCE(${nivel}, '(Em branco)') AS nome, SUM(f.valor_aprovado) AS valor
+    grupos: sia(true, w => `SELECT COALESCE(${nivel}, '(Em branco)') AS nome, SUM(f.valor_aprovado) AS valor, SUM(f.qtd_aprovada) AS qtd
       FROM fato_sia f ${ligaProc}${w} GROUP BY 1`),
-    ocupacoes: sia(true, w => `SELECT COALESCE(c.descricao, '(Em branco)') AS nome, SUM(f.qtd_aprovada) AS qtd
+    ocupacoes: sia(true, w => `SELECT COALESCE(c.descricao, '(Em branco)') AS nome, SUM(f.qtd_aprovada) AS qtd, SUM(f.valor_aprovado) AS valor
       FROM fato_sia f LEFT JOIN dim_cbo c ON c.cbo = f.cbo${w} GROUP BY 1`),
-    estabelecimentos: sia(true, w => `SELECT COALESCE(e.nome, '(Em branco)') AS nome, MIN(f.cnes) AS id, SUM(f.valor_aprovado) AS valor
+    estabelecimentos: sia(true, w => `SELECT COALESCE(e.nome, '(Em branco)') AS nome, MIN(f.cnes) AS id, SUM(f.valor_aprovado) AS valor, SUM(f.qtd_aprovada) AS qtd
       FROM fato_sia f LEFT JOIN dim_estabelecimento e ON e.cnes = f.cnes${w} GROUP BY 1`),
-    instrumentos: sia(true, w => `SELECT COALESCE(i.codigo, '') AS id, COALESCE(i.descricao, '(Em branco)') AS nome, SUM(f.qtd_aprovada) AS qtd
+    instrumentos: sia(true, w => `SELECT COALESCE(i.codigo, '') AS id, COALESCE(i.descricao, '(Em branco)') AS nome, SUM(f.qtd_aprovada) AS qtd, SUM(f.valor_aprovado) AS valor
       FROM fato_sia f LEFT JOIN dim_instrumento i ON i.codigo = f.instrumento${w} GROUP BY 1, 2`),
-    complexidades: sia(false, w => `SELECT c.rotulo AS mes, COALESCE(k.codigo, '') AS id, COALESCE(k.descricao, '(Em branco)') AS nome, SUM(f.valor_aprovado) AS valor
+    complexidades: sia(false, w => `SELECT c.rotulo AS mes, COALESCE(k.codigo, '') AS id, COALESCE(k.descricao, '(Em branco)') AS nome, SUM(f.valor_aprovado) AS valor, SUM(f.qtd_aprovada) AS qtd
       FROM fato_sia f JOIN dim_competencia c ON c.competencia = f.competencia
       LEFT JOIN dim_complexidade_sia k ON k.codigo = f.complexidade${w}
       GROUP BY c.rotulo, c.ordem, k.codigo, k.descricao, k.ordem ORDER BY c.ordem, k.ordem`),
-    procedimentos: sia(true, w => `SELECT COALESCE(p.descricao, '(Em branco)') AS nome, SUM(f.valor_aprovado) AS valor
+    procedimentos: sia(true, w => `SELECT COALESCE(p.descricao, '(Em branco)') AS nome, SUM(f.valor_aprovado) AS valor, SUM(f.qtd_aprovada) AS qtd
       FROM fato_sia f ${ligaProc}${w} GROUP BY 1`)
   };
 }

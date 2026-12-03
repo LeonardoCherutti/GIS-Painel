@@ -1,47 +1,52 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Grafico, fmt } from './graficos.jsx';
 import { Cartoes, Tabela, mes } from './ui.jsx';
 
 const unico = (c, chaves) => chaves.map(([k, rotulo]) => [rotulo, c?.[k]]);
 
-// Cada gráfico mostra uma só medida, como no Power BI (sem alternância valor × quantidade).
+// Gráficos com quantidade e valor usam o mesmo gráfico, com botão para alternar a medida.
+// Une duas séries mensais (quantidade e valor, ambas em `qtd`) em itens { id, nome, qtd, valor }.
+const juntar = (quantidades, valores) => {
+  const ids = new Map();
+  for (const x of quantidades || []) ids.set(x.id, { id: x.id, nome: x.nome, qtd: x.qtd });
+  for (const x of valores || []) ids.set(x.id, { ...(ids.get(x.id) || { id: x.id, nome: x.nome }), valor: x.qtd });
+  return [...ids.values()];
+};
 export function Ambulatorial({ dados: e, filtros, setFiltros, mudar, subir }) {
+  const linha = useMemo(() => juntar(e.linhaQtd, e.linhaValor), [e.linhaQtd, e.linhaValor]);
   const nivel = filtros.subgrupo.length ? 'procedimento' : filtros.grupo.length ? 'subgrupo' : 'grupo';
   return <>
     <Cartoes itens={unico(e.cartoes[0], [['qtd', 'Procedimentos ambulatoriais MAC aprovados'], ['valor', 'Valor aprovado da produção ambulatorial MAC'],
       ['taxa', 'Taxa de aprovação da produção ambulatorial'], ['glosa', 'Valor ambulatorial não aprovado (glosa)'],
       ['oci', 'Procedimentos de Ofertas de Cuidados Integrados (OCI) aprovados']])}/>
     <div className="bi-grids">
-      <Grafico inicial="qtd" alternavel={false} tipo="linha" classe="bi-full bi-line" titulos={['Procedimentos ambulatoriais MAC aprovados']}
-        subtitulo="Quantidade aprovada por mês (financiamento MAC, gestão municipal)." itens={e.linhaQtd} selecionar={x => mudar('meses', x.id)}/>
-      <Grafico inicial="qtd" alternavel={false} unidadeFixa="moeda" tipo="linha" classe="bi-full bi-line" titulos={['Valor aprovado da produção ambulatorial MAC']}
-        subtitulo="Valor aprovado por mês." itens={e.linhaValor} selecionar={x => mudar('meses', x.id)}/>
-      <Grafico inicial="valor" alternavel={false} titulos={['Valor aprovado']} subtitulo={[...filtros.grupo, ...filtros.subgrupo].join(' › ')}
+      <Grafico inicial="qtd" tipo="linha" classe="bi-full bi-line" titulos={['Procedimentos ambulatoriais MAC aprovados', 'Valor aprovado da produção ambulatorial MAC']}
+        subtitulo="Aprovado por mês (financiamento MAC, gestão municipal)." itens={linha} selecionar={x => mudar('meses', x.id)}/>
+      <Grafico inicial="valor" titulos={['Procedimentos aprovados', 'Valor aprovado']} subtitulo={[...filtros.grupo, ...filtros.subgrupo].join(' › ')}
         classe="bi-pair bi-deep" itens={e.grupos} limite={nivel === 'subgrupo' ? 15 : undefined} voltar={nivel === 'grupo' ? null : subir}
         selecionar={x => nivel === 'procedimento' ? mudar(nivel, x.nome) : setFiltros(f => ({ ...f, [nivel]: [x.nome], procedimento: [] }))}/>
-      <Grafico inicial="qtd" alternavel={false} titulos={['Procedimentos por ocupação']} limite={15}
-        subtitulo="As 15 ocupações (CBO) com mais procedimentos aprovados" classe="bi-pair bi-deep" itens={e.ocupacoes} selecionar={x => mudar('ocupacao', x.nome)}/>
-      <Grafico inicial="valor" alternavel={false} titulos={['Valor aprovado por estabelecimento (12 meses)']} limite={10}
-        subtitulo="Os 10 estabelecimentos de maior valor" classe="bi-pair bi-middle" itens={e.estabelecimentos} selecionar={x => mudar('unidades', x.id)}/>
-      <Grafico inicial="qtd" alternavel={false} titulos={['Instrumento de registro (12 meses)']}
+      <Grafico inicial="qtd" titulos={['Procedimentos por ocupação', 'Valor aprovado por ocupação']} limite={15}
+        subtitulo="As 15 ocupações (CBO) com mais procedimentos ou maior valor aprovado" classe="bi-pair bi-deep" itens={e.ocupacoes} selecionar={x => mudar('ocupacao', x.nome)}/>
+      <Grafico inicial="valor" titulos={['Procedimentos aprovados por estabelecimento (12 meses)', 'Valor aprovado por estabelecimento (12 meses)']} limite={10}
+        subtitulo="Os 10 estabelecimentos de maior produção" classe="bi-pair bi-middle" itens={e.estabelecimentos} selecionar={x => mudar('unidades', x.id)}/>
+      <Grafico inicial="qtd" titulos={['Instrumento de registro (12 meses)', 'Valor por instrumento de registro (12 meses)']}
         subtitulo="BPA consolidado, BPA individualizado, APAC e RAAS" classe="bi-pair bi-middle" tipo="rosca" itens={e.instrumentos} selecionar={x => mudar('instrumento', x.id)}/>
-      <Grafico inicial="valor" alternavel={false} titulos={['Valor aprovado por complexidade']} subtitulo="Média e alta complexidade em cada mês (todos os financiamentos, gestão municipal)."
+      <Grafico inicial="valor" titulos={['Procedimentos aprovados por complexidade', 'Valor aprovado por complexidade']} subtitulo="Média e alta complexidade em cada mês (todos os financiamentos, gestão municipal)."
         tipo="colunas" classe="bi-full bi-complex" itens={e.complexidades} selecionar={x => mudar('complexidade', x.id)}/>
-      <Grafico inicial="valor" alternavel={false} titulos={['Procedimentos de maior valor (12 meses)']} limite={20}
-        subtitulo="Os 20 procedimentos com maior valor aprovado." classe="bi-full bi-last" itens={e.procedimentos}/>
+      <Grafico inicial="valor" titulos={['Procedimentos mais frequentes (12 meses)', 'Procedimentos de maior valor (12 meses)']} limite={20}
+        subtitulo="Os 20 procedimentos com maior quantidade ou valor aprovado." classe="bi-full bi-last" itens={e.procedimentos}/>
     </div>
   </>;
 }
 
 export function Hospitalar({ dados: e, mudar }) {
+  const linha = useMemo(() => juntar(e.linhaQtd, e.linhaValor), [e.linhaQtd, e.linhaValor]);
   return <>
     <Cartoes classe="bi-cards-six" itens={unico(e.cartoes[0], [['qtd', 'Internações MAC aprovadas (AIH)'], ['valor', 'Valor aprovado da produção hospitalar MAC'],
       ['permanencia', 'Permanência média'], ['mortalidade', 'Taxa de mortalidade hospitalar'], ['eletivas', 'Cirurgias eletivas realizadas'], ['rejeicao', 'Taxa de rejeição de AIH']])}/>
     <div className="bi-grids">
-      <Grafico inicial="qtd" alternavel={false} tipo="linha" classe="bi-full bi-line" titulos={['Internações MAC aprovadas']}
-        subtitulo="AIH aprovadas por mês (financiamento MAC, gestão municipal)." itens={e.linhaQtd} selecionar={x => mudar('meses', x.id)}/>
-      <Grafico inicial="qtd" alternavel={false} unidadeFixa="moeda" tipo="linha" classe="bi-full bi-line" titulos={['Valor aprovado das internações MAC']}
-        subtitulo="Valor total das AIH aprovadas." itens={e.linhaValor} selecionar={x => mudar('meses', x.id)}/>
+      <Grafico inicial="qtd" tipo="linha" classe="bi-full bi-line" titulos={['Internações MAC aprovadas', 'Valor aprovado das internações MAC']}
+        subtitulo="AIH aprovadas por mês (financiamento MAC, gestão municipal)." itens={linha} selecionar={x => mudar('meses', x.id)}/>
       <Grafico inicial="qtd" alternavel={false} titulos={['Internações por especialidade (12 meses)']}
         subtitulo="Todas as AIH aprovadas sob gestão municipal." classe="bi-pair bi-middle" itens={e.especialidades} selecionar={x => mudar('especialidade', x.id)}/>
       <Grafico inicial="qtd" alternavel={false} titulos={['Internações por hospital (12 meses)']} limite={10}

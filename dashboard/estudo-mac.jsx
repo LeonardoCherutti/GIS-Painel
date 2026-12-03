@@ -113,8 +113,8 @@ export function AmbulatorialMAC({ dados: e, filtros, setFiltros }) {
   </>;
 }
 
-// Dias do Calendario no período do eixo (QtdDiasPeriodo).
-const taxaOcupacao = (dias, chave) => dividir(dias, 71 * diasDoPeriodo(chave));
+// Ocupação = diárias ÷ (leitos SUS do CNES × dias do período do eixo). Sem leitos no CNES, não há taxa.
+const taxaOcupacao = (dias, chave, leitos) => dividir(dias, num(leitos) * diasDoPeriodo(chave));
 
 export function InternacoesMAC({ dados: e, filtros, setFiltros }) {
   const c = um(e.cartoes);
@@ -126,7 +126,7 @@ export function InternacoesMAC({ dados: e, filtros, setFiltros }) {
     return [{ nome: rotuloPeriodo(m), serie: 'Aprovado', valor: num(a?.valor), dica: pct == null ? undefined : ['% Rejeição   ' + fmt(pct, 'taxa')] }, { nome: rotuloPeriodo(m), serie: 'Rejeitado', valor: num(r?.valor) }];
   });
   const qtd = meses.flatMap(m => {
-    const a = aprovadas.get(m), r = rejeitadas.get(m), taxa = a ? taxaOcupacao(a.dias, m) : null;
+    const a = aprovadas.get(m), r = rejeitadas.get(m), taxa = a ? taxaOcupacao(a.dias, m, um(e.leitosSus).leitos) : null;
     return [{ nome: rotuloPeriodo(m), serie: 'Aprovadas', valor: num(a?.aih), dica: taxa == null ? undefined : ['Taxa de ocupação (%)   ' + fmt(100 * taxa, 'taxa')] }, { nome: rotuloPeriodo(m), serie: 'Rejeitadas', valor: num(r?.aih) }];
   });
   const cor = { Rejeitado: '#c4452d', Rejeitadas: '#c4452d' };
@@ -224,10 +224,10 @@ export function EvolucaoMAC({ dados: e, filtros }) {
       return { nome: rotuloMes(k), valor: v };
     });
   };
-  const anos = filtros.ano.length ? filtros.ano.map(Number) : [2021, 2022, 2023, 2024, 2025, 2026];
+  const anos = filtros.ano.length ? filtros.ano.map(Number) : [...new Set(e.anoMes.map(x => Number(x.ano)))];
   const yoy = MESES.map((nome, i) => {
     const soma = lista => { const ls = e.anoMes.filter(x => Number(x.mes) === i + 1 && lista.includes(Number(x.ano))); return ls.length ? { valor: ls.reduce((s, x) => s + Number(x.valor ?? 0), 0), dias: ls.reduce((s, x) => s + Number(x.dias ?? 0), 0) } : null; };
-    const atual = soma(anos), anterior_ = soma(anos.map(a => a - 1).filter(a => a >= 2021 && a <= 2026));
+    const atual = soma(anos), anterior_ = soma(anos.map(a => a - 1));
     if (!atual) return null;
     const a = diariaDe(atual), p = diariaDe(anterior_);
     return { nome, valor: p == null || a == null ? null : p === 0 ? 0 : 100 * (a - p) / p };

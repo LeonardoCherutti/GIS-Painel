@@ -2,7 +2,7 @@
 // Fonte da regra: auditoria do Power BI (3-mac: modelo_semantico, medidas_dax, inventario, 05-mac-hospitalar, piloto_paridade_resultado). O Power BI é o gabarito.
 // Convenções reproduzidas:
 //  - Estabelecimentos[CNES] filtra todos os fatos e o cadastro CNES (SIA por CODUNI, SIH por CNES, SIH_SP por SP_CNES).
-//  - Calendario[Date] (2021-01-01 a 2026-12-31) filtra SIH, SIH_RJ e SIH_SP pela Competência. NÃO filtra o SIA (que usa MVM) nem ✓ SIA + SIH (usa Ano).
+//  - Calendario[Date] filtra SIH, SIH_RJ e SIH_SP pela Competência (sem limite fixo de datas: vale o período que existe nos dados). NÃO filtra o SIA (que usa MVM) nem ✓ SIA + SIH (usa Ano).
 //  - ✓ SIH_SP ↔ ✓ SIH é muitos-para-muitos por Competência: filtros do SIH chegam ao SP como "mesmas competências", não "mesmas AIH".
 //  - Comparar A filtra SIA_Comparativo e ✓ SIH_Comparativo; Comparar B filtra ✓ SIA e ✓ SIH.
 //  - Medida que devolve vazio some do gráfico (BLANK); DIVIDE sem alternativa devolve vazio.
@@ -51,7 +51,6 @@ class Q {
   get vazio() { return !this.t.length; }
 }
 const anos = lista => (lista || []).map(Number);
-const DENTRO = col => `${col} BETWEEN DATE '2021-01-01' AND DATE '2026-12-31'`; // Calendario fixo 2021–2026
 
 // Estabelecimentos[CNES] → fato.
 function estab(q, col, f, unidades = f.unidades, tipo = f.tipoUnidade, tabela = 'estab') {
@@ -64,11 +63,10 @@ function estab(q, col, f, unidades = f.unidades, tipo = f.tipoUnidade, tabela = 
 const porProc = (q, col, f) => q.add(f.procedimento?.length ? `${col} IN (SELECT CódProc FROM proc WHERE DescProc IN (${f.procedimento.map(() => '?').join(',')}))` : null, ...(f.procedimento || []));
 
 // ✓ SIH (ou ✓ SIH_RJ) com os segmentadores relacionados. `opcoes`: ano → Calendario (ano da Competência); mes/anoSaida etc. tratados pelo chamador.
-function sih(f, { alias = 's', ano = f.ano, dentro = false, carater = true, extra } = {}) {
+function sih(f, { alias = 's', ano = f.ano, carater = true, extra } = {}) {
   const q = new Q();
   estab(q, `${alias}.CNES`, f);
   if (ano?.length) q.em(`year(${alias}."Competência")`, anos(ano));
-  if (dentro) q.add(DENTRO(`${alias}."Competência"`));
   if (carater) {
     if (f.carater?.length) q.add(`${alias}.CAR_INT IN (SELECT CAR_INT FROM carater_intern WHERE "DESC" IN (${f.carater.map(() => '?').join(',')}))`, ...f.carater);
     if (f.leito?.length) q.add(`${alias}.ESPEC IN (SELECT "Cód_Leito/Espec" FROM leito_espec WHERE "Desc_Leito/Espec" IN (${f.leito.map(() => '?').join(',')}))`, ...f.leito);
@@ -80,11 +78,10 @@ function sih(f, { alias = 's', ano = f.ano, dentro = false, carater = true, extr
   return q;
 }
 // ✓ SIH_SP: filtros próprios (CNES, ano) e, havendo filtro no SIH, as competências desse SIH (relação muitos-para-muitos por Competência).
-function sp(f, { ano = f.ano, dentro = false, comSih = true } = {}) {
+function sp(f, { ano = f.ano, comSih = true } = {}) {
   const q = new Q();
   estab(q, 'p.SP_CNES', f);
   if (ano?.length) q.em('year(p."Competência")', anos(ano));
-  if (dentro) q.add(DENTRO('p."Competência"'));
   if (f.procedimento?.length) q.add(`p.SP_ATOPROF IN (SELECT CódProc FROM proc WHERE DescProc IN (${f.procedimento.map(() => '?').join(',')}))`, ...f.procedimento);
   if (comSih) {
     const s = sih(f, { alias: 's2', ano });
@@ -193,12 +190,14 @@ export const consultasMAC = {
   },
 
   internacoes: f => {
-    const s = sih(f, { dentro: true }), r = sih(f, { alias: 'r', dentro: true }), p = sp(f, { dentro: true });
+    const s = sih(f), r = sih(f, { alias: 'r' }), p = sp(f);
     const chave = col => mesChave(col, f.gran);
-    const sCartoes = sih(f);
+    const sCartoes = sih(f), lq = estab(new Q(), 'l.CNES', f);
     const flat = (n1, juncao) => `SELECT COALESCE(${n1}, '(Em branco)') AS nome, COUNT(DISTINCT s.N_AIH) AS qtd, SUM(s.VAL_TOT) AS valor, MIN(s.PROC_REA) AS codigo FROM sih s${juncao}${sCartoes.sql} GROUP BY ${n1}`;
     return {
       cartoes: consulta(`SELECT COUNT(DISTINCT s.N_AIH) AS aih, SUM(s.VAL_TOT) AS valor, SUM(s.VAL_SH) AS val_sh, SUM(s.VAL_SP) AS val_sp FROM sih s${sCartoes.sql}`, sCartoes.v),
+      // Leitos SUS cadastrados no CNES (respeitando os estabelecimentos selecionados): base da taxa de ocupação.
+      leitosSus: consulta(`SELECT SUM(l.SUS) AS leitos FROM cnes_leitos l${lq.sql}`, lq.v),
       aprovadas: consulta(`SELECT ${chave('s."Competência"')} AS mes, SUM(s.VAL_TOT) AS valor, COUNT(DISTINCT s.N_AIH) AS aih, SUM(s.DIAS_PERM) AS dias, SUM(s.VAL_SH) AS val_sh
         FROM sih s${s.sql} GROUP BY 1 ORDER BY 1`, s.v),
       rejeitadas: consulta(`SELECT ${chave('r."Competência"')} AS mes, SUM(r.VAL_TOT) AS valor, COUNT(DISTINCT r.N_AIH) AS aih FROM sih_rj r${r.sql} GROUP BY 1 ORDER BY 1`, r.v),
@@ -215,7 +214,7 @@ export const consultasMAC = {
 
   hospitalar: f => {
     const p = sp(f), s = sih(f);
-    const pm = sp(f, { dentro: true }), sm = sih(f, { dentro: true });
+    const pm = sp(f), sm = sih(f);
     const chave = col => mesChave(col, f.gran);
     const hier = (campo, juncao, extra = '') => `SELECT COALESCE(${campo}, '(Em branco)') AS nome, SUM(p.SP_QT_PROC) AS valor${extra} FROM sih_sp p${juncao}${p.sql} GROUP BY ${campo}`;
     return {
@@ -262,7 +261,7 @@ export const consultasMAC = {
 
   evolucao: f => {
     // Filtro de ano: Calendario (SIH) e MVM (SIA). Os meses anteriores seguem os mesmos filtros (PREVIOUSMONTH só troca a data).
-    const s = sih(f, { dentro: true });
+    const s = sih(f);
     const a = sia(f);
     return {
       diaria: consulta(`SELECT strftime(s."Competência", '%Y-%m') AS mes, SUM(s.VAL_TOT) AS valor, SUM(s.DIAS_PERM) AS dias FROM sih s${s.sql} GROUP BY 1 ORDER BY 1`, s.v),
@@ -283,7 +282,7 @@ export const consultasMAC = {
       hierarquia: consulta(`SELECT COALESCE(g.DescGrupo, '(Em branco)') AS n1, COALESCE(sg.DescSubGrupo, '(Em branco)') AS n2, COALESCE(d.DescProc, '(Em branco)') AS n3,
         SUM(s.VAL_TOT) AS valor_total, COUNT(s.N_AIH) AS aih, SUM(s.DIAS_PERM) AS dias FROM sih s LEFT JOIN grupo g ON g.CódGrupo = s.GrupoProc
         LEFT JOIN subgrupo sg ON sg.CódSubGrupo = s.SubGrupoProc LEFT JOIN proc d ON d.CódProc = s.PROC_REA${s.sql} GROUP BY 1, 2, 3`, s.v),
-      mensal: consulta(`SELECT month(s."Competência") AS mes, SUM(s.VAL_TOT) AS valor, SUM(s.DIAS_PERM) AS dias FROM sih s${sm.sql}${sm.vazio ? ' WHERE ' : ' AND '}${DENTRO('s."Competência"')} GROUP BY 1 ORDER BY 1`, sm.v)
+      mensal: consulta(`SELECT month(s."Competência") AS mes, SUM(s.VAL_TOT) AS valor, SUM(s.DIAS_PERM) AS dias FROM sih s${sm.sql} GROUP BY 1 ORDER BY 1`, sm.v)
     };
   },
 
@@ -310,7 +309,7 @@ export const consultasMAC = {
 
   detalheSIH: f => {
     // Ano e Mês vêm de ✓ SIA[MVM], que não tem relação com o SIH: cada mês do SIA repete os totais do SIH (confirmado no piloto M06).
-    const s = sih(f, { dentro: false });
+    const s = sih(f);
     const a = new Q();
     estab(a, 'a.CODUNI', f);
     return {
@@ -330,7 +329,7 @@ export const consultasMAC = {
     };
   },
   detalheSP: f => {
-    const p = sp(f, { dentro: false });
+    const p = sp(f);
     return {
       tabela: consulta(`SELECT strftime(p."Competência", '%Y-%m') AS competencia, p.SP_NAIH AS aih, p.SP_ATOPROF AS codigo, COALESCE(d.DescProc, '(Em branco)') AS procedimento,
         SUM(p.SP_VALATO) AS valor, SUM(p.SP_QT_PROC) AS qtd FROM sih_sp p LEFT JOIN proc d ON d.CódProc = p.SP_ATOPROF${p.sql}

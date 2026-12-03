@@ -6,7 +6,7 @@ export const ESTUDOS = {
   aps: {
     tabelas: Object.fromEntries(TABELAS_APS.map(t => [t, t])),
     // Tabelas que podem faltar no município: entram vazias (0 linhas é resultado válido).
-    opcionais: { fato_aps_sigtap: { apelido: 'fato_aps_sigtap', vazio: OPCIONAIS_APS.fato_aps_sigtap } },
+    opcionais: Object.fromEntries(Object.entries(OPCIONAIS_APS).map(([nome, vazio]) => [nome, { apelido: nome, vazio }])),
     colunas: {}, inicial: inicialAPS, consultas: consultasAPS, opcoes: consultasOpcoesAPS
   },
   mac: {

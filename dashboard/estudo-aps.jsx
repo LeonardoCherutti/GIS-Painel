@@ -2,6 +2,7 @@ import React from 'react';
 import { Grafico, fmt } from './graficos.jsx';
 import { Cartoes, Tabela } from './ui.jsx';
 import { Hierarquia, Arvore, percentual } from './estudo-ui.jsx';
+import { PARAMETROS_PRODUTIVIDADE } from './modelo-aps.js';
 
 // Estudo APS: páginas do relatório Power BI "Estudo APS" (10 páginas de conteúdo). Medidas e regras: ver modelo-aps.js.
 const n = v => v == null ? null : fmt(Number(v));
@@ -101,15 +102,20 @@ export function ProducaoAPS({ dados: e }) {
 
 export function ProdutividadeAPS({ dados: e, filtros }) {
   const ESPERADA = 'Média diária esperada de atendimentos';
+  // Parâmetros de regra vêm dos dados (fato_parametro); sem eles, não há linha esperada nem tempo por atendimento.
+  const par = Object.fromEntries(e.parametros.map(p => [p.codigo, num(p.valor)]));
+  const horasDia = par[PARAMETROS_PRODUTIVIDADE.horasDia], porHora = par[PARAMETROS_PRODUTIVIDADE.atendimentosHora];
+  const esperadaOk = horasDia != null && porHora != null;
   const itens = e.serie.flatMap(x => {
-    const media = x.atendimentos == null ? null : Number(x.atendimentos) / 22;
-    const esperada = x.vinculos == null ? null : Number(x.vinculos) * 8 * 4;
-    const tempo = x.vinculos != null && media ? Number(x.vinculos) * 8 * 60 / media : null;
-    return [{ nome: x.nome, serie: x.serie, valor: media, dica: tempo == null ? undefined : ['Tempo médio por atendimento (min)   ' + fmt(tempo, 'dec1')] },
-      { nome: x.nome, serie: ESPERADA, valor: esperada }];
+    const media = x.atendimentos == null || !Number(x.dias_uteis) ? null : Number(x.atendimentos) / Number(x.dias_uteis);
+    const esperada = x.vinculos == null || !esperadaOk ? null : Number(x.vinculos) * horasDia * porHora;
+    const tempo = x.vinculos != null && media && horasDia != null ? Number(x.vinculos) * horasDia * 60 / media : null;
+    const linha = { nome: x.nome, serie: x.serie, valor: media, dica: tempo == null ? undefined : ['Tempo médio por atendimento (min)   ' + fmt(tempo, 'dec1')] };
+    return esperadaOk ? [linha, { nome: x.nome, serie: ESPERADA, valor: esperada }] : [linha];
   });
-  return <G titulo="Média diária de atendimentos (colunas) e média diária esperada: 4 atendimentos por hora de vínculo (linha)" subtitulo="Média diária = atendimentos ÷ 22 dias úteis. Esperada = vínculos de 40 h × 8 h × 4 atendimentos por hora."
-    forma="coluna" unidade="dec1" classe="bi-g-topo bi-full" eixo2={[ESPERADA]} unidade2="dec1" cor={{ [ESPERADA]: '#946800' }} itens={itens}/>;
+  return <G titulo={esperadaOk ? 'Média diária de atendimentos (colunas) e média diária esperada (linha)' : 'Média diária de atendimentos'}
+    subtitulo={'Média diária = atendimentos ÷ dias úteis do mês (segunda a sexta).' + (esperadaOk ? ' Esperada = vínculos de 40 h × ' + fmt(horasDia) + ' h × ' + fmt(porHora) + ' atendimentos por hora.' : ' A média esperada não é exibida: os parâmetros de horas por dia e de atendimentos por hora não vieram nos dados.')}
+    forma="coluna" unidade="dec1" classe="bi-g-topo bi-full" eixo2={esperadaOk ? [ESPERADA] : []} unidade2="dec1" cor={{ [ESPERADA]: '#946800' }} itens={itens}/>;
 }
 
 export function ProcedimentosAPS({ dados: e }) {
