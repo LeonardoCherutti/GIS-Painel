@@ -165,11 +165,13 @@ export function AmbulatorialMAC({ dados: e, filtros, setFiltros, opcoes, cruzar 
         <QtdOuValor titulo="Procedimentos realizados - por gênero" tipo="rosca" classe="bi-g-medio" qtd={e.sexo.map(x => ({ id: x.nome, nome: x.nome, valor: Number(x.valor) }))}
           valor={e.sexo.map(x => ({ id: x.nome, nome: x.nome, valor: Number(x.faturamento) }))} {...sel('sexoSel')}/>
       </div>
-      <div className="bi-full"><Hierarquia titulo="Origem do cidadão" subtitulo="Estado e município de residência dos pacientes atendidos." linhas={e.origem.map(x => ({ ...x, qtd: Number(x.qtd), valor: Number(x.valor) }))}
-        niveis={['uf', 'municipio']} medida={ag => ag.qtd} dica={ag => ['Valor total dos atendimentos   ' + fmt(ag.valor, 'moeda')]} classe="bi-g-topo bi-full"
-        idFolha={(nome, trilha) => trilha[0] + '|' + nome} {...folha(filtros, cruzar, 'municipioSel')}/></div>
-      <div className="bi-full"><QtdOuValor titulo="Ambulatorial por CBO" subtitulo="Categorias profissionais com mais registros (quantidade) ou maior faturamento (valor) no período." forma="barra" classe="bi-g-topo" legenda={false}
-        qtd={plano(e.cboQtd.map(x => ({ nome: x.nome, valor: x.qtd })))} valor={plano(e.cboValor)} {...sel('cboSel')}/></div>
+      <div className="bi-full bi-grids" style={{ gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 3fr)' }}>
+      <Hierarquia titulo="Origem do cidadão" subtitulo="Estado e município de residência dos pacientes atendidos." linhas={e.origem.map(x => ({ ...x, qtd: Number(x.qtd), valor: Number(x.valor) }))}
+        niveis={['uf', 'municipio']} medida={ag => ag.qtd} dica={ag => ['Valor total dos atendimentos   ' + fmt(ag.valor, 'moeda')]} classe="bi-g-topo"
+        idFolha={(nome, trilha) => trilha[0] + '|' + nome} {...folha(filtros, cruzar, 'municipioSel')}/>
+      <QtdOuValor titulo="Ambulatorial por CBO" subtitulo="Categorias profissionais com mais registros (quantidade) ou maior faturamento (valor) no período." forma="barra" classe="bi-g-topo" legenda={false}
+        qtd={plano(e.cboQtd.map(x => ({ nome: x.nome, valor: x.qtd })))} valor={plano(e.cboValor)} {...sel('cboSel')}/>
+      </div>
       <Hierarquia titulo="Ranking quantitativo por procedimento" subtitulo="Grupo › Subgrupo › Procedimento." linhas={e.procedimentoHierarquia.map(x => ({ ...x, qtd: Number(x.qtd), valor: Number(x.valor) }))}
         niveis={['n1', 'n2', 'n3']} medida={ag => ag.qtd} dica={ag => ['Faturamento   ' + fmt(ag.valor, 'moeda')]} classe="bi-g-topo" {...folha(filtros, cruzar, 'siaProcSel')}/>
       <Hierarquia titulo="Ranking valorativo por estabelecimento" subtitulo="Tipo de unidade › Estabelecimento." linhas={e.estabelecimentoHierarquia.map(x => ({ ...x, qtd: Number(x.qtd), valor: Number(x.valor) }))}
