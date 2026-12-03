@@ -16,7 +16,7 @@ const todasPaginas = tipo => [['inicio', 'Início'], ...Object.entries(ESTUDO[ti
 const OCULTAS = new Set(['detalhe-sih', 'detalhe-sia', 'servicos-profissionais', 'reprocessamentos-aih', 'faturamento-e-saida']);
 const listaPaginas = tipo => todasPaginas(tipo).filter(([rota]) => !OCULTAS.has(rota));
 
-// Estabelecimento e Tipo de unidade são sincronizados entre as páginas do MAC (grupos de sincronização do Power BI).
+// Estabelecimento e Tipo de unidade são sincronizados entre as páginas do MAC.
 let sincronizados = { chave: '', unidades: [], tipoUnidade: [] };
 
 // Seleções iniciais: os segmentadores de seleção obrigatória começam no último período com dado (as seleções salvas do template eram do arquivo de exemplo).

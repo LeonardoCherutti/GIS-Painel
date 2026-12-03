@@ -15,7 +15,7 @@ import { Menu, mes, alternar } from './ui.jsx';
 import { PainelEstudo } from './estudo.jsx';
 import './style.css';
 
-// Segmentadores de cada página (painel de filtros do Power BI): [chave do filtro, título].
+// Segmentadores de cada página (painel de filtros): [chave do filtro, título].
 const filtrosPagina = {
   painel: [['alertaPilar','Pilar do alerta'],['alertaSeveridade','Severidade'],['indicadorPilar','Pilar do indicador']],
   metas: [['meses','Mês']], financeiro: [['meses','Mês']], regional: [['meses','Mês']],

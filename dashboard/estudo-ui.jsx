@@ -43,7 +43,7 @@ export function QtdOuValor({ titulo, subtitulo, qtd, valor, inicial = 'valor', t
     controle={<button type="button" onClick={() => definirMedida(porValor ? 'qtd' : 'valor')}>{porValor ? 'Ver quantidade' : 'Ver valor'}</button>}/>;
 }
 
-// Abas de uma página (botões que alternam telas, como os bookmarks do Power BI): opcoes = [[id, rótulo]].
+// Abas de uma página (botões que alternam telas): opcoes = [[id, rótulo]].
 export function Abas({ rotulo, opcoes, valor, aoMudar }) {
   return <div className="bi-abas" role="tablist" aria-label={rotulo}>
     {opcoes.map(([id, texto]) => <button key={id} type="button" role="tab" className={'btn' + (valor === id ? ' atual' : '')} aria-selected={valor === id} onClick={() => aoMudar(id)}>{texto}</button>)}
@@ -98,7 +98,7 @@ export function Hierarquia({ titulo, subtitulo, linhas, niveis, medida = ag => a
     mensagemVazia={mensagemVazia}/>;
 }
 
-// Árvore de decomposição (padrão do Power BI): uma coluna por nível, com cabeçalho; cada nó mostra nome, valor e uma barra
+// Árvore de decomposição: uma coluna por nível, com cabeçalho; cada nó mostra nome, valor e uma barra
 // proporcional à participação no nó pai. Clicar num nó abre o próximo nível ao lado (um nó aberto por coluna), ligado por
 // conectores curvos; clicar de novo fecha. Colunas longas mostram os 10 maiores e "Mostrar mais".
 // O texto traz o percentual do total; a barra mostra a participação no item do nível anterior (o tooltip diz as duas).

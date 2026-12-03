@@ -5,7 +5,6 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "paridade": "node scripts/paridade.mjs",
     "fumaca": "node scripts/fumaca.mjs",
     "fumaca:aps": "node scripts/fumaca-estudo.mjs aps && node scripts/fumaca-render.mjs aps",
     "fumaca:mac": "node scripts/fumaca-estudo.mjs mac && node scripts/fumaca-render.mjs mac"

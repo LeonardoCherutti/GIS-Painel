@@ -39,15 +39,15 @@ export function Seletor({ titulo, opcoes = [], valor, aoMudar }) {
   </div>;
 }
 
-// Cartões: [rótulo, texto, tom?]. Valor em cima e título embaixo, centralizados (como no Power BI).
-// Valor ausente (BLANK no Power BI) aparece como "(Em branco)". tom: 'alerta' | 'atencao' | 'ok' colore o cartão.
+// Cartões: [rótulo, texto, tom?]. Valor em cima e título embaixo, centralizados.
+// Valor ausente aparece como "(Em branco)". tom: 'alerta' | 'atencao' | 'ok' colore o cartão.
 export function Cartoes({ itens, classe = '' }) {
   // Valores em reais a partir de R$ 10.000 aparecem compactos (R$ 10 mil, R$ 1,1Mi).
   return <div className={'bi-cards ' + classe}>{itens.map(([rotulo, texto, tom]) => <div key={rotulo} className={'bi-box' + (tom ? ' bi-tom-' + tom : '')}>
     <strong>{compactarTextoMoeda(texto) ?? '(Em branco)'}</strong><span>{rotulo}</span></div>)}</div>;
 }
 
-// Tabela simples: colunas [campo, título, formatador?]. Valores nulos aparecem em branco, como no Power BI.
+// Tabela simples: colunas [campo, título, formatador?]. Valores nulos aparecem em branco.
 export function Tabela({ colunas, linhas, vazio = 'Sem registros para os filtros selecionados.', classe = '', classeCelula }) {
   if (!linhas?.length) return <div className="bi-panel-empty">{vazio}</div>;
   return <div className={'bi-table-scroll ' + classe}><table><thead><tr>{colunas.map(([campo, titulo]) => <th key={campo}>{titulo}</th>)}</tr></thead>

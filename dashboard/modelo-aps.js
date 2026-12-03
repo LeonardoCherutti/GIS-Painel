@@ -1,5 +1,5 @@
 // Consultas do estudo APS sobre os Parquets do modelo (R2: aps/<ibge6>/).
-// Fonte da regra: auditoria do Power BI (2-aps: modelo_semantico, medidas_dax, inventario, 04-aps). O Power BI é o gabarito.
+// Fonte da regra: documentação do modelo semântico do estudo APS (medidas e inventário de tabelas).
 // Convenções reproduzidas:
 //  - Medidas de SIA, SIH, CNES e SISAB só somam estabelecimentos com no_escopo = TRUE (gestão municipal).
 //  - Segmentadores de Estabelecimento e Tipo de unidade usam dim_estabelecimento_sel (só estabelecimentos no escopo) e filtram dim_estabelecimento.

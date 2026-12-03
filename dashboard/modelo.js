@@ -1,6 +1,6 @@
 // Consultas do Monitoramento sobre os 50 Parquets canônicos (sem tabelas agregadas próprias).
-// Fonte da regra: docs/migracao-powerbi do repositório Pipelines (03-monitoramento, 02-dax-para-sql, 06-parquets-por-tela, medidas_dax).
-// O Power BI é o gabarito. Convenções do modelo reproduzidas aqui:
+// Fonte da regra: documentação do modelo do monitoramento (03-monitoramento, 06-parquets-por-tela, medidas).
+// Convenções do modelo reproduzidas aqui:
 //  - dim_competencia (Mês) filtra fato_indicador_mensal, fato_sia, fato_sih, fato_fluxo, fato_aps_*, fato_cnes_* (menos fato_cnes_mudanca).
 //  - dim_estabelecimento filtra fato_sia, fato_sih, fato_fluxo, fato_aih_reprocessamento, fato_sih_*, fato_cnes_* (menos movimento e resumo).
 //  - Sem relação: fato_alerta, fato_meta (só com dim_indicador), fato_indicador_resumo (só com dim_indicador), fato_cnes_mudanca, fato_mac_teto_*.

@@ -1,5 +1,5 @@
 // Consultas do estudo MAC sobre os Parquets do modelo (R2: mac/<ibge6>/, arquivos powerbi_typed/NNN.parquet).
-// Fonte da regra: auditoria do Power BI (3-mac: modelo_semantico, medidas_dax, inventario, 05-mac-hospitalar, piloto_paridade_resultado). O Power BI é o gabarito.
+// Fonte da regra: documentação do modelo semântico do estudo MAC (medidas, hospitalar e validação).
 // Convenções reproduzidas:
 //  - Estabelecimentos[CNES] filtra todos os fatos e o cadastro CNES (SIA por CODUNI, SIH por CNES, SIH_SP por SP_CNES).
 //  - Calendario[Date] filtra SIH, SIH_RJ e SIH_SP pela Competência (sem limite fixo de datas: vale o período que existe nos dados). NÃO filtra o SIA (que usa MVM) nem ✓ SIA + SIH (usa Ano).
@@ -149,7 +149,7 @@ const mesChave = (col, gran) => gran === 'ano' ? `strftime(${col}, '%Y')` : `str
 //   IN_TP_VAL 1 = VAL_SH (serviços hospitalares: diárias, taxas, materiais, medicamentos, exames simples),
 //   IN_TP_VAL 2 = VAL_SP (serviços profissionais: honorários dos profissionais), 3 = VAL_SH_FED e 4 = VAL_SP_FED (complementos federais);
 //   VAL_TOT = SH + SP + complementos. O arquivo SP tipado não traz IN_TP_VAL: os valores de SH e SP vêm do RD (✓ SIH: VAL_SH, VAL_SP).
-//   A medida original do Power BI ([Valor profissional] = SP_VALATO com SP_QT_PROC = 0) somava SP + os dois complementos federais
+//   A medida antiga ([Valor profissional] = SP_VALATO com SP_QT_PROC = 0) somava SP + os dois complementos federais
 //   (inclusive o hospitalar): não é o valor dos serviços profissionais e não é usada.
 // SP_QT_PROC = quantidade de procedimentos realizados na AIH. Secundários = todos menos o procedimento principal (SP_ATOPROF ≠ SP_PROCREA).
 const secundarios = 'SUM(p.SP_QT_PROC) FILTER (WHERE p.SP_ATOPROF <> p.SP_PROCREA)';

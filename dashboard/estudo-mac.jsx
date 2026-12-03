@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { Grafico, fmt } from './graficos.jsx';
+import { Grafico, fmt, compactarTextoMoeda } from './graficos.jsx';
 import { Cartoes, Tabela } from './ui.jsx';
 import { Abas, Hierarquia, Arvore, TabelaLonga, percentual, agregadoDoCaminho, trilhaNoFiltro } from './estudo-ui.jsx';
 import { MesesAlta } from './reprocessamentos.jsx';
 import { MESES, rotuloMes } from './modelo-mac.js';
 
-// Estudo MAC: páginas do relatório Power BI "Estudo MAC" (17 páginas). Medidas e regras: ver modelo-mac.js.
+// Estudo MAC: 17 páginas. Medidas e regras: ver modelo-mac.js.
 const n = v => v == null ? null : fmt(Number(v));
 const moeda = v => v == null ? null : fmt(Number(v), 'moeda');
 const num = v => v == null ? null : Number(v);
@@ -93,15 +93,35 @@ export function CNESMAC({ dados: e }) {
 
 // Faturamento: cartões agrupados (geral, ambulatorial, hospitalar) e o ano em botões na página.
 const GrupoCartoes = ({ titulo, itens }) => <section className="bi-grupo-cartoes"><h2>{titulo}</h2><Cartoes classe="bi-cards-auto" itens={itens}/></section>;
+// Faturamento: três caixas (total, ambulatorial, hospitalar). Em cada uma, os anos à esquerda e, separados por uma linha, os valores à direita
+// (título em cima, valor grande, descrição embaixo). O ano é um só filtro da página: Ctrl/Cmd+clique soma anos.
+function CaixaFaturamento({ titulo, classe = '', filtros, cruzar, opcoes, valores }) {
+  const atual = filtros.ano || [];
+  return <fieldset className={'bi-fat-caixa ' + classe}><legend>{titulo}</legend>
+    <div className="bi-fat-anos" role="group" aria-label="Ano" title="Ctrl+clique soma anos">
+      {(opcoes.ano || []).map(([id, texto]) => <button key={id} type="button" className={atual.includes(id) ? 'atual' : ''} aria-pressed={atual.includes(id)}
+        onClick={ev => cruzar('ano', id, { multiplo: ev.ctrlKey || ev.metaKey })}>{texto}</button>)}
+    </div>
+    <div className="bi-fat-valores">{valores.map(([rotulo, valor, descricao]) => <div className="bi-fat-valor" key={rotulo}>
+      <h3>{rotulo}</h3><strong>{compactarTextoMoeda(valor) ?? '(Em branco)'}</strong><p>{descricao}</p></div>)}</div>
+  </fieldset>;
+}
 export function FaturamentoMAC({ dados: e, filtros, cruzar, opcoes }) {
-  const c = um(e.cartoes);
-  return <>
-    <BotoesFiltro rotulo="Ano (Ctrl+clique soma anos)" itens={opcoes.ano || []} filtros={filtros} chave="ano" cruzar={cruzar} unico={false}/>
-    <GrupoCartoes titulo="Visão geral" itens={[['Valor total dos procedimentos (ambulatorial + hospitalar)', moeda(c.valor)], ['Quantidade total de procedimentos realizados', n(c.producao)]]}/>
-    <GrupoCartoes titulo="Ambulatorial" itens={[['Faturamento ambulatorial', moeda(c.fat_sia)], ['Atendimentos ambulatoriais', n(c.atendimentos)]]}/>
-    <GrupoCartoes titulo="Hospitalar" itens={[['Faturamento SIH', moeda(c.fat_sih)], ['Quantidade total de AIHs', n(c.aih)], ['Valor dos serviços profissionais', moeda(c.profissional)],
-      ['Valor dos serviços hospitalares', moeda(c.val_sh)], ['Procedimentos secundários', n(c.secundarios)]]}/>
-  </>;
+  const c = um(e.cartoes), caixa = { filtros, cruzar, opcoes };
+  return <div className="bi-fat">
+    <CaixaFaturamento {...caixa} titulo="Faturamento total" classe="total" valores={[
+      ['Produção total', n(c.producao), 'Quantidade total de procedimentos realizados nos atendimentos ambulatoriais e internações'],
+      ['Valor total', moeda(c.valor), 'Valor total da produção ambulatorial e hospitalar no período selecionado']]}/>
+    <CaixaFaturamento {...caixa} titulo="Faturamento ambulatorial" classe="ambulatorial" valores={[
+      ['Atendimentos', n(c.atendimentos), 'Quantidade total de atendimentos ambulatoriais no período selecionado'],
+      ['Faturamento SIA', moeda(c.fat_sia), 'Faturamento ambulatorial total no período selecionado']]}/>
+    <CaixaFaturamento {...caixa} titulo="Faturamento hospitalar" classe="hospitalar" valores={[
+      ['AIHs', n(c.aih), 'Quantidade total de internações hospitalares SUS no período selecionado'],
+      ['Faturamento SIH', moeda(c.fat_sih), 'Valor total das AIHs no período selecionado'],
+      ['Valor dos serviços profissionais', moeda(c.profissional), 'Fração do faturamento das AIHs referente aos serviços profissionais no período selecionado'],
+      ['Valor dos serviços hospitalares', moeda(c.val_sh), 'Fração do faturamento das AIHs referente aos serviços hospitalares no período selecionado'],
+      ['Atos na internação', n(c.secundarios), 'Quantidade de procedimentos secundários, OPMEs e procedimentos especiais nas internações do período selecionado']]}/>
+  </div>;
 }
 
 // Grupo de botões de um filtro da página. unico: clique escolhe um item e outro clique no mesmo desfaz; senão Ctrl/Cmd+clique soma itens.
@@ -380,7 +400,7 @@ export function DetalheMAC({ estudo, paginas }) {
 const mesNome = m => m == null ? '' : MESES[Number(m) - 1];
 export function DetalheSIHMAC({ dados: e }) {
   return <>
-    <p className="bi-nota">Ano e mês vêm do SIA (mês de processamento), que não tem relação com o SIH: cada mês repete os totais do SIH, comportamento idêntico ao relatório original do Power BI.</p>
+    <p className="bi-nota">Ano e mês vêm do SIA (mês de processamento), que não tem relação com o SIH: cada mês repete os totais do SIH.</p>
     <TabelaLonga colunas={[['ano', 'Ano'], ['mes', 'Mês', mesNome], ['codigo', 'Código'], ['procedimento', 'Procedimento'], ['val_sp', 'Valor SP', moeda], ['val_sh', 'Valor SH', moeda], ['val_tot', 'Valor total', moeda],
       ['aih', 'AIH', n], ['dias', 'Diárias (DIAS_PERM)', n], ['diagnostico', 'Diagnóstico principal']]}
       linhas={e.tabela.map(x => ({ ...x, vmd: dividir(x.val_tot, x.dias) }))}/>

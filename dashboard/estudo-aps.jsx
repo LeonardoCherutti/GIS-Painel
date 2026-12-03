@@ -6,7 +6,7 @@ import { CNESMAC, BASE } from './estudo-mac.jsx';
 import { Hierarquia, Arvore, percentual, BotaoModal, QtdOuValor, trilhaNoFiltro } from './estudo-ui.jsx';
 import { REGRA_PRODUTIVIDADE } from './modelo-aps.js';
 
-// Estudo APS: páginas do relatório Power BI "Estudo APS" (10 páginas de conteúdo). Medidas e regras: ver modelo-aps.js.
+// Estudo APS: 10 páginas de conteúdo. Medidas e regras: ver modelo-aps.js.
 const n = v => v == null ? null : fmt(Number(v));
 const moeda = v => v == null ? null : fmt(Number(v), 'moeda');
 const taxa = v => v == null ? null : fmt(Number(v), 'taxa');
@@ -206,7 +206,7 @@ export function MacAPS({ dados: e }) {
     <div className="bi-acoes-pagina"><BotaoModal rotulo="Ver portarias do teto" titulo="Portarias que compõem o teto MAC">
       <Tabela colunas={[['documento', 'Portaria'], ['data', 'Data'], ['tipo', 'Tipo'], ['assunto', 'Assunto'], ['recurso', 'Recurso'], ['parcela', 'Efeito financeiro (parcela)'], ['valor', 'Valor anual da portaria', moeda]]} linhas={e.portarias}/></BotaoModal></div>
     <div className="bi-grids" style={{ marginTop: '1rem' }}>
-      <div className="bi-full"><G titulo="Produção MAC aprovada por mês" subtitulo="A série hospitalar mostra o total do período em todos os meses, como no relatório original do Power BI." forma="coluna" unidade="moeda" classe="bi-g-alto" itens={meses}/></div>
+      <div className="bi-full"><G titulo="Produção MAC aprovada por mês" subtitulo="A série hospitalar mostra o total do período em todos os meses." forma="coluna" unidade="moeda" classe="bi-g-alto" itens={meses}/></div>
       <G titulo="Composição do teto MAC" forma="barra" unidade="moeda" classe="bi-g-medio" legenda={false} itens={barras(e.componentes)}/>
       <G titulo="Evolução anual do teto MAC" forma="linha" unidade="moeda" classe="bi-g-medio" legenda={false} itens={barras(e.evolucao)}/>
       <div className="bi-full"><G titulo="Repasses do FNS ao MAC por mês (sem FAEC)" forma="coluna" unidade="moeda" classe="bi-g-medio" legenda={false} itens={barras(e.fns)}/></div>

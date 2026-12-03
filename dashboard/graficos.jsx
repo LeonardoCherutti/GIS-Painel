@@ -307,7 +307,7 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
       data: cats.map(c => {
         const v = valor.get(c + SEP + nome);
         if (v == null) return { name: c, value: null };
-        // Seleção do filtro cruzado: o item escolhido fica em evidência e os demais esmaecem (como no Power BI).
+        // Seleção do filtro cruzado: o item escolhido fica em evidência e os demais esmaecem.
         const apagado = destaque.size > 0 && !destaque.has(String(c));
         const realce = destaque.size === 0 ? {} : linha ? (apagado ? { opacity: .35 } : { borderColor: '#fff', borderWidth: 2 }) : apagado ? { opacity: .3 } : {};
         const ponto = { name: c, value: empilhado === '100' && !eixo2.includes(nome) ? (total(c) ? 100 * v / total(c) : null) : v,
