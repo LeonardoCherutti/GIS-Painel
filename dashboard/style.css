@@ -270,3 +270,11 @@ summary.bi-arvore-linha:hover{background:var(--surface-2)}
 .bi-anos .btn,.bi-ver-periodo{font-size:.82rem;padding:.42rem .8rem}
 .bi-anos .btn.atual{background:var(--accent);color:#fff;border-color:var(--accent)}
 .bi-ver-periodo{min-width:8.5rem}
+
+/* Carregamento dos gráficos: o desenho anterior fica esmaecido sob um indicador até os dados novos chegarem. */
+.bi-chart{position:relative}
+.bi-chart-carregando .bi-plot,.bi-chart-carregando .bi-plot-scroll,.bi-chart-carregando .bi-bar-scroll,.bi-chart-carregando .bi-empty{opacity:.35;transition:opacity 160ms ease;pointer-events:none}
+.bi-carregando{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:.55rem;color:var(--ink-2);font-size:.82rem;font-weight:600;z-index:2;pointer-events:none}
+.bi-carregando-roda{width:20px;height:20px;border-radius:50%;border:2.5px solid color-mix(in srgb,var(--accent) 22%,transparent);border-top-color:var(--accent);animation:bi-girar 750ms linear infinite}
+@keyframes bi-girar{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.bi-carregando-roda{animation-duration:2.4s}}

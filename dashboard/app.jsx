@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { abrirDados, analisar } from './data.js';
 import { inicial } from './modelo.js';
-import { fmt } from './graficos.jsx';
+import { fmt, CarregandoGraficos } from './graficos.jsx';
 import { paginas } from './paginas.js';
 import { rotasNativas, ordemInicio, PaginasRelatorio } from './pages-menu.jsx';
 import { TelaCNES } from './cnes.jsx';
@@ -121,6 +121,8 @@ function Painel({estudo,pagina}){
   const ibge = estudo.ibge || String(estudo.id).replace(/^mon-/,'');
   const [fonte,setFonte]=useState(null),[resultado,setResultado]=useState(null),[erro,setErro]=useState(''),[progresso,status]=useState('Iniciando…'),[vez,repetir]=useState(0);
   const [filtros,setFiltros]=useState(inicial),[ocupado,ocupadoEm]=useState(false),[filtrosAbertos,abrirFiltros]=useState(false);
+  // Filtros que produziram o resultado em tela: enquanto diferem dos atuais, os gráficos estão carregando (não redesenham nem animam).
+  const [filtrosDoResultado,definirFiltrosDoResultado]=useState(null);
   const controles=useRef(null);
   const campos=filtrosPagina[pagina]||[];
   useEffect(()=>{
@@ -138,7 +140,8 @@ function Painel({estudo,pagina}){
   useEffect(()=>{
     if(!fonte||pagina==='detalhe')return;
     let ativo=true;ocupadoEm(true);
-    analisar(fonte.con,filtros,pagina).then(r=>{if(ativo){setResultado(r);ocupadoEm(false);}}).catch(e=>{if(ativo){setErro(e.message||String(e));ocupadoEm(false);}});
+    const pedidos=filtros;
+    analisar(fonte.con,pedidos,pagina).then(r=>{if(ativo){setResultado(r);definirFiltrosDoResultado(pedidos);ocupadoEm(false);}}).catch(e=>{if(ativo){setErro(e.message||String(e));ocupadoEm(false);}});
     return()=>{ativo=false;};
   },[fonte,filtros,pagina]);
   useEffect(()=>{setResultado(null);},[pagina]);
@@ -149,6 +152,7 @@ function Painel({estudo,pagina}){
   const opcoes=fonte?.opcoes||{};
   const ativos=campos.flatMap(([chave])=>filtros[chave].map(id=>({chave,id,titulo:opcoes[chave]?.find(x=>x[0]===id)?.[1]||id})));
   const e=resultado;
+  const carregando=!!e&&filtrosDoResultado!==filtros;
   const referencia=!fonte?'':filtros.meses.length?[...filtros.meses].sort().map(id=>opcoes.meses?.find(x=>x[0]===id)?.[1]??mes(id)).join(' – ')
     :opcoes.meses?.length?`${opcoes.meses[0][1]} – ${opcoes.meses.at(-1)[1]}`:'';
   const falha=<div role="alert">Falha ao abrir o painel: {erro} <button onClick={()=>{setFonte(null);setResultado(null);setErro('');repetir(v=>v+1);}}>Tentar novamente</button></div>;
@@ -186,7 +190,7 @@ function Painel({estudo,pagina}){
     </div>}
       {estudo.link&&<PaginasRelatorio estudo={estudo} pagina={pagina}/>}</div>
     </div>
-    {!e?<p role="status">Calculando indicadores…</p>:<div aria-busy={ocupado}>{telas[pagina]()}
+    {!e?<p role="status">Calculando indicadores…</p>:<div aria-busy={ocupado||carregando}><CarregandoGraficos.Provider value={carregando}>{telas[pagina]()}</CarregandoGraficos.Provider>
       <p className="bi-credit">Fonte dos dados: {fontes[pagina]}. Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p></div>}
   </article>;
 }

@@ -1,10 +1,15 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import * as echarts from 'echarts/core';
 import { LineChart, BarChart, PieChart } from 'echarts/charts';
 import { GridComponent, TooltipComponent, LegendComponent } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
 
 echarts.use([LineChart, BarChart, PieChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer]);
+// Verdadeiro enquanto a página busca dados de filtros novos: os gráficos mantêm o desenho anterior, mostram o carregamento
+// e só redesenham (com a animação de transição) quando os dados novos chegam.
+export const CarregandoGraficos = createContext(false);
+// Conteúdo do gráfico (não a identidade do array): dados iguais não animam de novo.
+const assinar = itens => itens.map(x => [x.id ?? '', x.nome ?? '', x.mes ?? '', x.serie ?? '', x.valor ?? '', x.qtd ?? ''].join('')).join('');
 const num = new Intl.NumberFormat('pt-BR', {maximumFractionDigits:0});
 const brl = new Intl.NumberFormat('pt-BR', {style:'currency',currency:'BRL'});
 const brl0 = new Intl.NumberFormat('pt-BR', {style:'currency',currency:'BRL',maximumFractionDigits:0});
@@ -328,7 +333,9 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
   const marcados = selecionados?.length ? new Set(selecionados.map(String)) : null;
   const destaque = marcados ? [...new Set(itens.filter(x => marcados.has(String(x.id ?? x.nome)) || marcados.has(String(x.nome))).map(x => String(x.nome)))] : [];
   const chaveDestaque = destaque.join(' ');
-  atual.current = { itens, tipo, unidade, selecionar, serie: destaque.length ? { ...serie, destaque } : serie, chaveDestaque };
+  const carregando = useContext(CarregandoGraficos);
+  const assinatura = useMemo(() => assinar(itens), [itens]);
+  atual.current = { itens, tipo, unidade, selecionar, serie: destaque.length ? { ...serie, destaque } : serie, chaveDestaque, carregando, assinatura };
 
   useEffect(() => {
     if (!temDados) return;
@@ -338,11 +345,13 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
     let frame, ultima;
     function desenhar() {
       frame = undefined;
-      const { tipo, itens, unidade, serie, chaveDestaque } = atual.current;
+      const { tipo, itens, unidade, serie, chaveDestaque, carregando, assinatura } = atual.current;
       const w = dom.clientWidth, h = dom.clientHeight;
       if (!w || !h) return;
+      // Durante o carregamento só acompanha o tamanho; os dados novos entram de uma vez, já no nível pedido.
+      if (carregando) { if (ultima && (chart.getWidth() !== w || chart.getHeight() !== h)) { chart.resize({ width: w, height: h, animation: { duration: 0 } }); ultima = { ...ultima, w, h }; } return; }
       const tema = document.documentElement.dataset.theme;
-      const mudouDados = !ultima || ultima.itens !== itens;
+      const mudouDados = !ultima || ultima.assinatura !== assinatura;
       if (!mudouDados && chaveDestaque === ultima.chaveDestaque && w === ultima.w && h === ultima.h && tema === ultima.tema && movimento.matches === ultima.reducao) return;
       if (chart.getWidth() !== w || chart.getHeight() !== h) chart.resize({ width: w, height: h, silent: true });
       const estilo = getComputedStyle(dom);
@@ -358,7 +367,7 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
         animationDuration: 850, animationEasing: 'cubicOut',
         animationDurationUpdate: 700, animationEasingUpdate: 'cubicInOut'
       }, { replaceMerge: ['series'] });
-      ultima = { itens, w, h, tema, reducao: movimento.matches, chaveDestaque };
+      ultima = { assinatura, w, h, tema, reducao: movimento.matches, chaveDestaque };
     }
     function agendar() {
       if (frame == null) frame = requestAnimationFrame(desenhar);
@@ -397,7 +406,7 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
       chart.dispose();
     };
   }, [temDados]);
-  useEffect(() => { atualizar.current?.(); }, [itens, temDados]);
+  useEffect(() => { atualizar.current?.(); }, [assinatura, temDados, carregando, chaveDestaque]);
   const rolagem = tipo === 'serie' ? serie?.forma !== 'barra' : ['linha','linha-alerta','colunas-simples','duas-linhas','meta-linhas','saldo','teto-linhas','componentes','aps-cobertura','aps-visitas','aps-grupos','aps-acompanhados','cnes-medicos','cnes-fluxos','cnes-servicos'].includes(tipo);
   const barrasVert = tipo === 'barras' || (tipo === 'serie' && serie?.forma === 'barra');
   const proxima = moeda ? 'Ver quantidade' : 'Ver valor';
@@ -409,7 +418,7 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
   const plot = <div className="bi-plot" ref={ref} role="img" aria-label={titulo}
     style={rolagem ? { minWidth: nCats * porCategoria + 28 } :
       barrasVert ? { minHeight: Math.max(230, nCats * (serie?.empilhado ? 1 : nSeries) * 26 + 32) } : undefined}/>;
-  return <section className={'bi-box bi-chart '+classe} aria-label={titulo}>
+  return <section className={'bi-box bi-chart '+classe+(carregando?' bi-chart-carregando':'')} aria-label={titulo} aria-busy={carregando||undefined}>
     <div className="bi-chart-head"><div><h2>{titulo}</h2>{subtitulo && <p>{subtitulo}</p>}</div>
       <div className="bi-actions">{controle}{voltar && <button onClick={voltar}>Subir um nível</button>}
         {alternavel && <button aria-label={proxima + ' neste gráfico'} onClick={() => setMedida(moeda ? 'qtd' : 'valor')}>{proxima}</button>}
@@ -417,5 +426,6 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
     </div>
     {temDados ? (rolagem ? <div className="bi-plot-scroll">{plot}</div> :
       barrasVert ? <div className="bi-bar-scroll">{plot}</div> : plot) : <p className="bi-empty">{mensagemVazia || 'Sem dados para os filtros selecionados.'}</p>}
+    {carregando && <div className="bi-carregando" role="status"><span className="bi-carregando-roda" aria-hidden="true"/><span>Carregando dados…</span></div>}
   </section>;
 }

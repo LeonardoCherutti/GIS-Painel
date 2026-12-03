@@ -4,6 +4,7 @@ import { ESTUDOS } from './estudos.js';
 import { PAGINAS_APS } from './estudo-aps.jsx';
 import { PAGINAS_MAC, InicioMAC } from './estudo-mac.jsx';
 import { Menu } from './ui.jsx';
+import { CarregandoGraficos } from './graficos.jsx';
 
 // Casca dos estudos APS e MAC: abre os dados do município, aplica os segmentadores de cada página e desenha a página escolhida.
 const ESTUDO = {
@@ -62,6 +63,8 @@ export function PainelEstudo({ tipo, estudo, subtela }) {
   const pagina = !subtela || (subtela === 'inicio' && tipo === 'aps') ? def.primeira : subtela;
   const [fonte, setFonte] = useState(null), [resultado, setResultado] = useState(null), [erro, setErro] = useState(''), [progresso, status] = useState('Iniciando…'), [vez, repetir] = useState(0);
   const [filtros, setFiltros] = useState(cfg.inicial), [pronto, setPronto] = useState(''), [ocupado, ocupadoEm] = useState(false), [filtrosAbertos, abrirFiltros] = useState(false);
+  // Filtros que produziram o resultado em tela: enquanto diferem dos atuais, os gráficos estão carregando (não redesenham nem animam).
+  const [filtrosDoResultado, definirFiltrosDoResultado] = useState(null);
   const controles = useRef(null);
   const entrada = pagina === 'inicio' && tipo === 'mac' ? ['Início', null, 'inicio', [], 'SIA/SIH e CNES (DATASUS)'] : def.paginas[pagina];
   const campos = entrada?.[3] || [];
@@ -90,7 +93,8 @@ export function PainelEstudo({ tipo, estudo, subtela }) {
   useEffect(() => {
     if (!fonte || pronto !== pagina || !entrada?.[2]) return;
     let ativo = true; ocupadoEm(true);
-    analisarEstudo(fonte.con, tipo, entrada[2], filtros).then(r => { if (ativo) { setResultado(r); ocupadoEm(false); } })
+    const pedidos = filtros;
+    analisarEstudo(fonte.con, tipo, entrada[2], pedidos).then(r => { if (ativo) { setResultado(r); definirFiltrosDoResultado(pedidos); ocupadoEm(false); } })
       .catch(e => { if (ativo) { setErro(e.message || String(e)); ocupadoEm(false); } });
     return () => { ativo = false; };
   }, [fonte, filtros, pagina, pronto]);
@@ -114,6 +118,7 @@ export function PainelEstudo({ tipo, estudo, subtela }) {
     titulo: (c[2] === 'cruzado' ? c[1] + ': ' : '') + (opcoesDe(c).find(x => x[0] === id)?.[1] || (c[4] ? c[4](id) : id)) })));
   const falha = <div role="alert">Falha ao abrir o painel: {erro} <button onClick={() => { setFonte(null); setResultado(null); setErro(''); repetir(v => v + 1); }}>Tentar novamente</button></div>;
   const dadosPaginaPronta = resultado && pronto === pagina;
+  const carregando = !!dadosPaginaPronta && filtrosDoResultado !== filtros;
 
   if (erro) return <article className="bi">{falha}</article>;
   if (!entrada) return <article className="bi"><div role="alert">Página não encontrada neste estudo.</div></article>;
@@ -143,7 +148,7 @@ export function PainelEstudo({ tipo, estudo, subtela }) {
       <PaginasEstudo tipo={tipo} estudo={estudo} pagina={pagina}/></div>
     </div>
     {!dadosPaginaPronta && Pagina && entrada[2] ? <p role="status">Calculando indicadores…</p>
-      : <div aria-busy={ocupado}><Pagina {...props}/>
+      : <div aria-busy={ocupado || carregando}><CarregandoGraficos.Provider value={carregando}><Pagina {...props}/></CarregandoGraficos.Provider>
         <p className="bi-credit">Fonte dos dados: {fontes}. Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p></div>}
   </article>;
 }
