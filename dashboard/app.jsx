@@ -12,6 +12,7 @@ import { TelaMetas } from './metas.jsx';
 import { Ambulatorial, Hospitalar, Regional, Financeiro } from './paginas-mac.jsx';
 import { APS, ProcedimentosAPS } from './paginas-aps.jsx';
 import { Menu, mes, alternar } from './ui.jsx';
+import { PainelEstudo } from './estudo.jsx';
 import './style.css';
 
 // Segmentadores de cada página (painel de filtros do Power BI): [chave do filtro, título].
@@ -131,7 +132,7 @@ function Painel({estudo,pagina}){
   },[filtrosAbertos]);
   useEffect(()=>{
     const ctrl=new AbortController();setErro('');
-    abrirDados(ibge,ctrl.signal,status).then(setFonte).catch(e=>{if(!ctrl.signal.aborted)setErro(e.message||String(e));});
+    abrirDados('mon',ibge,ctrl.signal,status).then(setFonte).catch(e=>{if(!ctrl.signal.aborted)setErro(e.message||String(e));});
     return()=>ctrl.abort();
   },[vez,ibge]);
   useEffect(()=>{
@@ -172,7 +173,7 @@ function Painel({estudo,pagina}){
     </div>
     {campos.length>0&&<div className="bi-controles" ref={controles}>
       <button className="bi-abrir-filtros btn" aria-label={filtrosAbertos?'Fechar filtros':'Abrir filtros'} title="Filtros" aria-expanded={filtrosAbertos} aria-controls="filtros-do-painel"
-        onClick={()=>abrirFiltros(a=>!a)}>Filtros</button>
+        onClick={()=>abrirFiltros(a=>!a)}><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5h16l-6.5 7.5V19l-3 1v-7.5L4 5Z"/></svg></button>
       {ativos.length>0&&<div className="bi-chips">{ativos.map(x=><button key={x.chave+x.id} aria-label={'Remover filtro '+x.titulo}
         onClick={()=>x.chave==='grupo'?setFiltros(f=>({...f,grupo:[],subgrupo:[],procedimento:[]})):x.chave==='subgrupo'?setFiltros(f=>({...f,subgrupo:[],procedimento:[]})):mudar(x.chave,x.id)}>{x.titulo} ×</button>)}
         <button className="bi-limpar" onClick={limpar}>Remover filtros</button></div>}
@@ -193,5 +194,7 @@ export function montar(alvo,estudo,caminho){
   if(!document.querySelector('link[data-painel-css]')){const link=document.createElement('link');link.rel='stylesheet';link.href=new URL('./app.css',import.meta.url);link.dataset.painelCss='';document.head.append(link);}
   const subtela = location.hash.split('/')[3];
   const pagina = !subtela || subtela === 'inicio' ? 'inicio' : subtela === 'painel' ? 'painel' : subtela === 'metas' ? 'metas' : subtela === 'aps-procedimentos' ? 'aps_procedimentos' : subtela === 'aps' ? 'aps' : subtela === 'financeiro' ? 'financeiro' : subtela === 'regional' ? 'regional' : subtela === 'hospitalar' ? 'hospitalar' : subtela === 'cnes' ? 'cnes' : subtela === 'reprocessamentos' ? 'reprocessamentos' : subtela === 'detalhe' ? 'detalhe' : 'ambulatorial';
+  const [, tipo] = location.hash.split('/');
+  if (tipo === 'aps' || tipo === 'mac') { document.body.classList.add('bi-aberto'); const raiz = createRoot(alvo); raiz.render(<PainelEstudo tipo={tipo} estudo={estudo} subtela={subtela}/>); return () => { document.body.classList.remove('bi-aberto'); raiz.unmount(); }; }
   document.body.classList.add('bi-aberto');const root=createRoot(alvo);root.render(<Painel estudo={estudo} caminho={caminho} pagina={pagina}/>);return ()=>{document.body.classList.remove('bi-aberto');root.unmount();};
 }

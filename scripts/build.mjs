@@ -13,8 +13,9 @@ const html = await readFile('catalog-template.html', 'utf8');
 // Painel próprio para todo estudo de Monitoramento do catálogo: os dados vêm do R2 (monitoramento/<ibge6>/manifest.json), não do repositório.
 const catalogo = JSON.parse(html.match(/const DADOS = (\{.*\});/)[1]);
 const ativos = {};
-for (const e of catalogo.tipos.find(t => t.id === 'mon')?.estudos ?? [])
-  if (/^mon-\d{6}$/.test(e.id)) ativos[e.id] = e.ibge;
+for (const t of catalogo.tipos.filter(t => ['mon', 'aps', 'mac'].includes(t.id)))
+  for (const e of t.estudos)
+    if (new RegExp('^' + t.id + '-[0-9]{6}$').test(e.id)) ativos[e.id] = e.ibge;
 const temDados = Object.keys(ativos).length > 0;
 if (!html.includes('/*__PAINEIS_NATIVOS__*/{}')) throw new Error('Marcador ausente no catálogo');
 if (!html.includes('/*__BI_VERSION__*/')) throw new Error('Marcador de versão do painel ausente no catálogo');

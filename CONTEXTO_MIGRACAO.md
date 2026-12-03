@@ -44,8 +44,11 @@ Regras que valem para o trabalho:
   Confirme o acesso antes de começar.
 - Municípios com estudo gerado: **421150** Nova Trento SC (o do piloto), **420600** Governador Celso Ramos SC, **500515** Juti MS.
   421150 é o único com todas as tabelas CNES preenchidas. Juti não tem dados SIGTAP da APS.
-- O modelo do Power BI lê cada Parquet **sem renomear colunas**: só converte tipos (`Table.TransformColumnTypes`). O esquema
-  das colunas em `inventario/monitoramento.md` é o esquema dos arquivos. Colunas de mês são texto (`competencia` AAAAMM).
+- A consulta do Power BI só converte tipos (`Table.TransformColumnTypes`), mas **119 colunas do modelo têm nome diferente da
+  coluna do Parquet** (nome de exibição definido na coluna do modelo; ex.: `dim_estabelecimento[Estabelecimento]` ←
+  `nome_fantasia`). Medidas e visuais usam o nome do modelo. A correspondência coluna do modelo ← coluna do arquivo está em
+  `especificacao/06-parquets-por-tela.md` › "Colunas renomeadas" (corrigido em 03/12/2026: a primeira versão deste arquivo dizia
+  que não havia renomeação). Colunas de mês são texto (`competencia` AAAAMM).
 - Tabela com 0 linhas é resultado válido (município sem aquele dado), não arquivo faltando.
 - Projetos Power BI de referência: `C:\Users\leona\Documents\GitHub\Pipelines\geradores\monitoramento\monitoramentos\<UF - Nome - ibge6>\`
   (PBIX e `.projeto/` em PBIP).
@@ -136,3 +139,11 @@ Código-fonte: `dashboard/` (app.jsx, data.js, modelo.js com as consultas, grafi
 - Commit e push só quando ele pedir.
 - Não alterar nada no repositório `Pipelines` a partir desta sessão sem combinar antes. A especificação e os templates
   de lá são a referência.
+
+## Estudos APS e MAC (painéis próprios)
+
+- Rotas: `#/aps/<aps-ibge6>/<pagina>` e `#/mac/<mac-ibge6>/<pagina>`; dados em `aps/<ibge6>/` e `mac/<ibge6>/` do R2.
+- Código: `dashboard/modelo-aps.js` e `modelo-mac.js` (consultas SQL, espelham as medidas DAX), `estudo-aps.jsx` e `estudo-mac.jsx` (páginas), `estudo.jsx` (casca, filtros, rotas), `estudo-ui.jsx` (Abas, Hierarquia, Arvore), `estudos.js` (registro).
+- Testes: `npm run fumaca:aps` e `npm run fumaca:mac` (consultas + renderização, com Parquets locais).
+- Municípios sem dados no R2 (modelo obsoleto) foram removidos do catálogo.
+- Divergências deliberadas/fiéis ao Power BI: série hospitalar repetida em "Produção MAC aprovada por mês"; tabela Detalhe SIH em produto cartesiano com o SIA; relação SIH_SP só no sentido SIH→SP; BPA-C ignorado; seleções estritas começam no último período.

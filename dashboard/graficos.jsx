@@ -12,9 +12,10 @@ const taxaPublicada = new Intl.NumberFormat('pt-BR', {minimumFractionDigits:1,ma
 export const fmt = (v, tipo) => v == null ? '—' : tipo === 'moeda' ? brl.format(v) : tipo === 'moeda0' ? brl0.format(v) :
   tipo === 'taxaPublicada' ? taxaPublicada.format(v)+'%' :
   tipo === 'taxa' ? Number(v).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%' :
-  tipo === 'dias' ? Number(v).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+' dias' : num.format(v);
+  tipo === 'dias' ? Number(v).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+' dias' :
+  tipo === 'dec1' ? Number(v).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1}) : tipo === 'moeda2' ? brl.format(v) : num.format(v);
 const breve = (v,tipo) => v == null ? '—' : tipo === 'taxa' ? Number(v).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%' :
-  tipo === 'dias' ? Number(v).toLocaleString('pt-BR',{maximumFractionDigits:1}) : (tipo==='moeda'?'R$ ':'')+num.format(v);
+  tipo === 'dias' || tipo === 'dec1' ? Number(v).toLocaleString('pt-BR',{maximumFractionDigits:1}) : (tipo==='moeda'?'R$ ':'')+num.format(v);
 const paleta = ['#138a99','#235f82','#dd885e','#61b5ae','#776eb1','#6d8795','#d0af5e'];
 const eixo = {axisTick:{show:false},axisLine:{show:false},splitLine:{show:false}};
 const mil = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
@@ -64,12 +65,13 @@ function colunasPorComplexidade(itens, largura, cores, unidade) {
     }))
   };
 }
-function opcoes(tipo, itens, unidade, largura, cores) {
+function opcoes(tipo, itens, unidade, largura, cores, serie) {
   const texto=cores.texto;
   const comum={color:paleta,textStyle:{fontFamily:'Inter, system-ui, sans-serif',color:texto},
     tooltip:{trigger:'item',renderMode:'richText',confine:true,valueFormatter:v=>fmt(v,unidade)}};
   const cats=itens.map(x=>x.nome);
   const labels={show:true,color:texto,fontSize:12,fontWeight:600,formatter:p=>breve(p.value,unidade)};
+  if (tipo === 'serie') return {...comum,...opcoesSerie(itens, unidade, largura, cores, serie)};
   if (tipo === 'cnes-medicos' || tipo === 'cnes-servicos') {
     const series = tipo === 'cnes-medicos'
       ? [['Médicos especialistas SUS',cores.mon,'qtdEspecialistas'],['Médicos SUS',cores.basica,'qtdMedicos']]
@@ -86,7 +88,7 @@ function opcoes(tipo, itens, unidade, largura, cores) {
     legend:{top:0,left:0,icon:'circle',itemWidth:9,itemHeight:9,textStyle:{color:texto}},
     grid:{left:12,right:12,top:48,bottom:38},tooltip:{...comum.tooltip,trigger:'axis',axisPointer:{type:'shadow'}},
     xAxis:{...eixo,type:'category',data:cats,axisLabel:{color:texto,hideOverlap:true}},yAxis:{...eixo,type:'value',show:false},
-    series:[['Entradas de profissionais SUS','#188f68','entradas'],['Saídas de profissionais SUS',cores.alerta,'saidas']].map(([name,color,key])=>({name,type:'bar',barMaxWidth:28,itemStyle:{color,borderRadius:[4,4,0,0]},label:{show:true,position:'top',color:texto,fontSize:10,fontWeight:600,formatter:p=>p.value==null?'':num.format(p.value)},data:itens.map(x=>({name:x.id,value:x[key]}))}))};
+    series:[['Entradas de profissionais SUS',cores.ok,'entradas'],['Saídas de profissionais SUS',cores.alerta,'saidas']].map(([name,color,key])=>({name,type:'bar',barMaxWidth:28,itemStyle:{color,borderRadius:[4,4,0,0]},label:{show:true,position:'top',color:texto,fontSize:10,fontWeight:600,formatter:p=>p.value==null?'':num.format(p.value)},data:itens.map(x=>({name:x.id,value:x[key]}))}))};
   if (tipo === 'aps-grupos' || tipo === 'aps-acompanhados') {
     const grupos = tipo === 'aps-grupos' ? [...new Set(itens.map(x=>x.grupo))] : ['pressao','glicemia','citopatologico'];
     const meses = [...new Map(itens.map(x=>[x.id,x.nome])).entries()];
@@ -106,7 +108,7 @@ function opcoes(tipo, itens, unidade, largura, cores) {
   }
   if (tipo === 'aps-cobertura' || tipo === 'aps-visitas') {
     const series = tipo === 'aps-cobertura'
-      ? [['Atenção Primária',cores.mon,'cobertura'],['Saúde bucal',cores.basica,'saudeBucal'],['Agentes comunitários','#188f68','acs']]
+      ? [['Atenção Primária',cores.mon,'cobertura'],['Saúde bucal',cores.basica,'saudeBucal'],['Agentes comunitários',cores.ok,'acs']]
       : [['Visitas domiciliares',cores.mon,'visitas'],['Atendimentos odontológicos',cores.basica,'odontologia']];
     return {...comum,legend:{top:0,left:0,type:'scroll',icon:'circle',itemWidth:9,itemHeight:9,textStyle:{color:texto}},
       grid:{left:12,right:12,top:55,bottom:38},
@@ -201,6 +203,7 @@ function opcoes(tipo, itens, unidade, largura, cores) {
 }
 
 function dadosDaMedida(linhas, medida, tipo, limite) {
+  if (tipo === 'serie') return linhas.map(x => ({ ...x, valor: x.valor == null ? null : Number(x.valor) }));
   const dados = linhas.map(item => ({ ...item, valor: tipo === 'aps-cobertura'
     ? (item.cobertura ?? item.saudeBucal ?? item.acs ?? null) : tipo === 'aps-grupos'
       ? item.qtd : tipo === 'aps-acompanhados'
@@ -221,7 +224,60 @@ function dadosDaMedida(linhas, medida, tipo, limite) {
   return corte == null ? ranking : ranking.filter(item => item.valor >= corte);
 }
 
-export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, inicial = 'valor', limite, classe, selecionar, voltar, controle, unidadeFixa, alternavel = true, mensagemVazia }) {
+// Gráfico genérico de séries (colunas, linhas ou barras; agrupado, empilhado ou 100%). Itens: { nome (categoria), serie, valor }.
+function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
+  const { forma = 'coluna', empilhado = false, eixo2 = [], unidade2 = '', rotulos = true, cor = {}, legenda = true } = cfg;
+  const texto = cores.texto, SEP = '\u0000';
+  const cats = [...new Set(itens.map(x => x.nome))];
+  const series = [...new Set(itens.map(x => x.serie ?? ''))];
+  const valor = new Map(itens.map(x => [x.nome + SEP + (x.serie ?? ''), x.valor]));
+  const horizontal = forma === 'barra';
+  const total = c => series.filter(n => !eixo2.includes(n)).reduce((soma, n) => soma + Number(valor.get(c + SEP + n) || 0), 0);
+  const u = nome => eixo2.includes(nome) ? unidade2 : unidade;
+  const rotulo = (v, nome) => v == null ? '' : empilhado === '100' ? Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + '%' : breve(v, u(nome));
+  const comRotulo = rotulos && (!empilhado || series.length <= 3 || horizontal);
+  const lista = series.map((nome, i) => {
+    const linha = eixo2.includes(nome) || (forma === 'linha' && !horizontal);
+    const cd = cor[nome] ?? paleta[i % paleta.length];
+    return {
+      name: nome || 'Valor', type: linha ? 'line' : 'bar', yAxisIndex: eixo2.includes(nome) ? 1 : 0,
+      stack: empilhado && !linha ? 'total' : undefined, smooth: linha ? 0.3 : undefined, symbol: linha ? 'circle' : undefined, symbolSize: linha ? 7 : undefined,
+      barMaxWidth: horizontal ? 26 : 48, itemStyle: { color: cd, borderWidth: 0 }, lineStyle: linha ? { width: 2.5, color: cd } : undefined, emphasis: { focus: 'series' },
+      label: { show: comRotulo, position: horizontal ? 'right' : empilhado && !linha ? 'inside' : 'top', distance: 5, color: empilhado && !linha ? '#fff' : texto, fontSize: 11, fontWeight: 600,
+        formatter: p => rotulo(p.value, nome) },
+      data: cats.map(c => {
+        const v = valor.get(c + SEP + nome);
+        if (v == null) return { name: c, value: null };
+        return { name: c, value: empilhado === '100' && !eixo2.includes(nome) ? (total(c) ? 100 * v / total(c) : null) : v };
+      })
+    };
+  });
+  const dicas = new Map(itens.filter(x => x.dica).map(x => [String(x.nome), x.dica]));
+  const espaco = Math.min(largura * .36, Math.max(96, ...cats.map(c => String(c).length * 5.9)));
+  const yValor = [{ ...eixo, type: 'value', show: false, max: empilhado === '100' ? 100 : undefined }];
+  if (eixo2.length) yValor.push({ ...eixo, type: 'value', show: false, position: 'right' });
+  return {
+    legend: legenda && (series.length > 1 || series[0]) ? { top: 0, left: 0, type: 'scroll', icon: 'circle', itemWidth: 9, itemHeight: 9, textStyle: { color: texto } } : undefined,
+    grid: horizontal ? { left: espaco + 10, right: 80, top: legenda && series.length > 1 ? 34 : 14, bottom: 12 } : { left: 12, right: 12, top: legenda && series.length > 1 ? 48 : 32, bottom: 40 },
+    tooltip: { trigger: 'axis', renderMode: 'richText', confine: true, axisPointer: { type: 'shadow' },
+      formatter: pontos => {
+        const lista2 = [].concat(pontos).filter(p => p.value != null);
+        if (!lista2.length) return '';
+        const cabecalho = lista2[0].name;
+        return [cabecalho, ...lista2.map(p => {
+          const real = valor.get(cabecalho + SEP + p.seriesName.replace(/^Valor$/, '')) ?? p.value;
+          return p.marker + ' ' + p.seriesName + '   ' + fmt(real, u(p.seriesName)) + (empilhado === '100' ? '  (' + Number(p.value).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%)' : '');
+        }), ...(dicas.get(String(cabecalho)) || [])].join('\n');
+      } },
+    xAxis: horizontal ? { ...eixo, type: 'value', show: false, max: empilhado === '100' ? 100 : undefined }
+      : { ...eixo, type: 'category', data: cats, axisLabel: { color: texto, hideOverlap: true, margin: 10 } },
+    yAxis: horizontal ? { ...eixo, type: 'category', inverse: true, data: cats, axisLabel: { interval: 0, color: texto, width: espaco, overflow: 'truncate', fontSize: largura < 500 ? 10 : 12 } }
+      : yValor.length > 1 ? yValor : yValor[0],
+    series: lista
+  };
+}
+
+export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, inicial = 'valor', limite, classe, selecionar, voltar, controle, unidadeFixa, alternavel = true, mensagemVazia, serie }) {
   const ref = useRef(null), atualizar = useRef(null), atual = useRef(null);
   const [medida, setMedida] = useState(inicial);
   const moeda = medida === 'valor';
@@ -229,7 +285,7 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
   const titulo = titulos[alternavel && moeda ? 1 : 0];
   const itens = useMemo(() => dadosDaMedida(linhas, medida, tipo, limite), [linhas, medida, tipo, limite]);
   const temDados = itens.some(item => item.valor != null);
-  atual.current = { itens, tipo, unidade, selecionar };
+  atual.current = { itens, tipo, unidade, selecionar, serie };
 
   useEffect(() => {
     if (!temDados) return;
@@ -239,7 +295,7 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
     let frame, ultima;
     function desenhar() {
       frame = undefined;
-      const { tipo, itens, unidade } = atual.current;
+      const { tipo, itens, unidade, serie } = atual.current;
       const w = dom.clientWidth, h = dom.clientHeight;
       if (!w || !h) return;
       const tema = document.documentElement.dataset.theme;
@@ -251,8 +307,8 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
       const config = opcoes(tipo, itens, unidade, w, {
         texto: cor('--ink-2'), divisao: cor('--line'), alta: cor('--c-mac'),
         media: cor('--accent'), basica: cor('--c-mon'), neutro: cor('--ink-3'),
-        alerta:cor('--c-alerta'),mon:cor('--c-mon')
-      });
+        alerta:cor('--c-alerta'),mon:cor('--c-mon'),ok:cor('--ok')
+      }, serie);
       chart.setOption({ ...config, animation: mudouDados && !movimento.matches,
         animationDuration: 850, animationEasing: 'cubicOut',
         animationDurationUpdate: 700, animationEasingUpdate: 'cubicInOut'
@@ -270,7 +326,7 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
     movimento.addEventListener('change', agendar);
     chart.on('click', ev => {
       const { itens, tipo, selecionar } = atual.current;
-      const item = tipo === 'colunas' ? itens.find(x => x.mes === ev.name && x.nome === ev.seriesName) : itens[ev.dataIndex];
+      const item = tipo === 'colunas' ? itens.find(x => x.mes === ev.name && x.nome === ev.seriesName) : tipo === 'serie' ? itens.find(x => String(x.nome) === String(ev.name) && (x.serie ?? '') === (ev.seriesName === 'Valor' ? '' : ev.seriesName)) : itens[ev.dataIndex];
       if (item) selecionar?.(item);
     });
     return () => {
@@ -283,17 +339,19 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
     };
   }, [temDados]);
   useEffect(() => { atualizar.current?.(); }, [itens, temDados]);
+  const rolagem = tipo === 'serie' ? serie?.forma !== 'barra' : ['linha','linha-alerta','colunas-simples','duas-linhas','meta-linhas','saldo','teto-linhas','componentes','aps-cobertura','aps-visitas','aps-grupos','aps-acompanhados','cnes-medicos','cnes-fluxos','cnes-servicos'].includes(tipo);
+  const barrasVert = tipo === 'barras' || (tipo === 'serie' && serie?.forma === 'barra');
   const proxima = moeda ? 'Ver quantidade' : 'Ver valor';
   const plot = <div className="bi-plot" ref={ref} role="img" aria-label={titulo}
-    style={['linha','linha-alerta','colunas-simples','duas-linhas','meta-linhas','saldo','teto-linhas','componentes','aps-cobertura','aps-visitas','aps-grupos','aps-acompanhados','cnes-medicos','cnes-fluxos','cnes-servicos'].includes(tipo) ? { minWidth: (tipo==='aps-grupos'?new Set(itens.map(x=>x.id)).size:itens.length) * (moeda ? 88 : 68) } :
-      tipo === 'barras' ? { minHeight: Math.max(230, itens.length * 36 + 32) } : undefined}/>;
+    style={rolagem ? { minWidth: (tipo==='serie' ? new Set(itens.map(x=>x.nome)).size * (serie?.empilhado ? 68 : 44 + 26 * new Set(itens.map(x=>x.serie)).size) : tipo==='aps-grupos'?new Set(itens.map(x=>x.id)).size:itens.length) * (tipo==='serie' ? 1 : moeda ? 88 : 68) } :
+      barrasVert ? { minHeight: Math.max(230, (tipo==='serie' ? new Set(itens.map(x=>x.nome)).size * (serie?.empilhado ? 1 : Math.max(1,new Set(itens.map(x=>x.serie)).size)) : itens.length) * 36 + 32) } : undefined}/>;
   return <section className={'bi-box bi-chart '+classe} aria-label={titulo}>
     <div className="bi-chart-head"><div><h2>{titulo}</h2>{subtitulo && <p>{subtitulo}</p>}</div>
       <div className="bi-actions">{controle}{voltar && <button onClick={voltar}>Subir um nível</button>}
         {alternavel && <button aria-label={proxima + ' neste gráfico'} onClick={() => setMedida(moeda ? 'qtd' : 'valor')}>{proxima}</button>}
       </div>
     </div>
-    {temDados ? (['linha','linha-alerta','colunas-simples','duas-linhas','meta-linhas','saldo','teto-linhas','componentes','aps-cobertura','aps-visitas','aps-grupos','aps-acompanhados','cnes-medicos','cnes-fluxos','cnes-servicos'].includes(tipo) ? <div className="bi-plot-scroll">{plot}</div> :
-      tipo === 'barras' ? <div className="bi-bar-scroll">{plot}</div> : plot) : <p className="bi-empty">{mensagemVazia || 'Sem dados para os filtros selecionados.'}</p>}
+    {temDados ? (rolagem ? <div className="bi-plot-scroll">{plot}</div> :
+      barrasVert ? <div className="bi-bar-scroll">{plot}</div> : plot) : <p className="bi-empty">{mensagemVazia || 'Sem dados para os filtros selecionados.'}</p>}
   </section>;
 }
