@@ -92,7 +92,8 @@ export function Hierarquia({ titulo, subtitulo, linhas, niveis, medida = ag => a
 // O texto traz o percentual do total; a barra mostra a participação no item do nível anterior (o tooltip diz as duas).
 // linhas: objetos com os campos de `niveis` (texto) e medidas numéricas. rotulos: nome de cada nível (cabeçalhos).
 // medida(ag) → valor do nó (null some); texto(ag, total) → texto do valor; dica(ag) → linhas extras do tooltip do nó.
-const ARV = { largura: 264, espaco: 72, altura: 62, vao: 8, cabecalho: 40, passo: 10, mais: 34 };
+// Os nós começam folga px abaixo da linha do cabeçalho da coluna.
+const ARV = { largura: 264, espaco: 72, altura: 62, vao: 8, cabecalho: 40, folga: 16, passo: 10, mais: 34 };
 
 function colunasDaArvore(linhas, niveis, medida, caminho, limites, rotuloRaiz) {
   const raizAg = agregar(linhas), total = medida(raizAg);
@@ -137,7 +138,7 @@ export function Arvore({ titulo, subtitulo, linhas, niveis, rotulos = [], medida
   const fundo = posicionar(colunas);
   const x = i => i * (ARV.largura + ARV.espaco);
   const largura = x(colunas.length - 1) + ARV.largura;
-  const altura = ARV.cabecalho + fundo;
+  const altura = (ARV.cabecalho + ARV.folga) + fundo;
   // Abriu um nível novo: rola até ele.
   useEffect(() => { const el = rolagem.current; if (el) el.scrollTo({ left: el.scrollWidth, behavior: 'smooth' }); }, [colunas.length]);
   const clicar = (nivel, nome) => {
@@ -150,9 +151,9 @@ export function Arvore({ titulo, subtitulo, linhas, niveis, rotulos = [], medida
   colunas.forEach((c, i) => {
     const prox = colunas[i + 1];
     if (!prox || c.escolhido < 0) return;
-    const x1 = x(i) + ARV.largura, y1 = ARV.cabecalho + c.ys[c.escolhido] + ARV.altura / 2, x2 = x(i + 1), meio = (x1 + x2) / 2;
+    const x1 = x(i) + ARV.largura, y1 = (ARV.cabecalho + ARV.folga) + c.ys[c.escolhido] + ARV.altura / 2, x2 = x(i + 1), meio = (x1 + x2) / 2;
     prox.ys.forEach((y, j) => {
-      const y2 = ARV.cabecalho + y + ARV.altura / 2;
+      const y2 = (ARV.cabecalho + ARV.folga) + y + ARV.altura / 2;
       conectores.push(<path key={i + '-' + j} d={`M${x1} ${y1}C${meio} ${y1} ${meio} ${y2} ${x2} ${y2}`} className={j === prox.escolhido ? 'ativo' : ''}/>);
     });
   });
@@ -175,14 +176,14 @@ export function Arvore({ titulo, subtitulo, linhas, niveis, rotulos = [], medida
                   <span className="bi-decomp-valor">{texto(no.ag, total)}</span>
                   <span className="bi-decomp-barra"><i style={{ width: Math.max(0, Math.min(1, no.parte)) * 100 + '%' }}/></span>
                 </>;
-                const estilo = { top: ARV.cabecalho + c.ys[j], height: ARV.altura };
+                const estilo = { top: (ARV.cabecalho + ARV.folga) + c.ys[j], height: ARV.altura };
                 const ajuda = [no.nome, texto(no.ag, total), raiz ? '' : percentual(no.valor, colunas[i - 1].nos[colunas[i - 1].escolhido]?.valor) + ' do item anterior', ...(dica?.(no.ag) || []), raiz || folha ? '' : aberto ? 'Clique para fechar este nível.' : 'Clique para detalhar por ' + (rotulos[c.nivel + 1] || 'próximo nível').toLowerCase() + '.'].filter(Boolean).join(String.fromCharCode(10));
                 const classe = 'bi-decomp-no' + (aberto ? ' aberto' : '') + (raiz ? ' raiz' : '') + (folha ? ' folha' : '');
                 return raiz || folha ? <div key={no.nome} className={classe} style={estilo} title={ajuda}>{conteudo}</div>
                   : <button key={no.nome} type="button" className={classe} style={estilo} aria-expanded={aberto}
                     title={ajuda} onClick={() => clicar(c.nivel, no.nome)}>{conteudo}</button>;
               })}
-              {c.resto > 0 && <button type="button" className="btn bi-decomp-mais" style={{ top: ARV.cabecalho + c.ys.at(-1) + ARV.altura + ARV.vao, height: ARV.mais }}
+              {c.resto > 0 && <button type="button" className="btn bi-decomp-mais" style={{ top: (ARV.cabecalho + ARV.folga) + c.ys.at(-1) + ARV.altura + ARV.vao, height: ARV.mais }}
                 onClick={() => mais(c.nivel)}>Mostrar mais ({c.resto.toLocaleString('pt-BR')})</button>}
             </div>;
           })}
