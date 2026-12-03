@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { abrirDados, analisar } from './data.js';
 import { inicial } from './modelo.js';
-import { fmt, CarregandoGraficos } from './graficos.jsx';
+import { fmt, CarregandoGraficos, compactarTextoMoeda } from './graficos.jsx';
 import { paginas } from './paginas.js';
 import { rotasNativas, ordemInicio, PaginasRelatorio } from './pages-menu.jsx';
 import { TelaCNES } from './cnes.jsx';
@@ -70,7 +70,7 @@ function PainelExecutivo({dados, estudo}) {
     ['Cobertura da Atenção Primária (publicada)',emBranco(resumo.cobertura),'Resumo do indicador']
   ];
   return <>
-    <div className="bi-cards bi-cards-six bi-panel-cards">{cards.map(([label,value,caption])=><div className="bi-box" key={label}><strong>{value}</strong><span>{label}</span><small>{caption}</small></div>)}</div>
+    <div className="bi-cards bi-cards-six bi-panel-cards">{cards.map(([label,value,caption])=><div className="bi-box" key={label}><strong>{compactarTextoMoeda(value)}</strong><span>{label}</span><small>{caption}</small></div>)}</div>
     <div className="bi-grids bi-panel-grid">
       <section className="bi-box bi-full bi-panel-alerts"><h2>Alertas da competência</h2>
         <p>Pontos a verificar, ordenados pela severidade registrada na fonte.</p>

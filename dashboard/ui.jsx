@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { compactarTextoMoeda } from './graficos.jsx';
 
 export const mes = competencia => typeof competencia === 'string' && competencia.length >= 6 ? competencia.slice(4) + '/' + competencia.slice(0, 4) : '—';
 export const alternar = (itens, id) => itens.includes(id) ? itens.filter(x => x !== id) : [...itens, id];
@@ -41,8 +42,9 @@ export function Seletor({ titulo, opcoes = [], valor, aoMudar }) {
 // Cartões: [rótulo, texto, tom?]. Valor em cima e título embaixo, centralizados (como no Power BI).
 // Valor ausente (BLANK no Power BI) aparece como "(Em branco)". tom: 'alerta' | 'atencao' | 'ok' colore o cartão.
 export function Cartoes({ itens, classe = '' }) {
+  // Valores em reais a partir de R$ 10.000 aparecem compactos (R$ 10 mil, R$ 1,1Mi).
   return <div className={'bi-cards ' + classe}>{itens.map(([rotulo, texto, tom]) => <div key={rotulo} className={'bi-box' + (tom ? ' bi-tom-' + tom : '')}>
-    <strong>{texto ?? '(Em branco)'}</strong><span>{rotulo}</span></div>)}</div>;
+    <strong>{compactarTextoMoeda(texto) ?? '(Em branco)'}</strong><span>{rotulo}</span></div>)}</div>;
 }
 
 // Tabela simples: colunas [campo, título, formatador?]. Valores nulos aparecem em branco, como no Power BI.

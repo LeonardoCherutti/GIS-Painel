@@ -19,8 +19,28 @@ export const fmt = (v, tipo) => v == null ? '—' : tipo === 'moeda' ? brl.forma
   tipo === 'taxa' ? Number(v).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%' :
   tipo === 'dias' ? Number(v).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+' dias' :
   tipo === 'dec1' ? Number(v).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1}) : tipo === 'moeda2' ? brl.format(v) : num.format(v);
+// Valor financeiro compacto (cards e rótulos de gráfico): a partir de R$ 10.000 trunca em mil, Mi e Bi (R$ 10 mil, R$ 1,1Mi); abaixo disso mostra o valor exato.
+// As dicas (tooltips) e as tabelas continuam com o valor exato (fmt 'moeda').
+const ESCALAS_MOEDA = [[1e9, 'Bi'], [1e6, 'Mi'], [1e3, ' mil']];
+export function moedaCompacta(v) {
+  const n = Number(v);
+  if (v == null || !Number.isFinite(n)) return '—';
+  const a = Math.abs(n);
+  if (a < 10000) return brl.format(n);
+  const [base, sufixo] = ESCALAS_MOEDA.find(([b]) => a >= b);
+  return (n < 0 ? '-' : '') + 'R$ ' + (Math.floor(a / base * 10 + 1e-9) / 10).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + sufixo;
+}
+// Cards recebem o valor já formatado como texto (R$ 1.234.567,89): troca só os valores em reais a partir de R$ 10.000; o resto passa como veio.
+export function compactarTextoMoeda(texto) {
+  if (typeof texto !== 'string') return texto;
+  const m = /^(-?)R\$\s*(-?)([0-9]{1,3}(?:\.[0-9]{3})*|[0-9]+)(?:,([0-9]+))?$/.exec(texto.trim());
+  if (!m) return texto;
+  const n = Number(m[3].replaceAll('.', '') + '.' + (m[4] || '0')) * (m[1] || m[2] ? -1 : 1);
+  return Math.abs(n) >= 10000 ? moedaCompacta(n) : texto;
+}
 const breve = (v,tipo) => v == null ? '—' : tipo === 'taxa' ? Number(v).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%' :
-  tipo === 'dias' || tipo === 'dec1' ? Number(v).toLocaleString('pt-BR',{maximumFractionDigits:1}) : (tipo==='moeda'?'R$ ':'')+num.format(v);
+  tipo === 'dias' || tipo === 'dec1' ? Number(v).toLocaleString('pt-BR',{maximumFractionDigits:1}) :
+  tipo === 'moeda' ? (Math.abs(Number(v)) >= 10000 ? moedaCompacta(v) : 'R$ ' + num.format(v)) : num.format(v);
 const paleta = ['#138a99','#235f82','#dd885e','#61b5ae','#776eb1','#6d8795','#d0af5e'];
 const eixo = {axisTick:{show:false},axisLine:{show:false},splitLine:{show:false}};
 // Cor com transparência (aceita #rgb, #rrggbb e rgb()/rgba()).
@@ -39,10 +59,7 @@ const COLUNA = { barWidth: '56%', barMaxWidth: 64 };
 const gradeTracejada = cores => ({ splitNumber: 4, splitLine: { show: true, lineStyle: { color: cores.divisao, type: 'dashed' } } });
 // Barras deitadas: ocupam a altura de cada categoria, até um limite.
 const BARRA = { barWidth: '62%', barMaxWidth: 40 };
-const mil = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
-const moedaCurta = valor => Math.abs(valor) >= 1000
-  ? 'R$ ' + mil.format(valor / 1000) + ' mil'
-  : breve(valor, 'moeda');
+const moedaCurta = valor => breve(valor, 'moeda');
 
 function colunasPorComplexidade(itens, largura, cores, unidade) {
   const meses = [...new Set(itens.map(item => item.mes))];
