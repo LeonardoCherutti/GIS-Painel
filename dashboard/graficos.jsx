@@ -216,7 +216,7 @@ function opcoes(tipo, itens, unidade, largura, cores, serie) {
       label:{...labels,position:'top',distance:5},labelLayout:{hideOverlap:true},data:itens.map(x=>({name:x.id||x.nome,value:x.valor}))}]};
   // Rosca: o total fica no centro do anel.
   if(tipo==='rosca') return {...comum,legend:{bottom:0,left:0,type:'scroll',textStyle:{color:texto}},
-    title:{text:breve(itens.reduce((s,x)=>s+(Number(x.valor)||0),0),unidade),subtext:'Total',left:'center',top:'39%',itemGap:2,textStyle:{color:texto,fontSize:20,fontWeight:700},subtextStyle:{color:texto,opacity:.7,fontSize:12}},
+    title:{text:breve(itens.reduce((s,x)=>s+(Number(x.valor)||0),0),unidade),subtext:'Total',left:'center',top:'39%',itemGap:2,textStyle:{color:texto,fontSize:20,fontWeight:700,textBorderColor:cores.fundo,textBorderWidth:3},subtextStyle:{color:texto,opacity:.7,fontSize:12,textBorderColor:cores.fundo,textBorderWidth:3}},
     series:[{type:'pie',radius:['38%','64%'],center:['50%','46%'],avoidLabelOverlap:true,
       label:{color:texto,formatter:p=>breve(p.value,unidade)+' · '+p.percent.toLocaleString('pt-BR')+'%'},data:itens.map(x=>({name:x.nome,value:x.valor}))}]};
   if (tipo === 'colunas') return { ...comum, ...colunasPorComplexidade(itens, largura, cores, unidade) };
@@ -369,7 +369,7 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
       const config = opcoes(tipo, itens, unidade, w, {
         texto: cor('--ink-2'), divisao: cor('--line'), alta: cor('--c-mac'),
         media: cor('--accent'), basica: cor('--c-mon'), neutro: cor('--ink-3'),
-        alerta:cor('--c-alerta'),mon:cor('--c-mon'),ok:cor('--ok')
+        fundo:cor('--surface'),alerta:cor('--c-alerta'),mon:cor('--c-mon'),ok:cor('--ok')
       }, serie);
       // Com o eixo ajustado à largura, rótulos que se sobrepõem são omitidos (o valor continua na dica).
       if (Array.isArray(config.series)) config.series = config.series.map(s => s.type === 'pie' ? s : { labelLayout: { hideOverlap: true }, ...s });

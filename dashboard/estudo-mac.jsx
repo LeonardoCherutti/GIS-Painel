@@ -159,10 +159,12 @@ export function AmbulatorialMAC({ dados: e, filtros, setFiltros, opcoes, cruzar 
     <Periodo filtros={filtros} setFiltros={setFiltros} opcoes={opcoes}/>
     <Cartoes classe="bi-cards-auto" itens={[['Atendimentos ambulatoriais', n(c.atendimentos)], ['Procedimentos realizados', n(c.procedimentos)], ['Valor total ambulatorial', moeda(c.valor)]]}/>
     <div className="bi-grids">
-      <div className="bi-full"><QtdOuValor titulo="Produção ambulatorial" subtitulo="Aprovado e não aprovado por período: faturamento (valor) ou procedimentos realizados (quantidade)." forma="linha" inicial="valor" classe="bi-g-medio" cor={cor} serie={{ area: true }}
-        qtd={linhaQtd} valor={linhaFat} {...sel('periodoSel')}/></div>
-      <QtdOuValor titulo="Procedimentos realizados - por gênero" tipo="rosca" classe="bi-g-medio" qtd={e.sexo.map(x => ({ id: x.nome, nome: x.nome, valor: Number(x.valor) }))}
-        valor={e.sexo.map(x => ({ id: x.nome, nome: x.nome, valor: Number(x.faturamento) }))} {...sel('sexoSel')}/>
+      <div className="bi-full bi-grids" style={{ gridTemplateColumns: 'minmax(0, 5fr) minmax(0, 2fr)' }}>
+        <QtdOuValor titulo="Produção ambulatorial" subtitulo="Aprovado e não aprovado por período: faturamento (valor) ou procedimentos realizados (quantidade)." forma="linha" inicial="valor" classe="bi-g-medio" cor={cor} serie={{ area: true }}
+          qtd={linhaQtd} valor={linhaFat} {...sel('periodoSel')}/>
+        <QtdOuValor titulo="Procedimentos realizados - por gênero" tipo="rosca" classe="bi-g-medio" qtd={e.sexo.map(x => ({ id: x.nome, nome: x.nome, valor: Number(x.valor) }))}
+          valor={e.sexo.map(x => ({ id: x.nome, nome: x.nome, valor: Number(x.faturamento) }))} {...sel('sexoSel')}/>
+      </div>
       <div className="bi-full"><Hierarquia titulo="Origem do cidadão" subtitulo="Estado e município de residência dos pacientes atendidos." linhas={e.origem.map(x => ({ ...x, qtd: Number(x.qtd), valor: Number(x.valor) }))}
         niveis={['uf', 'municipio']} medida={ag => ag.qtd} dica={ag => ['Valor total dos atendimentos   ' + fmt(ag.valor, 'moeda')]} classe="bi-g-topo bi-full"
         idFolha={(nome, trilha) => trilha[0] + '|' + nome} {...folha(filtros, cruzar, 'municipioSel')}/></div>
