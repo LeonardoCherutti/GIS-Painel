@@ -93,8 +93,8 @@ body.bi-aberto main#app{width:100%;max-width:none;padding:0}
 .bi-page-grid-button{display:grid;place-items:center;width:42px;height:42px;padding:.55rem;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--accent);transition:background 180ms ease,border-color 180ms ease,transform 180ms ease}
 .bi-page-grid-button:hover{background:var(--accent-soft);border-color:var(--accent);transform:translateY(-1px)}
 .bi-page-grid-button svg{display:block;width:21px;height:21px;fill:currentColor}
-.bi-page-backdrop{position:fixed;z-index:1000;inset:0;display:grid;place-items:center;padding:1rem;background:rgb(14 25 30 / 42%);backdrop-filter:blur(3px);animation:bi-modal-fade 160ms ease-out}
-.bi-page-modal{width:min(640px,100%);max-height:min(560px,calc(100dvh - 2rem));overflow:auto;padding:1.1rem;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow-h);animation:bi-modal-rise 200ms ease-out}
+.bi-page-backdrop{position:fixed;z-index:1000;inset:0;display:grid;place-items:center;padding:1rem;background:rgb(14 25 30 / 52%);animation:bi-modal-fade 160ms ease-out}
+.bi-page-modal{width:min(640px,100%);max-height:min(560px,calc(100dvh - 2rem));overflow:auto;padding:1.1rem;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow-h);animation:bi-modal-rise 200ms ease-out;will-change:transform,opacity;contain:layout paint}
 .bi-page-modal-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin:0 0 .85rem;padding:.1rem .15rem}
 .bi-page-modal-head h2{font-size:1.05rem}
 .bi-page-modal-close{width:34px;height:34px;border-radius:10px;background:var(--surface-2);color:var(--ink-2);font-size:1.35rem;line-height:1}
@@ -323,3 +323,8 @@ button.bi-decomp-no:focus-visible{outline:2px solid var(--accent);outline-offset
 .bi-modal-largo{width:min(1100px,100%);max-height:min(80dvh,760px)}
 .bi-modal-largo .bi-table-scroll{max-height:none}
 .bi-modal-largo th,.bi-modal-largo td{text-align:left;vertical-align:top}
+
+/* Reserva a barra de rolagem: travar o scroll do body (janelas abertas) não muda a largura da página, então os gráficos não são redimensionados. */
+html{scrollbar-gutter:stable}
+/* Janela sobre a página: sem desfoque (backdrop-filter refaz o fundo a cada quadro sobre dezenas de gráficos); só o véu escuro. */
+@media(prefers-reduced-motion:reduce){.bi-page-backdrop,.bi-page-modal{animation:none}}
