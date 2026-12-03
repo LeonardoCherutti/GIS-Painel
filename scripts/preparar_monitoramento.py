@@ -125,6 +125,46 @@ CONSULTAS = {
                SUM(aih) AS aih, SUM(valor_total) AS valor
         FROM fato_sih_rejeitada WHERE gestao_municipal
         GROUP BY ALL ORDER BY ALL""",
+    # Saídas agregadas para o site público: mantêm a granularidade analítica
+    # sem exportar número individual de AIH.
+    "detalhe_sih": """
+        SELECT f.competencia, f.procedimento AS codigo,
+               COALESCE(p.descricao, f.procedimento) AS procedimento,
+               COALESCE(e.nome, f.cnes) AS estabelecimento,
+               f."CID principal" AS cid_principal,
+               SUM(f.valor_sp) AS valor_sp, SUM(f.valor_sh) AS valor_sh,
+               SUM(f.valor_total) AS valor_total,
+               SUM(f.valor_total) / NULLIF(SUM(f.dias_permanencia), 0) AS valor_medio_diaria,
+               SUM(f.valor_total) / NULLIF(SUM(f.aih), 0) AS valor_medio_aih,
+               SUM(f.dias_permanencia) AS diarias, SUM(f.aih) AS quantidade_aih
+        FROM fato_sih_detalhe f
+        LEFT JOIN dim_procedimento p USING (procedimento)
+        LEFT JOIN dim_estabelecimento e USING (cnes)
+        WHERE f.gestao_municipal
+        GROUP BY ALL ORDER BY f.competencia, valor_total DESC""",
+    "detalhe_servicos": """
+        SELECT f.competencia, f.procedimento AS codigo,
+               COALESCE(p.descricao, f.procedimento) AS procedimento,
+               COALESCE(e.nome, f.cnes) AS estabelecimento,
+               COUNT(DISTINCT f."Número da AIH") AS quantidade_aih,
+               SUM(f.valor_ato) AS valor_ato, SUM(f.qtd_procedimento) AS quantidade
+        FROM fato_sih_servico f
+        LEFT JOIN dim_procedimento p USING (procedimento)
+        LEFT JOIN dim_estabelecimento e USING (cnes)
+        WHERE f.gestao_municipal
+        GROUP BY ALL ORDER BY f.competencia, valor_ato DESC""",
+    "aih_reprocessamento": """
+        SELECT competencia_rejeicao,
+               "Mês da rejeição" AS mes_rejeicao,
+               "Mês da aprovação" AS mes_aprovacao,
+               "Erro" AS erro, "Procedimento realizado" AS procedimento,
+               "Situação geral" AS situacao,
+               COUNT(DISTINCT "AIH") AS quantidade,
+               SUM("Valor rejeitado") AS valor_rejeitado,
+               SUM("Valor aprovado") AS valor_aprovado,
+               SUM("Diferença") AS diferenca
+        FROM fato_aih_reprocessamento WHERE gestao_municipal
+        GROUP BY ALL ORDER BY competencia_rejeicao DESC""",
     "fluxo": """
         SELECT f.competencia, f.tipo,
                CASE WHEN starts_with(f.sentido, 'Residente atendido em outro') THEN 'evasao'

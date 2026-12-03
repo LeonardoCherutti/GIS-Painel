@@ -30,19 +30,23 @@ export function TelaDetalhe({estudo,dados}){
       </div>
       {tipo==='SIH'&&<section className="bi-box bi-full bi-detail-panel"><p>Resumo das internações aprovadas na janela disponível. A base nativa apresenta registros agregados por competência, procedimento, especialidade e estabelecimento.</p>
         <Tabela colunas={[
-          ['competencia','Competência','mes'],['codigo','Código'],['procedimento','Procedimento'],['especialidade','Especialidade'],['estabelecimento','Estabelecimento'],['quantidade_aih','AIHs','numero'],['valor_total','Valor total','moeda'],['diarias','Diárias','numero'],['obitos','Óbitos','numero']
-        ].map(([campo,label,tipo])=>[campo,tipo==='mes'?'mes':tipo==='moeda'?'moeda':tipo==='numero'?'numero':'texto',label])} linhas={dados.detalheSih} mensagem="Não há internações para exibir na janela disponível."/>
+          ['competencia','mes','Competência'],['codigo','texto','Código'],['procedimento','texto','Procedimento'],['estabelecimento','texto','Estabelecimento'],['cid_principal','texto','CID principal'],['quantidade_aih','numero','AIHs'],['valor_sp','moeda','Valor SP'],['valor_sh','moeda','Valor SH'],['valor_total','moeda','Valor total'],['valor_medio_diaria','moeda','Valor médio da diária'],['valor_medio_aih','moeda','Valor médio da AIH'],['diarias','numero','Diárias']
+        ]} linhas={dados.detalheSih} mensagem="Não há internações para exibir na janela disponível."/>
         </section>}
       {tipo==='SIA'&&<section className="bi-box bi-full bi-detail-panel"><p>Produção ambulatorial aprovada e apresentada na janela disponível. A base nativa não inclui quantidade apresentada nem linhas individualizadas por atendimento.</p>
         <Tabela colunas={[
           ['competencia','Competência','mes'],['procedimento','Procedimento'],['grupo','Grupo'],['subgrupo','Subgrupo'],['estabelecimento','Estabelecimento'],['quantidade_aprovada','Qtd. aprovada','numero'],['valor_apresentado','Valor apresentado','moeda'],['valor_aprovado','Valor aprovado','moeda']
         ].map(([campo,label,tipo])=>[campo,tipo==='mes'?'mes':tipo==='moeda'?'moeda':tipo==='numero'?'numero':'texto',label])} linhas={dados.detalheSia} mensagem="Não há produção ambulatorial para exibir na janela disponível."/>
       </section>}
-      {tipo==='Serviços profissionais'&&<section className="bi-box bi-full bi-detail-panel"><h2>Atos profissionais por internação</h2><div className="bi-panel-empty">A base publicada não inclui os atos profissionais individualizados por AIH. Nenhum registro foi estimado ou reconstruído.</div></section>}
-      {tipo==='Reprocessamentos AIH'&&<section className="bi-box bi-full bi-detail-panel"><h2>Reprocessamentos AIH</h2><p>Os dados disponíveis agregam rejeições por competência, estabelecimento e financiamento; não incluem número individual da AIH, descrição do erro nem resultado do reprocessamento.</p>
+      {tipo==='Serviços profissionais'&&<section className="bi-box bi-full bi-detail-panel"><h2>Atos profissionais por internação</h2>
         <Tabela colunas={[
-          ['competencia','Competência','mes'],['cnes','CNES'],['financiamento_codigo','Financiamento'],['quantidade_rejeitada','AIHs rejeitadas','numero'],['valor_rejeitado','Valor rejeitado','moeda']
-        ].map(([campo,label,tipo])=>[campo,tipo==='mes'?'mes':tipo==='moeda'?'moeda':tipo==='numero'?'numero':'texto',label])} linhas={dados.detalheRejeitadas} mensagem="Sem registros de rejeição na janela consultada. A base atual não permite distinguir ausência real de rejeições de ausência de carga dessa fonte."/>
+          ['competencia','mes','Competência'],['codigo','texto','Código'],['procedimento','texto','Procedimento'],['estabelecimento','texto','Estabelecimento'],['quantidade_aih','numero','AIHs'],['quantidade','numero','Quantidade de atos'],['valor_ato','moeda','Valor dos atos']
+        ]} linhas={dados.detalheServicos} mensagem="A fonte fato_sih_servico não está disponível ou não há atos profissionais no período."/>
+      </section>}
+      {tipo==='Reprocessamentos AIH'&&<section className="bi-box bi-full bi-detail-panel"><h2>Reprocessamentos AIH</h2><p>Valores agrupados por mês, erro, procedimento e situação. A tabela não exibe o identificador individual da AIH.</p>
+        <Tabela colunas={[
+          ['mes_rejeicao','texto','Mês da rejeição'],['mes_aprovacao','texto','Mês da aprovação'],['erro','texto','Erro'],['procedimento','texto','Procedimento realizado'],['situacao','texto','Situação geral'],['quantidade','numero','AIHs'],['valor_rejeitado','moeda','Valor rejeitado'],['valor_aprovado','moeda','Valor aprovado'],['diferenca','moeda','Diferença']
+        ]} linhas={dados.detalheAih} mensagem="A fonte fato_aih_reprocessamento não está disponível ou não há registros no período."/>
       </section>}
     </> : <nav className="bi-detail-choice" aria-label="Escolha o tipo de produção">{tipos.map(([nome,descricao])=><button key={nome} className="bi-inicio-tile" onClick={()=>selecionar(nome)}><strong>{nome}</strong><span>{descricao}</span></button>)}</nav>}
     <p className="bi-credit">Fonte dos dados: SIH/SUS e SIA/SUS (DATASUS). A granularidade exibida segue os campos disponíveis na base publicada. Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p>

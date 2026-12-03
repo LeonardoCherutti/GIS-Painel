@@ -98,6 +98,7 @@ export function consultasHospital(filtros) {
 export function consultasDetalhe() {
   const janelaSia = 'competencia IN (SELECT competencia FROM serie WHERE ultimos_12_sia)';
   const janelaSih = 'competencia IN (SELECT competencia FROM serie WHERE ultimos_12_sih)';
+  const seisMeses = `competencia_rejeicao IN (SELECT competencia FROM serie WHERE ultimos_12_sih ORDER BY competencia DESC LIMIT 6)`;
   return {
     detalheSia: { sql: `SELECT competencia, procedimento, grupo, subgrupo, estabelecimento,
         SUM(quantidade) AS quantidade_aprovada, SUM(apresentado) AS valor_apresentado,
@@ -105,21 +106,30 @@ export function consultasDetalhe() {
       FROM producao WHERE ${janelaSia}
       GROUP BY competencia, procedimento, grupo, subgrupo, estabelecimento
       ORDER BY competencia DESC, valor_aprovado DESC LIMIT 1000`, parametros: [] },
-    detalheSih: { sql: `SELECT competencia, procedimento_codigo AS codigo, procedimento,
-        especialidade, estabelecimento, SUM(aih) AS quantidade_aih, SUM(valor) AS valor_total,
-        SUM(dias) AS diarias, SUM(obitos) AS obitos
-      FROM hospital WHERE ${janelaSih}
-      GROUP BY competencia, procedimento_codigo, procedimento, especialidade, estabelecimento
+    detalheSih: { sql: `SELECT competencia, codigo, procedimento, estabelecimento,
+        cid_principal, quantidade_aih, valor_sp, valor_sh, valor_total,
+        valor_medio_diaria, valor_medio_aih, diarias
+      FROM detalhe_sih WHERE ${janelaSih}
       ORDER BY competencia DESC, valor_total DESC LIMIT 1000`, parametros: [] },
-    detalheRejeitadas: { sql: `SELECT competencia, cnes, financiamento_codigo,
-        SUM(aih) AS quantidade_rejeitada, SUM(valor) AS valor_rejeitado
-      FROM rejeitadas WHERE ${janelaSih}
-      GROUP BY competencia, cnes, financiamento_codigo
-      ORDER BY competencia DESC, valor_rejeitado DESC`, parametros: [] },
-    detalheResumoReprocessamento: { sql: `SELECT
-        (SELECT SUM(aih) FROM rejeitadas WHERE ${janelaSih}) AS rejeitadas,
-        (SELECT SUM(valor) FROM rejeitadas WHERE ${janelaSih}) AS valor_rejeitado,
-        (SELECT SUM(aih) FROM hospital WHERE ${janelaSih}) AS aprovadas`, parametros: [] }
+    detalheServicos: { sql: `SELECT competencia, codigo, procedimento, estabelecimento,
+        quantidade_aih, valor_ato, quantidade
+      FROM detalhe_servicos WHERE ${janelaSih}
+      ORDER BY competencia DESC, valor_ato DESC LIMIT 2000`, parametros: [] },
+    detalheErrosReprocessamento: { sql: `SELECT erro, SUM(quantidade) AS quantidade
+      FROM aih_reprocessamento WHERE ${seisMeses}
+      GROUP BY erro ORDER BY quantidade DESC LIMIT 10`, parametros: [] },
+    detalheReprocessadas: { sql: `SELECT SUM(quantidade) AS total,
+        SUM(quantidade) FILTER (WHERE situacao = 'Reprocessada') AS reprocessadas,
+        SUM(quantidade) FILTER (WHERE situacao = 'Não reprocessada') AS nao_reprocessadas,
+        SUM(valor_rejeitado) AS valor_rejeitado, SUM(valor_aprovado) AS valor_aprovado,
+        SUM(diferenca) AS diferenca
+      FROM aih_reprocessamento WHERE ${seisMeses}`, parametros: [] },
+    detalheAih: { sql: `SELECT mes_rejeicao, mes_aprovacao, erro, procedimento, situacao,
+        SUM(quantidade) AS quantidade,
+        SUM(valor_rejeitado) AS valor_rejeitado, SUM(valor_aprovado) AS valor_aprovado,
+        SUM(diferenca) AS diferenca
+      FROM aih_reprocessamento
+      GROUP BY ALL ORDER BY mes_rejeicao DESC, quantidade DESC LIMIT 2000`, parametros: [] }
   };
 }
 
