@@ -3,7 +3,7 @@ import { Grafico, fmt } from './graficos.jsx';
 import { Cartoes, Tabela } from './ui.jsx';
 import { useState } from 'react';
 import { CNESMAC, BASE } from './estudo-mac.jsx';
-import { Hierarquia, Arvore, percentual, BotaoModal, QtdOuValor } from './estudo-ui.jsx';
+import { Hierarquia, Arvore, percentual, BotaoModal, QtdOuValor, trilhaNoFiltro } from './estudo-ui.jsx';
 import { REGRA_PRODUTIVIDADE } from './modelo-aps.js';
 
 // Estudo APS: páginas do relatório Power BI "Estudo APS" (10 páginas de conteúdo). Medidas e regras: ver modelo-aps.js.
@@ -137,7 +137,7 @@ export function ProdutividadeAPS({ dados: e }) {
     forma="coluna" unidade="dec1" classe="bi-g-topo bi-full" eixo2={[ESPERADA]} unidade2="dec1" cor={{ [ESPERADA]: '#946800' }} itens={itens}/>;
 }
 
-export function ProcedimentosAPS({ dados: e, filtros, cruzar }) {
+export function ProcedimentosAPS({ dados: e, filtros, setFiltros, cruzar }) {
   const c = linhas1(e.cartoes), sel = cruzamento(filtros, cruzar);
   const registrados = num(c.registrados);
   const pct = registrados ? 100 * Number(c.com_codigo ?? 0) / registrados : null;
@@ -149,7 +149,7 @@ export function ProcedimentosAPS({ dados: e, filtros, cruzar }) {
     <Cartoes classe="bi-cards-auto" itens={[['Procedimentos registrados na APS', n(c.registrados)], ['Procedimentos SIGTAP diferentes', n(c.distintos)], ['% com código SIGTAP', taxa(pct)],
       ['Procedimentos da APS por habitante', porHabitante == null ? null : fmt(porHabitante, 'dec1')]]}/>
     <div className="bi-grids">
-      <div className="bi-full"><Hierarquia titulo="Procedimentos da APS por grupo, subgrupo e procedimento" linhas={hierarquia} niveis={['grupo', 'subgrupo', 'procedimento']}
+      <div className="bi-full"><Hierarquia titulo="Procedimentos da APS por grupo, subgrupo e procedimento" linhas={hierarquia} {...trilhaNoFiltro(filtros, setFiltros, ['procGrupoSel', 'procSubSel'])} niveis={['grupo', 'subgrupo', 'procedimento']}
         dica={ag => ag.codigo ? ['Código do procedimento   ' + ag.codigo] : undefined} classe="bi-g-topo bi-full"
         aoFolha={(x, o) => cruzar('procSel', x.nome, o)} selecionados={filtros.procSel}/></div>
       <div className="bi-full"><G titulo="Procedimentos da APS por mês e grupo" forma="coluna" empilhado classe="bi-g-alto" itens={serie(e.porMes)} rotulos={false} {...sel('competenciaSel')}/></div>
@@ -173,7 +173,7 @@ export function VinculoQualidadeAPS({ dados: e }) {
   </>;
 }
 
-export function AmbulatorialAPS({ dados: e, filtros, cruzar }) {
+export function AmbulatorialAPS({ dados: e, filtros, setFiltros, cruzar }) {
   const c = linhas1(e.cartoes), sel = cruzamento(filtros, cruzar);
   const razao = c.aprovado != null && c.apresentado ? 100 * Number(c.aprovado) / Number(c.apresentado) : null;
   const meses = e.porMes.flatMap(x => [{ id: x.id, nome: x.nome, serie: 'Valor aprovado', valor: num(x.aprovado) }, { id: x.id, nome: x.nome, serie: 'Valor rejeitado', valor: num(x.rejeitado) }]);
@@ -191,7 +191,7 @@ export function AmbulatorialAPS({ dados: e, filtros, cruzar }) {
       <Cartoes classe="bi-cards-auto" itens={[['Ocupação com mais procedimentos', linhas1(e.ocupacaoMais).nome]]}/>
     </div>
     <div className="bi-acoes-pagina"><button type="button" className="btn" onClick={() => definirMedida(porValor ? 'qtd' : 'valor')}>{porValor ? 'Ver quantidade' : 'Ver valor'}</button></div>
-    <Arvore key={medida} titulo={'Decomposição ' + (porValor ? 'do valor aprovado' : 'da quantidade aprovada')} subtitulo={(porValor ? 'Valor' : 'Quantidade') + ' e percentual do total aprovado. Clique num item para detalhar o próximo nível.'} linhas={hierarquia} niveis={['grupo', 'subgrupo', 'procedimento']} rotulos={['Grupo', 'Subgrupo', 'Procedimento']}
+    <Arvore key={medida} titulo={'Decomposição ' + (porValor ? 'do valor aprovado' : 'da quantidade aprovada')} subtitulo={(porValor ? 'Valor' : 'Quantidade') + ' e percentual do total aprovado. Clique num item para detalhar o próximo nível.'} linhas={hierarquia} {...trilhaNoFiltro(filtros, setFiltros, ['grupoSel', 'subSel'])} niveis={['grupo', 'subgrupo', 'procedimento']} rotulos={['Grupo', 'Subgrupo', 'Procedimento']}
       rotuloRaiz={porValor ? 'Valor aprovado' : 'Quantidade aprovada'} medida={ag => (porValor ? ag.valor : ag.qtd) > 0 ? (porValor ? ag.valor : ag.qtd) : null}
       texto={(ag, total) => { const v = porValor ? ag.valor : ag.qtd; return (porValor ? fmt(v, 'moeda') : fmt(v)) + '  ·  ' + percentual(v, total); }}/>
   </>;
@@ -234,7 +234,7 @@ const competencia = id => { const t = String(id); return /^\d{6}$/.test(t) ? t.s
 const X = {
   mes: ['competenciaSel', 'Mês', 'cruzado', null, competencia], cobertura: ['coberturaSel', 'Cobertura', 'cruzado'], situacao: ['situacaoSel', 'Situação', 'cruzado'],
   frag: ['fragSel', 'Fragilidade', 'cruzado'], estab: ['estabSel', 'Estabelecimento', 'cruzado'], cbo: ['cboSel', 'Ocupação', 'cruzado'], grupo: ['grupoSel', 'Grupo', 'cruzado'],
-  proc: ['procSel', 'Procedimento', 'cruzado'], fin: ['finSel', 'Financiamento', 'cruzado']
+  proc: ['procSel', 'Procedimento', 'cruzado'], sub: ['subSel', 'Subgrupo', 'cruzado'], procGrupo: ['procGrupoSel', 'Grupo', 'cruzado'], procSub: ['procSubSel', 'Subgrupo', 'cruzado'], fin: ['finSel', 'Financiamento', 'cruzado']
 };
 // Páginas do estudo: rota → [título, componente, consulta, campos do painel de filtros, fonte].
 export const PAGINAS_APS = {
@@ -245,9 +245,9 @@ export const PAGINAS_APS = {
   'produtividade': ['Produtividade', ProdutividadeAPS, 'produtividade', [['tipoEquipeProd', 'Tipo de equipe'], ['categoriaProd', 'Categoria profissional', 'unico']], 'SIAPS e CNES (vínculos de 40 h)'],
   // CNES: a mesma tela e os mesmos dados do estudo MAC do município (sétimo item = estudo de onde vêm os dados).
   'cnes': ['CNES', CNESMAC, 'cnes', BASE, 'CNES (DATASUS)', null, 'mac'],
-  'procedimentos-da-aps': ['Procedimentos da APS', ProcedimentosAPS, 'procedimentos', [X.mes, X.proc], 'SIAPS, Ficha de Procedimentos (SIGTAP)'],
+  'procedimentos-da-aps': ['Procedimentos da APS', ProcedimentosAPS, 'procedimentos', [X.mes, X.procGrupo, X.procSub, X.proc], 'SIAPS, Ficha de Procedimentos (SIGTAP)'],
   'vinculo-e-qualidade': ['Vínculo e qualidade', VinculoQualidadeAPS, 'vinculo', [], 'Relatório APS (classificação de vínculo e qualidade)'],
-  'producao-ambulatorial': ['Produção ambulatorial', AmbulatorialAPS, 'ambulatorial', [['unidades', 'Estabelecimento'], ['tipoUnidade', 'Tipo de unidade'], ['financiamento', 'Fonte de financiamento'], X.mes, X.fin, X.grupo, X.proc, X.cbo], 'SIA/SUS (DATASUS)'],
+  'producao-ambulatorial': ['Produção ambulatorial', AmbulatorialAPS, 'ambulatorial', [['unidades', 'Estabelecimento'], ['tipoUnidade', 'Tipo de unidade'], ['financiamento', 'Fonte de financiamento'], X.mes, X.fin, X.grupo, X.sub, X.proc, X.cbo], 'SIA/SUS (DATASUS)'],
   'media-e-alta-complexidade': ['Média e alta complexidade', MacAPS, 'mac', [], 'SISMAC (teto), SIA/SIH (produção aprovada) e FNS (repasses)'],
   'fragilidades': ['Fragilidades', FragilidadesAPS, 'fragilidades', [X.frag, X.estab], 'CNES e Relatório APS (regras de fragilidade)']
 };

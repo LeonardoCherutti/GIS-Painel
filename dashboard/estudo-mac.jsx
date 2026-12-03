@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Grafico, fmt } from './graficos.jsx';
 import { Cartoes, Tabela } from './ui.jsx';
-import { Abas, Hierarquia, Arvore, TabelaLonga, percentual, agregadoDoCaminho } from './estudo-ui.jsx';
+import { Abas, Hierarquia, Arvore, TabelaLonga, percentual, agregadoDoCaminho, trilhaNoFiltro } from './estudo-ui.jsx';
 import { MesesAlta } from './reprocessamentos.jsx';
 import { MESES, rotuloMes } from './modelo-mac.js';
 
@@ -167,15 +167,15 @@ export function AmbulatorialMAC({ dados: e, filtros, setFiltros, opcoes, cruzar 
       </div>
       <div className="bi-full bi-grids" style={{ gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 3fr)' }}>
       <Hierarquia titulo="Origem do cidadão" subtitulo="Estado e município de residência dos pacientes atendidos." linhas={e.origem.map(x => ({ ...x, qtd: Number(x.qtd), valor: Number(x.valor) }))}
-        niveis={['uf', 'municipio']} medida={ag => ag.qtd} dica={ag => ['Valor total dos atendimentos   ' + fmt(ag.valor, 'moeda')]} classe="bi-g-topo"
+        {...trilhaNoFiltro(filtros, setFiltros, ['ufSel'])} niveis={['uf', 'municipio']} medida={ag => ag.qtd} dica={ag => ['Valor total dos atendimentos   ' + fmt(ag.valor, 'moeda')]} classe="bi-g-topo"
         idFolha={(nome, trilha) => trilha[0] + '|' + nome} {...folha(filtros, cruzar, 'municipioSel')}/>
       <QtdOuValor titulo="Ambulatorial por CBO" subtitulo="Categorias profissionais com mais registros (quantidade) ou maior faturamento (valor) no período." forma="barra" classe="bi-g-topo" legenda={false}
         qtd={plano(e.cboQtd.map(x => ({ nome: x.nome, valor: x.qtd })))} valor={plano(e.cboValor)} {...sel('cboSel')}/>
       </div>
       <Hierarquia titulo="Ranking quantitativo por procedimento" subtitulo="Grupo › Subgrupo › Procedimento." linhas={e.procedimentoHierarquia.map(x => ({ ...x, qtd: Number(x.qtd), valor: Number(x.valor) }))}
-        niveis={['n1', 'n2', 'n3']} medida={ag => ag.qtd} dica={ag => ['Faturamento   ' + fmt(ag.valor, 'moeda')]} classe="bi-g-topo" {...folha(filtros, cruzar, 'siaProcSel')}/>
+        {...trilhaNoFiltro(filtros, setFiltros, ['siaGrupoSel', 'siaSubSel'])} niveis={['n1', 'n2', 'n3']} medida={ag => ag.qtd} dica={ag => ['Faturamento   ' + fmt(ag.valor, 'moeda')]} classe="bi-g-topo" {...folha(filtros, cruzar, 'siaProcSel')}/>
       <Hierarquia titulo="Ranking valorativo por estabelecimento" subtitulo="Tipo de unidade › Estabelecimento." linhas={e.estabelecimentoHierarquia.map(x => ({ ...x, qtd: Number(x.qtd), valor: Number(x.valor) }))}
-        niveis={['n1', 'n2']} unidade="moeda" medida={ag => ag.valor} dica={ag => ['Atendimentos ambulatoriais   ' + fmt(ag.qtd)]} classe="bi-g-topo" {...folha(filtros, cruzar, 'estabSel')}/>
+        {...trilhaNoFiltro(filtros, setFiltros, ['tipoSel'])} niveis={['n1', 'n2']} unidade="moeda" medida={ag => ag.valor} dica={ag => ['Atendimentos ambulatoriais   ' + fmt(ag.qtd)]} classe="bi-g-topo" {...folha(filtros, cruzar, 'estabSel')}/>
     </div>
   </>;
 }
@@ -206,7 +206,7 @@ export function InternacoesMAC({ dados: e, filtros, setFiltros, opcoes, cruzar }
       <G titulo="Valor dos serviços profissionais" subtitulo="Honorários dos profissionais (VAL_SP das AIHs aprovadas)." forma="linha" unidade="moeda" classe="bi-g-medio" legenda={false} itens={e.aprovadas.map(x => ({ id: x.mes, nome: rotuloPeriodo(x.mes), valor: num(x.val_sp) }))} {...sel('periodoSel')}/>
       <G titulo="Valor dos serviços hospitalares" subtitulo="Diárias, taxas, materiais, medicamentos e exames simples (VAL_SH)." forma="linha" unidade="moeda" classe="bi-g-medio" legenda={false} itens={e.aprovadas.map(x => ({ id: x.mes, nome: rotuloPeriodo(x.mes), valor: num(x.val_sh) }))} {...sel('periodoSel')}/>
       <div className="bi-full"><HierarquiaQtdValor titulo="Procedimentos principais" subtitulo="Grupo › Sub-grupo › Procedimento principal das AIHs." linhas={e.hierarquia.map(x => ({ ...x, qtd: Number(x.qtd), valor: Number(x.valor) }))}
-        niveis={['n1', 'n2', 'n3']} classe="bi-g-alto bi-full" {...folha(filtros, cruzar, 'procSel')}/></div>
+        {...trilhaNoFiltro(filtros, setFiltros, ['procGrupoSel', 'procSubSel'])} niveis={['n1', 'n2', 'n3']} classe="bi-g-alto bi-full" {...folha(filtros, cruzar, 'procSel')}/></div>
       <G titulo="Ranking valorativo por estabelecimento" subtitulo="Valor total das AIHs por estabelecimento." forma="barra" unidade="moeda" classe="bi-g-medio" legenda={false}
         itens={e.estabelecimentos.map(x => ({ nome: x.nome, valor: Number(x.valor), dica: ['Quantidade de internações   ' + fmt(x.qtd)] }))} {...sel('estabSel')}/>
     </div>
@@ -223,7 +223,7 @@ export function HospitalarMAC({ dados: e, filtros, setFiltros, opcoes, cruzar })
       <G titulo="Valor dos serviços profissionais" subtitulo="Honorários dos profissionais (VAL_SP das AIHs aprovadas)." forma="linha" unidade="moeda" classe="bi-g-medio" legenda={false} itens={mensal('val_sp')} {...sel('periodoSel')}/>
       <G titulo="Valor dos serviços hospitalares" subtitulo="Diárias, taxas, materiais, medicamentos e exames simples (VAL_SH)." forma="linha" unidade="moeda" classe="bi-g-medio" legenda={false} itens={mensal('val_sh')} {...sel('periodoSel')}/>
       <Hierarquia titulo="Procedimentos secundários" subtitulo="Quantidade realizada nas AIHs, exceto o procedimento principal. Grupo › Sub-grupo › Procedimento."
-        linhas={e.secundarios.map(x => ({ ...x, valor: Number(x.valor) }))} niveis={['n1', 'n2', 'n3']} classe="bi-g-alto bi-full" {...folha(filtros, cruzar, 'spProcSel')}/>
+        linhas={e.secundarios.map(x => ({ ...x, valor: Number(x.valor) }))} {...trilhaNoFiltro(filtros, setFiltros, ['spGrupoSel', 'spSubSel'])} niveis={['n1', 'n2', 'n3']} classe="bi-g-alto bi-full" {...folha(filtros, cruzar, 'spProcSel')}/>
     </div>
   </>;
 }
@@ -338,15 +338,15 @@ function BotoesAno({ filtros, setFiltros, anos, chave = 'ano' }) {
 export function EspecialidadesMAC({ dados: e, filtros, setFiltros, opcoes }) {
   const arvore = e.arvore.map(x => ({ ...x, valor: Number(x.valor), qtd: Number(x.qtd) }));
   const hier = e.hierarquia.map(x => ({ ...x, valor_total: Number(x.valor_total), aih: Number(x.aih), dias: Number(x.dias) }));
-  const N = ['n1', 'n2', 'n3'];
+  const N = ['n1', 'n2', 'n3'], trilhaEsp = trilhaNoFiltro(filtros, setFiltros, ['procGrupoSel', 'procSubSel']);
   return <>
     <BotoesAno filtros={filtros} setFiltros={setFiltros} anos={(opcoes.anoEsp || []).map(x => x[0])}/>
     <Arvore titulo="Decomposição do faturamento" subtitulo="Valor e percentual do faturamento total (SIA + SIH). Clique num item para detalhar o próximo nível."
       linhas={arvore} niveis={['n1', 'n2', 'n3', 'n4', 'n5', 'n6']} rotulos={['Setor', 'Tipo de procedimento', 'Grupo', 'Subgrupo', 'Procedimento', 'CID sensível à APS']} rotuloRaiz="Faturamento"
       medida={ag => ag.valor} texto={(ag, total) => fmt(ag.valor, 'moeda') + '  ·  ' + percentual(ag.valor, total)} dica={ag => ['Quantidade: ' + fmt(ag.qtd)]}/>
     <div className="bi-grids">
-      <Hierarquia titulo="Valor médio de AIH" subtitulo="Grupo › Subgrupo › Procedimento." linhas={hier} niveis={N} unidade="moeda" ordem="nome" medida={ag => dividir(ag.valor_total, ag.aih)} dica={ag => ['Contagem de N_AIH   ' + fmt(ag.aih)]} classe="bi-g-topo"/>
-      <Hierarquia titulo="Média de permanência" subtitulo="Grupo › Subgrupo › Procedimento." linhas={hier} niveis={N} unidade="dec1" ordem="nome" medida={ag => dividir(ag.dias, ag.aih)} classe="bi-g-topo"/>
+      <Hierarquia titulo="Valor médio de AIH" subtitulo="Grupo › Subgrupo › Procedimento." linhas={hier} {...trilhaEsp} niveis={N} unidade="moeda" ordem="nome" medida={ag => dividir(ag.valor_total, ag.aih)} dica={ag => ['Contagem de N_AIH   ' + fmt(ag.aih)]} classe="bi-g-topo"/>
+      <Hierarquia titulo="Média de permanência" subtitulo="Grupo › Subgrupo › Procedimento." linhas={hier} {...trilhaEsp} niveis={N} unidade="dec1" ordem="nome" medida={ag => dividir(ag.dias, ag.aih)} classe="bi-g-topo"/>
       <div className="bi-full"><G titulo="Valor médio mensal das diárias de internação" forma="linha" unidade="moeda" classe="bi-g-medio" legenda={false}
         itens={e.mensal.map(x => ({ nome: MESES[Number(x.mes) - 1], valor: dividir(x.valor, x.dias) }))}/></div>
     </div>
@@ -407,7 +407,9 @@ const X = {
   periodo: ['periodoSel', 'Período', 'cruzado', null, rotuloPeriodo], estab: ['estabSel', 'Estabelecimento', 'cruzado'], proc: ['procSel', 'Procedimento principal', 'cruzado'],
   siaProc: ['siaProcSel', 'Procedimento', 'cruzado'], cbo: ['cboSel', 'CBO', 'cruzado'], sexo: ['sexoSel', 'Gênero', 'cruzado'],
   municipio: ['municipioSel', 'Residência', 'cruzado', null, id => id.split('|').reverse().join('/')],
-  spProc: ['spProcSel', 'Procedimento secundário', 'cruzado']
+  spProc: ['spProcSel', 'Procedimento secundário', 'cruzado'],
+  uf: ['ufSel', 'UF de residência', 'cruzado'], tipo: ['tipoSel', 'Tipo de unidade', 'cruzado'], siaGrupo: ['siaGrupoSel', 'Grupo', 'cruzado'], siaSub: ['siaSubSel', 'Subgrupo', 'cruzado'],
+  procGrupo: ['procGrupoSel', 'Grupo', 'cruzado'], procSub: ['procSubSel', 'Subgrupo', 'cruzado'], spGrupo: ['spGrupoSel', 'Grupo', 'cruzado'], spSub: ['spSubSel', 'Subgrupo', 'cruzado']
 };
 const SIH_FILTROS = [['procedimento', 'Procedimento', 'unico'], ['ano', 'Ano', 'unico'], ['unidades', 'Estabelecimento'], ['tipoUnidade', 'Tipo de unidade']];
 export const BASE = [['unidades', 'Estabelecimento'], ['tipoUnidade', 'Tipo de unidade']];
@@ -418,13 +420,13 @@ export const PAGINAS_MAC = {
   'faturamento-e-saida': ['Defasagem do faturamento · por mês de faturamento',FaturamentoSaidaMAC, 'faturamentoSaida', [['anoFat', 'Ano de faturamento', 'cruzado'], ['mesFat', 'Mês de faturamento', 'cruzado'], ['carater', 'Caráter de atendimento'], ['resolutividade', 'Resolutividade do CID', 'cruzado'], ...BASE], 'SIH/SUS (DATASUS)'],
   'saida-e-faturamento': ['Defasagem do faturamento · por mês de saída', SaidaFaturamentoMAC, 'saidaFaturamento', [['anoSaida', 'Ano de saída', 'cruzado'], ['mesSaida', 'Mês de saída', 'cruzado'], ['carater', 'Caráter de atendimento'], ['resolutividade', 'Resolutividade do CID', 'cruzado'], ...BASE], 'SIH/SUS (DATASUS)', 'Defasagem do faturamento'],
   'producao-ambulatorial': ['Produção Ambulatorial', AmbulatorialMAC, 'ambulatorial', [['ano', 'Ano'], ['tipoProducao', 'Tipo de produção', 'unico'], ['municipio', 'Município de residência do paciente', 'unico'], ...BASE,
-    X.periodo, X.sexo, X.municipio, X.cbo, X.siaProc, X.estab], 'SIA/SUS (DATASUS)'],
+    X.periodo, X.sexo, X.municipio, X.uf, X.tipo, X.cbo, X.siaGrupo, X.siaSub, X.siaProc, X.estab], 'SIA/SUS (DATASUS)'],
   'internacoes': ['Internações', InternacoesMAC, 'internacoes', [['ano', 'Ano'], ['carater', 'Caráter de atendimento'], ['leito', 'Leito'], ['resolutividade', 'CID principal sensível à Atenção Básica?', 'unico'], ['complexidade', 'Complexidade'], ...BASE,
-    X.periodo, X.proc, X.estab], 'SIH/SUS (DATASUS)'],
-  'producao-hospitalar': ['Produção hospitalar', HospitalarMAC, 'hospitalar', [['ano', 'Ano'], ...BASE, X.periodo, X.spProc], 'SIH/SUS (DATASUS)'],
+    X.periodo, X.procGrupo, X.procSub, X.proc, X.estab], 'SIH/SUS (DATASUS)'],
+  'producao-hospitalar': ['Produção hospitalar', HospitalarMAC, 'hospitalar', [['ano', 'Ano'], ...BASE, X.periodo, X.spGrupo, X.spSub, X.spProc], 'SIH/SUS (DATASUS)'],
   'comparativo': ['Comparativo', ComparativoMAC, 'comparativo', [['procedimento', 'Procedimento', 'unico'], ['unidadesA', 'Estabelecimento A'], ['tipoUnidadeA', 'Tipo de unidade A'], ['anoA', 'Ano A', 'cruzado'], ['unidadesB', 'Estabelecimento B'], ['tipoUnidadeB', 'Tipo de unidade B'], ['anoB', 'Ano B', 'cruzado', 'ano']], 'SIA/SIH (DATASUS)'],
   'taxa-de-evolucao': ['Taxa de evolução', EvolucaoMAC, 'evolucao', [['procedimento', 'Análise por procedimento', 'unico'], ['ano', 'Ano', 'cruzado'], ...BASE], 'SIA/SIH (DATASUS)'],
-  'especialidades': ['Especialidades', EspecialidadesMAC, 'especialidades', [['ano', 'Ano', 'cruzado', 'anoEsp'], ...BASE], 'SIA/SIH (DATASUS)'],
+  'especialidades': ['Especialidades', EspecialidadesMAC, 'especialidades', [['ano', 'Ano', 'cruzado', 'anoEsp'], ...BASE, X.procGrupo, X.procSub], 'SIA/SIH (DATASUS)'],
   'reprocessamentos': ['Reprocessamentos', ReprocessamentosMAC, 'reprocessamentos', [['mesAlta', 'Mês da alta'], ...BASE], 'SIH/SUS (DATASUS)'],
   'detalhe': ['Detalhe', DetalheMAC, null, [], 'DATASUS'],
   'detalhe-sih': ['SIH', DetalheSIHMAC, 'detalheSIH', SIH_FILTROS, 'SIH/SUS (DATASUS)'],

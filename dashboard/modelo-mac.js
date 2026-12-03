@@ -40,7 +40,9 @@ export const inicialMAC = {
   anoFat: [], mesFat: [], anoSaida: [], mesSaida: [], anoA: [], anoB: [], unidadesA: [], tipoUnidadeA: [], unidadesB: [], tipoUnidadeB: [],
   anoCmpt: [], mesAlta: [], erro: [], gran: 'ano', pagina: 1,
   // Filtros cruzados (clique nos gráficos).
-  periodoSel: [], estabSel: [], procSel: [], siaProcSel: [], cboSel: [], sexoSel: [], municipioSel: [], spProcSel: []
+  periodoSel: [], estabSel: [], procSel: [], siaProcSel: [], cboSel: [], sexoSel: [], municipioSel: [], spProcSel: [],
+  // Navegação entre níveis das hierarquias (descer filtra a tela pelo grupo/subgrupo/UF/tipo escolhido).
+  siaGrupoSel: [], siaSubSel: [], procGrupoSel: [], procSubSel: [], spGrupoSel: [], spSubSel: [], ufSel: [], tipoSel: []
 };
 // Retira filtros cruzados de uma consulta: o gráfico que originou a seleção continua mostrando todas as categorias (com a escolhida em evidência).
 const sem = (f, chaves) => chaves.length ? { ...f, ...Object.fromEntries(chaves.map(k => [k, []])) } : f;
@@ -91,6 +93,8 @@ function sih(f0, { alias = 's', ano = f0.ano, carater = true, extra, sem: tirar 
   porPeriodo(q, `${alias}."Competência"`, f.periodoSel);
   porDescricao(q, `${alias}.CNES`, 'estab', 'CNES', 'Estabelecimento', f.estabSel);
   porDescricao(q, `${alias}.PROC_REA`, 'proc', 'CódProc', 'DescProc', f.procSel);
+  porDescricao(q, `${alias}.GrupoProc`, 'grupo', 'CódGrupo', 'DescGrupo', f.procGrupoSel);
+  porDescricao(q, `${alias}.SubGrupoProc`, 'subgrupo', 'CódSubGrupo', 'DescSubGrupo', f.procSubSel);
   extra?.(q);
   return q;
 }
@@ -103,6 +107,8 @@ function sp(f0, { ano = f0.ano, comSih = true, sem: tirar = [] } = {}) {
   porPeriodo(q, 'p."Competência"', f.periodoSel);
   porDescricao(q, 'p.SP_CNES', 'estab', 'CNES', 'Estabelecimento', f.estabSel);
   porDescricao(q, 'p.SP_ATOPROF', 'proc', 'CódProc', 'DescProc', f.spProcSel);
+  porDescricao(q, 'p.GrupoProc', 'grupo', 'CódGrupo', 'DescGrupo', f.spGrupoSel);
+  porDescricao(q, 'p.SubGrupoProc', 'subgrupo', 'CódSubGrupo', 'DescSubGrupo', f.spSubSel);
   if (comSih) {
     const s = sih(f, { alias: 's2', ano, sem: ['periodoSel', 'estabSel'] });
     if (!s.vazio) q.add(`p."Competência" IN (SELECT "Competência" FROM sih s2${s.sql})`, ...s.v);
@@ -120,6 +126,10 @@ function sia(f0, { alias = 'a', ano = f0.ano, sem: tirar = [] } = {}) {
   porPeriodo(q, `${alias}.MVM`, f.periodoSel);
   porDescricao(q, `${alias}.CODUNI`, 'estab', 'CNES', 'Estabelecimento', f.estabSel);
   porDescricao(q, `${alias}.PROC_ID`, 'sia_proc', 'CódProc', 'DescProc', f.siaProcSel);
+  porDescricao(q, `${alias}.CódGrupoProc`, 'sia_grupo', 'CódGrupo', 'DescGrupo', f.siaGrupoSel);
+  porDescricao(q, `${alias}.CódSubGrupProc`, 'sia_subgrupo', 'CódSubGrupo', 'DescSubGrupo', f.siaSubSel);
+  porDescricao(q, `${alias}.CODUNI`, 'estab', 'CNES', '"Tipo de unidade"', f.tipoSel);
+  if (f.ufSel?.length) q.add(`TRY_CAST(${alias}.MUN_RESIDENCIA AS BIGINT) IN (SELECT CO_MUNICIPIO FROM mun_sia WHERE CO_SIGLA_ESTADO IN (${marcas(f.ufSel)}))`, ...f.ufSel);
   porDescricao(q, `${alias}.CBOCOD`, 'legenda_cbo', 'CBOCOD', 'Desc_CBO', f.cboSel);
   q.em(`COALESCE(${alias}.SEXO, '(Em branco)')`, f.sexoSel);
   if (f.municipioSel?.length) q.add(`TRY_CAST(${alias}.MUN_RESIDENCIA AS BIGINT) IN (SELECT CO_MUNICIPIO FROM mun_sia WHERE CO_SIGLA_ESTADO || '|' || NO_MUNICIPIO IN (${marcas(f.municipioSel)}))`, ...f.municipioSel);
@@ -129,6 +139,8 @@ function siaSih(f, ano = f.ano) {
   const q = new Q();
   estab(q, 'x.CNES', f);
   if (ano?.length) q.em('year(x.Ano)', anos(ano));
+  porDescricao(q, 'x.CódGrupo', 'grupo', 'CódGrupo', 'DescGrupo', f.procGrupoSel);
+  porDescricao(q, 'x.CódSubGrupo', 'subgrupo', 'CódSubGrupo', 'DescSubGrupo', f.procSubSel);
   return q;
 }
 const mesChave = (col, gran) => gran === 'ano' ? `strftime(${col}, '%Y')` : `strftime(${col}, '%Y-%m')`;
@@ -199,7 +211,7 @@ export const consultasMAC = {
   ambulatorial: f => {
     // Cada gráfico ignora o próprio filtro cruzado (continua mostrando todas as categorias, com a escolhida em evidência).
     const A = (...tirar) => sia(f, { sem: tirar });
-    const a = A(), aTempo = A('periodoSel'), aSexo = A('sexoSel'), aOrigem = A('municipioSel'), aCbo = A('cboSel'), aProc = A('siaProcSel'), aEstab = A('estabSel');
+    const a = A(), aTempo = A('periodoSel'), aSexo = A('sexoSel'), aOrigem = A('municipioSel', 'ufSel'), aCbo = A('cboSel'), aProc = A('siaProcSel', 'siaGrupoSel', 'siaSubSel'), aEstab = A('estabSel', 'tipoSel');
     const filtroCartao = ` AND a.CódGrupoProc NOT IN ('07', '08') AND a.CódSubGrupProc NOT IN ('0102') AND a.PROC_ID < '0202000000'`;
     const chave = mesChave('a.MVM', f.gran);
     const por = (campo, juncao, q) => `SELECT ${campo} AS nome, SUM(a.QTDAPR) AS qtd, SUM(a.VALAPR) AS valor FROM sia a${juncao}${q.sql} GROUP BY ${campo}`;
@@ -231,7 +243,7 @@ export const consultasMAC = {
     // Séries no tempo ignoram o período clicado; cada ranking ignora o próprio filtro cruzado.
     const s = sih(f, { sem: ['periodoSel'] }), r = sih(f, { alias: 'r', sem: ['periodoSel'] }), p = sp(f, { sem: ['periodoSel'] });
     const chave = col => mesChave(col, f.gran);
-    const sCartoes = sih(f), sProc = sih(f, { sem: ['procSel'] }), sEstab = sih(f, { sem: ['estabSel'] });
+    const sCartoes = sih(f), sProc = sih(f, { sem: ['procSel', 'procGrupoSel', 'procSubSel'] }), sEstab = sih(f, { sem: ['estabSel'] });
     const lq = porDescricao(estab(new Q(), 'l.CNES', f), 'l.CNES', 'estab', 'CNES', 'Estabelecimento', f.estabSel);
     return {
       cartoes: consulta(`SELECT COUNT(DISTINCT s.N_AIH) AS aih, SUM(s.VAL_TOT) AS valor, SUM(s.VAL_SH) AS val_sh, SUM(s.VAL_SP) AS val_sp FROM sih s${sCartoes.sql}`, sCartoes.v),
@@ -252,7 +264,7 @@ export const consultasMAC = {
   hospitalar: f => {
     const p = sp(f), s = sih(f);
     const pm = sp(f, { sem: ['periodoSel'] }), sm = sih(f, { sem: ['periodoSel'] });
-    const pProc = sp(f, { sem: ['spProcSel'] });
+    const pProc = sp(f, { sem: ['spProcSel', 'spGrupoSel', 'spSubSel'] });
     const chave = col => mesChave(col, f.gran);
     return {
       cartoes: consulta(`SELECT (SELECT ${secundarios} FROM sih_sp p${p.sql}) AS secundarios, (SELECT SUM(s.VAL_SH) FROM sih s${s.sql}) AS val_sh, (SELECT SUM(s.VAL_SP) FROM sih s${s.sql}) AS val_sp`,
@@ -311,7 +323,8 @@ export const consultasMAC = {
   especialidades: f => {
     // Um só filtro de ano para a página inteira: SIA + SIH pelo ano do faturamento e SIH pelo ano de competência.
     const x = siaSih(f), ano = f.ano?.length ? f.ano : [];
-    const s = sih(f, { ano: [], extra: q => { if (ano.length) q.em('year(s.ANO_CMPT)', anos(ano)); } });
+    // As duas hierarquias (e a árvore) navegam juntas: o grupo/subgrupo escolhido filtra o gráfico mensal e a árvore; a hierarquia não filtra a si mesma.
+    const s = sih(f, { ano: [], sem: ['procGrupoSel', 'procSubSel'], extra: q => { if (ano.length) q.em('year(s.ANO_CMPT)', anos(ano)); } });
     const sm = sih(f, { ano: [], extra: q => { if (ano.length) q.em('year(s.ANO_CMPT)', anos(ano)); } });
     return {
       arvore: consulta(`SELECT COALESCE(x.Setor, '(Em branco)') AS n1, COALESCE(x."Tipo de procedimento", '(Em branco)') AS n2, COALESCE(g.DescGrupo, '(Em branco)') AS n3,

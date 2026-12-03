@@ -24,7 +24,9 @@ export const REGRA_PRODUTIVIDADE = { diasUteis: 22, horasDia: 8, atendimentosHor
 
 export const inicialAPS = { unidades: [], tipoUnidade: [], financiamento: [], tipoEquipe: [], catInd: [], catOdo: [], tipoEquipeProd: [], categoriaProd: [],
   // Filtros cruzados (clique nos gráficos).
-  competenciaSel: [], coberturaSel: [], situacaoSel: [], fragSel: [], estabSel: [], cboSel: [], grupoSel: [], procSel: [], finSel: [] };
+  competenciaSel: [], coberturaSel: [], situacaoSel: [], fragSel: [], estabSel: [], cboSel: [], grupoSel: [], procSel: [], finSel: [],
+  // Navegação entre níveis (descer filtra a tela pelo grupo/subgrupo escolhido).
+  subSel: [], procGrupoSel: [], procSubSel: [] };
 // Retira filtros cruzados: o gráfico de origem continua com todas as categorias (a escolhida fica em evidência).
 const sem = (f, ...chaves) => ({ ...f, ...Object.fromEntries(chaves.map(k => [k, []])) });
 
@@ -173,8 +175,10 @@ export const consultasAPS = {
   },
   procedimentos: f => {
     // Filtros cruzados: mês (séries mensais) e procedimento (ranking e hierarquia).
-    const W = (fixas, g = f) => onde(fixas, ['s.competencia', g.competenciaSel], ['s.procedimento IN (SELECT procedimento FROM dim_procedimento WHERE COALESCE(descricao, \'(Em branco)\')', g.procSel, ')']);
-    const w = W([]), wMes = W([], sem(f, 'competenciaSel')), wProc = W([], sem(f, 'procSel'));
+    const W = (fixas, g = f) => onde(fixas, ['s.competencia', g.competenciaSel], ['s.procedimento IN (SELECT procedimento FROM dim_procedimento WHERE COALESCE(descricao, \'(Em branco)\')', g.procSel, ')'],
+      ['s.procedimento IN (SELECT procedimento FROM dim_procedimento WHERE COALESCE(grupo_desc, \'(Em branco)\')', g.procGrupoSel, ')'],
+      ['s.procedimento IN (SELECT procedimento FROM dim_procedimento WHERE COALESCE(subgrupo_desc, \'(Em branco)\')', g.procSubSel, ')']);
+    const w = W([]), wMes = W([], sem(f, 'competenciaSel')), wProc = W([], sem(f, 'procSel', 'procGrupoSel', 'procSubSel'));
     const wTopo = W(['s.com_codigo'], sem(f, 'procSel')), wDistintos = W(['s.com_codigo'], sem(f, 'competenciaSel'));
     return {
       cartoes: consulta(`SELECT SUM(quantidade) AS registrados, COUNT(DISTINCT procedimento) FILTER (WHERE com_codigo) AS distintos,
@@ -210,9 +214,10 @@ export const consultasAPS = {
     // Filtros cruzados: mês, fonte de financiamento, grupo, procedimento e ocupação (CBO). Cada gráfico ignora o próprio.
     const W = (g = f) => onde(['e.no_escopo'], ...selecao(g), ['fin.descricao', g.financiamento], ['t.competencia', g.competenciaSel], ['COALESCE(fin.descricao, \'(Em branco)\')', g.finSel],
       ['t.procedimento IN (SELECT procedimento FROM dim_procedimento WHERE COALESCE(grupo_desc, \'(Em branco)\')', g.grupoSel, ')'],
+      ['t.procedimento IN (SELECT procedimento FROM dim_procedimento WHERE COALESCE(subgrupo_desc, \'(Em branco)\')', g.subSel, ')'],
       ['t.procedimento IN (SELECT procedimento FROM dim_procedimento WHERE COALESCE(descricao, \'(Em branco)\')', g.procSel, ')'],
       ['t.cbo IN (SELECT cbo FROM dim_cbo WHERE COALESCE(descricao, \'(Em branco)\')', g.cboSel, ')']);
-    const w = W(), wMes = W(sem(f, 'competenciaSel')), wFin = W(sem(f, 'finSel')), wGrupo = W(sem(f, 'grupoSel')), wProc = W(sem(f, 'procSel')), wCbo = W(sem(f, 'cboSel'));
+    const w = W(), wMes = W(sem(f, 'competenciaSel')), wFin = W(sem(f, 'finSel')), wGrupo = W(sem(f, 'grupoSel')), wProc = W(sem(f, 'procSel')), wArv = W(sem(f, 'procSel', 'grupoSel', 'subSel')), wCbo = W(sem(f, 'cboSel'));
     const base = `FROM fato_sia_mensal t JOIN dim_estabelecimento e ON e.cnes = t.cnes LEFT JOIN dim_financiamento fin ON fin.codigo = t.tipo_financiamento`;
     // Filtro de financiamento por descrição exige a relação existir: linhas sem correspondência saem quando há seleção.
     const aprovado = 'NULLIF(GREATEST(SUM(t.valor_aprovado), 0), 0)', qtdAprovada = 'NULLIF(GREATEST(SUM(t.qtd_aprovada), 0), 0)';
@@ -236,7 +241,7 @@ export const consultasAPS = {
       ocupacoesQtd: consulta(topo(`SELECT nome, codigo, valor FROM (${ocupacoes(wCbo, qtdAprovada)}) WHERE valor IS NOT NULL`, 10), wCbo.valores),
       ocupacaoMais: consulta(`SELECT MAX(nome) AS nome FROM (${ocupacoes(w)}) WHERE qtd = (SELECT MAX(qtd) FROM (${ocupacoes(w)}))`, [...w.valores, ...w.valores]),
       hierarquia: consulta(`SELECT COALESCE(d.grupo_desc, '(Em branco)') AS grupo, COALESCE(d.subgrupo_desc, '(Em branco)') AS subgrupo,
-        COALESCE(d.descricao, '(Em branco)') AS procedimento, MIN(t.procedimento) AS codigo, SUM(t.valor_aprovado) AS valor, SUM(t.qtd_aprovada) AS qtd ${base}${dp}${wProc.sql} GROUP BY 1, 2, 3`, wProc.valores)
+        COALESCE(d.descricao, '(Em branco)') AS procedimento, MIN(t.procedimento) AS codigo, SUM(t.valor_aprovado) AS valor, SUM(t.qtd_aprovada) AS qtd ${base}${dp}${wArv.sql} GROUP BY 1, 2, 3`, wArv.valores)
     };
   },
   mac: () => {

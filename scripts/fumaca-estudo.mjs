@@ -59,10 +59,14 @@ for (const [pagina, fn] of Object.entries(cfg.consultas)) { await rodar(pagina, 
 const AMOSTRA = {
   mac: { periodoSel: ['ambulatorial', 'faturamento', x => x.mes], estabSel: ['internacoes', 'estabelecimentos', x => x.nome], procSel: ['internacoes', 'hierarquia', x => x.n3],
     siaProcSel: ['ambulatorial', 'procedimentoHierarquia', x => x.n3], cboSel: ['ambulatorial', 'cboQtd', x => x.nome],
-    sexoSel: ['ambulatorial', 'sexo', x => x.nome], municipioSel: ['ambulatorial', 'origem', x => x.uf + '|' + x.municipio], spProcSel: ['hospitalar', 'secundarios', x => x.n3] },
+    sexoSel: ['ambulatorial', 'sexo', x => x.nome], ufSel: ['ambulatorial', 'origem', x => x.uf], tipoSel: ['ambulatorial', 'estabelecimentoHierarquia', x => x.n1],
+    siaGrupoSel: ['ambulatorial', 'procedimentoHierarquia', x => x.n1], siaSubSel: ['ambulatorial', 'procedimentoHierarquia', x => x.n2],
+    procGrupoSel: ['internacoes', 'hierarquia', x => x.n1], procSubSel: ['internacoes', 'hierarquia', x => x.n2],
+    spGrupoSel: ['hospitalar', 'secundarios', x => x.n1], spSubSel: ['hospitalar', 'secundarios', x => x.n2], municipioSel: ['ambulatorial', 'origem', x => x.uf + '|' + x.municipio], spProcSel: ['hospitalar', 'secundarios', x => x.n3] },
   aps: { competenciaSel: ['producao', 'individuais', x => x.id], coberturaSel: ['visao', 'cobertura', x => x.nome], situacaoSel: ['visao', 'situacao', x => x.nome],
     fragSel: ['visao', 'fragilidades', x => x.nome], estabSel: ['rede', 'estabelecimentos', x => x.nome], cboSel: ['rede', 'ocupacoesSus', x => x.nome],
-    grupoSel: ['ambulatorial', 'grupos', x => x.nome], procSel: ['ambulatorial', 'procedimentos', x => x.nome], finSel: ['ambulatorial', 'financiamento', x => x.nome] }
+    grupoSel: ['ambulatorial', 'grupos', x => x.nome], procSel: ['ambulatorial', 'procedimentos', x => x.nome], finSel: ['ambulatorial', 'financiamento', x => x.nome],
+    subSel: ['ambulatorial', 'hierarquia', x => x.subgrupo], procGrupoSel: ['procedimentos', 'hierarquia', x => x.grupo], procSubSel: ['procedimentos', 'hierarquia', x => x.subgrupo] }
 }[estudo] || {};
 for (const [chave, [pagina, consulta_, valor]] of Object.entries(AMOSTRA)) {
   const { sql, parametros } = cfg.consultas[pagina](cfg.inicial)[consulta_];

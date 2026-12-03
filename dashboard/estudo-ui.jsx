@@ -2,6 +2,15 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Grafico, fmt } from './graficos.jsx';
 import { Tabela } from './ui.jsx';
 
+// Navegação entre níveis de uma hierarquia (ou árvore) guardada nos filtros da tela: chaves[i] guarda o nome escolhido no nível i.
+// Descer filtra os outros visuais pelo item escolhido; subir tira o filtro do nível de que se saiu.
+export function trilhaNoFiltro(filtros, setFiltros, chaves) {
+  const trilha = [];
+  for (const c of chaves) { const v = (filtros[c] || [])[0]; if (v == null) break; trilha.push(v); }
+  const aoTrilha = nova => setFiltros(f => ({ ...f, ...Object.fromEntries(chaves.map((c, i) => [c, nova[i] != null ? [nova[i]] : []])) }));
+  return { trilha, aoTrilha, caminho: trilha, aoCaminho: aoTrilha };
+}
+
 // Janela sobreposta (Esc, clique fora ou × fecham). BotaoModal: botão que abre a janela com o conteúdo.
 export function Modal({ titulo, aoFechar, children }) {
   useEffect(() => {
@@ -62,8 +71,11 @@ const por = (linhas, campo) => {
 // linhas: objetos com os campos de `niveis` (texto) e medidas numéricas. medida(ag) → valor do nível; dica(ag) → linhas do tooltip.
 // controle: botão extra no cabeçalho; medidaId: identifica a medida em uso (recalcula os itens quando muda).
 // No último nível, o clique vira filtro cruzado: aoFolha(item, { multiplo }); idFolha(nome, trilha) dá o id do item; selecionados ficam em evidência.
-export function Hierarquia({ titulo, subtitulo, linhas, niveis, medida = ag => ag.valor, dica, unidade, ordem = 'desc', classe = 'bi-g-alto bi-full', mensagemVazia, permitirZero = false, aoFolha, idFolha, selecionados, controle, medidaId, cor, espelhado }) {
-  const [trilha, definirTrilha] = useState([]);
+export function Hierarquia({ titulo, subtitulo, linhas, niveis, medida = ag => ag.valor, dica, unidade, ordem = 'desc', classe = 'bi-g-alto bi-full', mensagemVazia, permitirZero = false, aoFolha, idFolha, selecionados, controle, medidaId, cor, espelhado, trilha: trilhaExterna, aoTrilha }) {
+  // Trilha própria, ou controlada de fora (trilha + aoTrilha): assim a navegação entre os níveis vira filtro da tela.
+  const [trilhaInterna, definirInterna] = useState([]);
+  const trilha = trilhaExterna ?? trilhaInterna;
+  const mudarTrilha = nova => aoTrilha ? aoTrilha(nova) : definirInterna(nova);
   const nivel = Math.min(trilha.length, niveis.length - 1);
   const itens = useMemo(() => {
     let atuais = linhas;
@@ -79,10 +91,10 @@ export function Hierarquia({ titulo, subtitulo, linhas, niveis, medida = ag => a
   }, [linhas, trilha, niveis, nivel, medidaId]);
   const caminho = trilha.length ? trilha.join(' › ') : '';
   const ultimo = nivel === niveis.length - 1;
-  const descer = (item, opcoes) => { if (!ultimo) definirTrilha(t => [...t, item.nome]); else aoFolha?.(item, opcoes); };
+  const descer = (item, opcoes) => { if (!ultimo) mudarTrilha([...trilha, item.nome]); else aoFolha?.(item, opcoes); };
   return <Grafico titulos={[titulo]} subtitulo={[subtitulo, caminho].filter(Boolean).join(' · ') || (niveis.length > 1 ? 'Clique em uma barra para detalhar o próximo nível.' : '')} selecionados={ultimo ? selecionados : undefined}
     tipo="serie" serie={{ forma: 'barra', legenda: false, cor, espelhado }} unidadeFixa={unidade} alternavel={false} classe={classe}
-    itens={itens} controle={controle} selecionar={descer} voltar={trilha.length ? () => definirTrilha(t => t.slice(0, -1)) : undefined}
+    itens={itens} controle={controle} selecionar={descer} voltar={trilha.length ? () => mudarTrilha(trilha.slice(0, -1)) : undefined}
     mensagemVazia={mensagemVazia}/>;
 }
 
@@ -130,8 +142,10 @@ function posicionar(colunas) {
   return fundo;
 }
 
-export function Arvore({ titulo, subtitulo, linhas, niveis, rotulos = [], medida = ag => ag.valor, texto, dica, vazio = 'Sem dados para os filtros selecionados.', rotuloRaiz }) {
-  const [caminho, definirCaminho] = useState([]);
+export function Arvore({ titulo, subtitulo, linhas, niveis, rotulos = [], medida = ag => ag.valor, texto, dica, vazio = 'Sem dados para os filtros selecionados.', rotuloRaiz, caminho: caminhoExterno, aoCaminho }) {
+  // Caminho próprio, ou controlado de fora (caminho + aoCaminho) para a navegação filtrar a tela.
+  const [caminhoInterno, definirInterno] = useState([]);
+  const caminho = caminhoExterno ?? caminhoInterno;
   const [limites, definirLimites] = useState({});
   const rolagem = useRef(null);
   const { colunas, total } = useMemo(() => colunasDaArvore(linhas, niveis, medida, caminho, limites, rotuloRaiz), [linhas, niveis, caminho, limites, rotuloRaiz]);
@@ -143,7 +157,8 @@ export function Arvore({ titulo, subtitulo, linhas, niveis, rotulos = [], medida
   useEffect(() => { const el = rolagem.current; if (el) el.scrollTo({ left: el.scrollWidth, behavior: 'smooth' }); }, [colunas.length]);
   const clicar = (nivel, nome) => {
     if (nivel >= niveis.length - 1) return;
-    definirCaminho(c => c[nivel] === nome ? c.slice(0, nivel) : [...c.slice(0, nivel), nome]);
+    const novo = caminho[nivel] === nome ? caminho.slice(0, nivel) : [...caminho.slice(0, nivel), nome];
+    if (aoCaminho) aoCaminho(novo); else definirInterno(novo);
     definirLimites(l => Object.fromEntries(Object.entries(l).filter(([k]) => Number(k) <= nivel)));
   };
   const mais = nivel => definirLimites(l => ({ ...l, [nivel]: (l[nivel] ?? ARV.passo) + ARV.passo }));
