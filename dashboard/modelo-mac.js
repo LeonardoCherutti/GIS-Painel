@@ -40,7 +40,7 @@ export const inicialMAC = {
   anoFat: [], mesFat: [], anoSaida: [], mesSaida: [], anoA: [], anoB: [], unidadesA: [], tipoUnidadeA: [], unidadesB: [], tipoUnidadeB: [],
   anoCmpt: [], mesAlta: [], erro: [], gran: 'ano', pagina: 1,
   // Filtros cruzados (clique nos gráficos).
-  periodoSel: [], estabSel: [], procSel: [], grupoSel: [], siaProcSel: [], cboSel: [], sexoSel: [], municipioSel: [], spGrupoSel: [], spSubgrupoSel: [], spProcSel: []
+  periodoSel: [], estabSel: [], procSel: [], grupoSel: [], siaProcSel: [], cboSel: [], sexoSel: [], municipioSel: [], spProcSel: []
 };
 // Retira filtros cruzados de uma consulta: o gráfico que originou a seleção continua mostrando todas as categorias (com a escolhida em evidência).
 const sem = (f, chaves) => chaves.length ? { ...f, ...Object.fromEntries(chaves.map(k => [k, []])) } : f;
@@ -103,8 +103,6 @@ function sp(f0, { ano = f0.ano, comSih = true, sem: tirar = [] } = {}) {
   if (f.procedimento?.length) q.add(`p.SP_ATOPROF IN (SELECT CódProc FROM proc WHERE DescProc IN (${f.procedimento.map(() => '?').join(',')}))`, ...f.procedimento);
   porPeriodo(q, 'p."Competência"', f.periodoSel);
   porDescricao(q, 'p.SP_CNES', 'estab', 'CNES', 'Estabelecimento', f.estabSel);
-  porDescricao(q, 'p.GrupoProc', 'grupo', 'CódGrupo', 'DescGrupo', f.spGrupoSel);
-  porDescricao(q, 'p.SubGrupoProc', 'subgrupo', 'CódSubGrupo', 'DescSubGrupo', f.spSubgrupoSel);
   porDescricao(q, 'p.SP_ATOPROF', 'proc', 'CódProc', 'DescProc', f.spProcSel);
   if (comSih) {
     const s = sih(f, { alias: 's2', ano, sem: ['periodoSel', 'estabSel'] });
@@ -136,8 +134,14 @@ function siaSih(f, ano = f.ano) {
 }
 const mesChave = (col, gran) => gran === 'ano' ? `strftime(${col}, '%Y')` : `strftime(${col}, '%Y-%m')`;
 
-// Soma de SP_VALATO onde SP_QT_PROC = 0 ([Valor profissional]).
-const valorProfissional = 'SUM(p.SP_VALATO) FILTER (WHERE p.SP_QT_PROC = 0)';
+// Componentes do valor da AIH (Manual Técnico do SIH, cap. 61; layout SP*.dbf do DATASUS), conferidos ao centavo no arquivo SP:
+//   IN_TP_VAL 1 = VAL_SH (serviços hospitalares: diárias, taxas, materiais, medicamentos, exames simples),
+//   IN_TP_VAL 2 = VAL_SP (serviços profissionais: honorários dos profissionais), 3 = VAL_SH_FED e 4 = VAL_SP_FED (complementos federais);
+//   VAL_TOT = SH + SP + complementos. O arquivo SP tipado não traz IN_TP_VAL: os valores de SH e SP vêm do RD (✓ SIH: VAL_SH, VAL_SP).
+//   A medida original do Power BI ([Valor profissional] = SP_VALATO com SP_QT_PROC = 0) somava SP + os dois complementos federais
+//   (inclusive o hospitalar): não é o valor dos serviços profissionais e não é usada.
+// SP_QT_PROC = quantidade de procedimentos realizados na AIH. Secundários = todos menos o procedimento principal (SP_ATOPROF ≠ SP_PROCREA).
+const secundarios = 'SUM(p.SP_QT_PROC) FILTER (WHERE p.SP_ATOPROF <> p.SP_PROCREA)';
 
 export const consultasMAC = {
   inicio: () => ({
@@ -170,10 +174,10 @@ export const consultasMAC = {
       cartoes: consulta(`SELECT
         (SELECT SUM(s.VAL_TOT) FROM sih s${s.sql}) AS fat_sih, (SELECT COUNT(DISTINCT s.N_AIH) FROM sih s${s.sql}) AS aih,
         (SELECT SUM(x.Quantidade) FROM sia_sih x${x.sql}) AS producao, (SELECT SUM(x.Valor) FROM sia_sih x${x.sql}) AS valor,
-        (SELECT ${valorProfissional} FROM sih_sp p${p.sql}) AS profissional, (SELECT SUM(s.VAL_SH) FROM sih s${s.sql}) AS val_sh,
+        (SELECT SUM(s.VAL_SP) FROM sih s${s.sql}) AS profissional, (SELECT SUM(s.VAL_SH) FROM sih s${s.sql}) AS val_sh,
         (SELECT SUM(a.QTDAPR) FROM sia a${a.sql}) AS atendimentos, (SELECT SUM(a.VALAPR) FROM sia a${a.sql}) AS fat_sia,
-        (SELECT SUM(p.SP_QT_PROC) FROM sih_sp p${p.sql}) AS secundarios`,
-      [...s.v, ...s.v, ...x.v, ...x.v, ...p.v, ...s.v, ...a.v, ...a.v, ...p.v])
+        (SELECT ${secundarios} FROM sih_sp p${p.sql}) AS secundarios`,
+      [...s.v, ...s.v, ...x.v, ...x.v, ...s.v, ...s.v, ...a.v, ...a.v, ...p.v])
     };
   },
 
@@ -232,10 +236,9 @@ export const consultasMAC = {
       cartoes: consulta(`SELECT COUNT(DISTINCT s.N_AIH) AS aih, SUM(s.VAL_TOT) AS valor, SUM(s.VAL_SH) AS val_sh, SUM(s.VAL_SP) AS val_sp FROM sih s${sCartoes.sql}`, sCartoes.v),
       // Leitos SUS cadastrados no CNES (respeitando os estabelecimentos selecionados): base da taxa de ocupação.
       leitosSus: consulta(`SELECT SUM(l.SUS) AS leitos FROM cnes_leitos l${lq.sql}`, lq.v),
-      aprovadas: consulta(`SELECT ${chave('s."Competência"')} AS mes, SUM(s.VAL_TOT) AS valor, COUNT(DISTINCT s.N_AIH) AS aih, SUM(s.DIAS_PERM) AS dias, SUM(s.VAL_SH) AS val_sh
+      aprovadas: consulta(`SELECT ${chave('s."Competência"')} AS mes, SUM(s.VAL_TOT) AS valor, COUNT(DISTINCT s.N_AIH) AS aih, SUM(s.DIAS_PERM) AS dias, SUM(s.VAL_SH) AS val_sh, SUM(s.VAL_SP) AS val_sp
         FROM sih s${s.sql} GROUP BY 1 ORDER BY 1`, s.v),
       rejeitadas: consulta(`SELECT ${chave('r."Competência"')} AS mes, SUM(r.VAL_TOT) AS valor, COUNT(DISTINCT r.N_AIH) AS aih FROM sih_rj r${r.sql} GROUP BY 1 ORDER BY 1`, r.v),
-      profissionais: consulta(`SELECT ${chave('p."Competência"')} AS mes, ${valorProfissional} AS valor FROM sih_sp p${p.sql} GROUP BY 1 ORDER BY 1`, p.v),
       procedimentos: consulta(`SELECT * FROM (${flat('d.DescProc', ' LEFT JOIN proc d ON d.CódProc = s.PROC_REA', sProc)}) ORDER BY qtd DESC, nome`, sProc.v),
       subgrupoHierarquia: consulta(`SELECT COALESCE(sg.DescSubGrupo, '(Em branco)') AS n1, COALESCE(d.DescProc, '(Em branco)') AS n2, COUNT(DISTINCT s.N_AIH) AS qtd, SUM(s.VAL_TOT) AS valor
         FROM sih s LEFT JOIN subgrupo sg ON sg.CódSubGrupo = s.SubGrupoProc LEFT JOIN proc d ON d.CódProc = s.PROC_REA${sProc.sql} GROUP BY 1, 2`, sProc.v),
@@ -249,18 +252,17 @@ export const consultasMAC = {
   hospitalar: f => {
     const p = sp(f), s = sih(f);
     const pm = sp(f, { sem: ['periodoSel'] }), sm = sih(f, { sem: ['periodoSel'] });
-    const pGrupo = sp(f, { sem: ['spGrupoSel'] }), pSub = sp(f, { sem: ['spSubgrupoSel'] }), pProc = sp(f, { sem: ['spProcSel'] });
+    const pProc = sp(f, { sem: ['spProcSel'] });
     const chave = col => mesChave(col, f.gran);
-    const hier = (campo, juncao, extra = '', q = p) => `SELECT COALESCE(${campo}, '(Em branco)') AS nome, SUM(p.SP_QT_PROC) AS valor${extra} FROM sih_sp p${juncao}${q.sql} GROUP BY ${campo}`;
     return {
-      cartoes: consulta(`SELECT (SELECT SUM(p.SP_QT_PROC) FROM sih_sp p${p.sql}) AS secundarios, (SELECT SUM(s.VAL_SH) FROM sih s${s.sql}) AS val_sh, (SELECT SUM(s.VAL_SP) FROM sih s${s.sql}) AS val_sp`,
+      cartoes: consulta(`SELECT (SELECT ${secundarios} FROM sih_sp p${p.sql}) AS secundarios, (SELECT SUM(s.VAL_SH) FROM sih s${s.sql}) AS val_sh, (SELECT SUM(s.VAL_SP) FROM sih s${s.sql}) AS val_sp`,
         [...p.v, ...s.v, ...s.v]),
-      profissionais: consulta(`SELECT ${chave('p."Competência"')} AS mes, SUM(p.SP_QT_PROC) AS valor FROM sih_sp p${pm.sql} GROUP BY 1 ORDER BY 1`, pm.v),
-      servicos: consulta(`SELECT ${chave('s."Competência"')} AS mes, SUM(s.VAL_SH) AS valor FROM sih s${sm.sql} GROUP BY 1 ORDER BY 1`, sm.v),
-      grupos: consulta(`SELECT * FROM (${hier('g.DescGrupo', ' LEFT JOIN grupo g ON g.CódGrupo = p.GrupoProc', ', MIN(g.CódGrupo) AS codigo', pGrupo)}) WHERE valor IS NOT NULL ORDER BY valor DESC, nome`, pGrupo.v),
-      subgrupos: consulta(`SELECT * FROM (${hier('sg.DescSubGrupo', ' LEFT JOIN subgrupo sg ON sg.CódSubGrupo = p.SubGrupoProc', ', MIN(sg.CódSubGrupo) AS codigo', pSub)}) WHERE valor IS NOT NULL ORDER BY valor DESC, nome`, pSub.v),
-      procedimentos: consulta(`SELECT * FROM (${hier('d.DescProc', ' LEFT JOIN proc d ON d.CódProc = p.SP_ATOPROF LEFT JOIN grupo g ON g.CódGrupo = p.GrupoProc LEFT JOIN subgrupo sg ON sg.CódSubGrupo = p.SubGrupoProc',
-        ', MIN(d.CódProc) AS codigo, MIN(sg.DescSubGrupo) AS subgrupo, MIN(g.DescGrupo) AS grupo', pProc)}) WHERE valor IS NOT NULL ORDER BY valor DESC, nome`, pProc.v)
+      // Valores por mês do RD: serviços profissionais (VAL_SP) e hospitalares (VAL_SH).
+      servicos: consulta(`SELECT ${chave('s."Competência"')} AS mes, SUM(s.VAL_SP) AS val_sp, SUM(s.VAL_SH) AS val_sh FROM sih s${sm.sql} GROUP BY 1 ORDER BY 1`, sm.v),
+      // Procedimentos secundários em um só gráfico com drill-down: grupo › sub-grupo › procedimento (clique no procedimento filtra a página).
+      secundarios: consulta(`SELECT * FROM (SELECT COALESCE(g.DescGrupo, '(Em branco)') AS n1, COALESCE(sg.DescSubGrupo, '(Em branco)') AS n2, COALESCE(d.DescProc, '(Em branco)') AS n3,
+        ${secundarios} AS valor FROM sih_sp p LEFT JOIN proc d ON d.CódProc = p.SP_ATOPROF LEFT JOIN grupo g ON g.CódGrupo = p.GrupoProc LEFT JOIN subgrupo sg ON sg.CódSubGrupo = p.SubGrupoProc${pProc.sql}
+        GROUP BY 1, 2, 3) WHERE valor > 0`, pProc.v)
     };
   },
 

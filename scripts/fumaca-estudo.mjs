@@ -59,8 +59,7 @@ for (const [pagina, fn] of Object.entries(cfg.consultas)) { await rodar(pagina, 
 const AMOSTRA = {
   mac: { periodoSel: ['ambulatorial', 'faturamento', x => x.mes], estabSel: ['internacoes', 'estabelecimentos', x => x.nome], procSel: ['internacoes', 'procedimentos', x => x.nome],
     grupoSel: ['internacoes', 'grupos', x => x.nome], siaProcSel: ['ambulatorial', 'procedimentoHierarquia', x => x.n3], cboSel: ['ambulatorial', 'cboQtd', x => x.nome],
-    sexoSel: ['ambulatorial', 'sexo', x => x.nome], municipioSel: ['ambulatorial', 'origem', x => x.uf + '|' + x.municipio], spGrupoSel: ['hospitalar', 'grupos', x => x.nome],
-    spSubgrupoSel: ['hospitalar', 'subgrupos', x => x.nome], spProcSel: ['hospitalar', 'procedimentos', x => x.nome] },
+    sexoSel: ['ambulatorial', 'sexo', x => x.nome], municipioSel: ['ambulatorial', 'origem', x => x.uf + '|' + x.municipio], spProcSel: ['hospitalar', 'secundarios', x => x.n3] },
   aps: { competenciaSel: ['producao', 'individuais', x => x.id], coberturaSel: ['visao', 'cobertura', x => x.nome], situacaoSel: ['visao', 'situacao', x => x.nome],
     fragSel: ['visao', 'fragilidades', x => x.nome], estabSel: ['rede', 'estabelecimentos', x => x.nome], cboSel: ['rede', 'ocupacoesSus', x => x.nome],
     grupoSel: ['ambulatorial', 'grupos', x => x.nome], procSel: ['ambulatorial', 'procedimentos', x => x.nome], finSel: ['ambulatorial', 'financiamento', x => x.nome] }

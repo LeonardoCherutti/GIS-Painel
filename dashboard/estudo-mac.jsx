@@ -117,8 +117,8 @@ export function AmbulatorialMAC({ dados: e, filtros, setFiltros, opcoes, cruzar 
     <Periodo filtros={filtros} setFiltros={setFiltros} opcoes={opcoes}/>
     <Cartoes classe="bi-cards-auto" itens={[['Atendimentos ambulatoriais', n(c.atendimentos)], ['Procedimentos realizados', n(c.procedimentos)], ['Valor total ambulatorial', moeda(c.valor)]]}/>
     <div className="bi-grids">
-      <div className="bi-full"><G titulo="Faturamento ambulatorial" forma="linha" unidade="moeda" classe="bi-g-medio" cor={cor} itens={linhaFat} {...sel('periodoSel')}/></div>
-      <div className="bi-full"><G titulo="Procedimentos realizados" forma="linha" classe="bi-g-medio" cor={cor} itens={linhaQtd} {...sel('periodoSel')}/></div>
+      <div className="bi-full"><G titulo="Faturamento ambulatorial" forma="linha" unidade="moeda" classe="bi-g-medio" cor={cor} serie={{ area: true }} itens={linhaFat} {...sel('periodoSel')}/></div>
+      <div className="bi-full"><G titulo="Procedimentos realizados" forma="linha" classe="bi-g-medio" cor={cor} serie={{ area: true }} itens={linhaQtd} {...sel('periodoSel')}/></div>
       <Grafico titulos={['Procedimentos realizados - por gênero']} tipo="rosca" inicial="valor" alternavel={false} classe="bi-g-medio" itens={e.sexo.map(x => ({ id: x.nome, nome: x.nome, valor: Number(x.valor) }))} {...sel('sexoSel')}/>
       <Cartoes classe="bi-cards-auto" itens={[['Total', n(totalSexo || null)]]}/>
       <div className="bi-full"><Hierarquia titulo="Origem do cidadão" subtitulo="Estado e município de residência dos pacientes atendidos." linhas={e.origem.map(x => ({ ...x, qtd: Number(x.qtd), valor: Number(x.valor) }))}
@@ -158,8 +158,8 @@ export function InternacoesMAC({ dados: e, filtros, setFiltros, opcoes, cruzar }
     <div className="bi-grids">
       <G titulo="Quantidade de AIHs" forma="linha" classe="bi-g-medio" cor={cor} itens={qtd} {...sel('periodoSel')}/>
       <G titulo="Valor total das AIHs" forma="linha" unidade="moeda" classe="bi-g-medio" cor={cor} itens={valor} {...sel('periodoSel')}/>
-      <G titulo="Valor dos serviços profissionais" forma="linha" unidade="moeda" classe="bi-g-medio" legenda={false} itens={e.profissionais.map(x => ({ id: x.mes, nome: rotuloPeriodo(x.mes), valor: num(x.valor) }))} {...sel('periodoSel')}/>
-      <G titulo="Valor dos serviços hospitalares" forma="linha" unidade="moeda" classe="bi-g-medio" legenda={false} itens={e.aprovadas.map(x => ({ id: x.mes, nome: rotuloPeriodo(x.mes), valor: num(x.val_sh) }))} {...sel('periodoSel')}/>
+      <G titulo="Valor dos serviços profissionais" subtitulo="Honorários dos profissionais (VAL_SP das AIHs aprovadas)." forma="linha" unidade="moeda" classe="bi-g-medio" legenda={false} itens={e.aprovadas.map(x => ({ id: x.mes, nome: rotuloPeriodo(x.mes), valor: num(x.val_sp) }))} {...sel('periodoSel')}/>
+      <G titulo="Valor dos serviços hospitalares" subtitulo="Diárias, taxas, materiais, medicamentos e exames simples (VAL_SH)." forma="linha" unidade="moeda" classe="bi-g-medio" legenda={false} itens={e.aprovadas.map(x => ({ id: x.mes, nome: rotuloPeriodo(x.mes), valor: num(x.val_sh) }))} {...sel('periodoSel')}/>
       <G titulo="Procedimentos principais" subtitulo="Internações pelo procedimento principal da AIH." forma="barra" classe="bi-g-topo" legenda={false}
         itens={flat(e.procedimentos, x => ['Valor total   ' + fmt(x.valor, 'moeda'), 'Código do procedimento   ' + x.codigo])} {...sel('procSel')}/>
       <Hierarquia titulo="Sub-grupo de procedimentos" subtitulo="Sub-grupo de procedimentos principais das AIHs." linhas={e.subgrupoHierarquia.map(x => ({ ...x, qtd: Number(x.qtd), valor: Number(x.valor) }))}
@@ -173,18 +173,15 @@ export function InternacoesMAC({ dados: e, filtros, setFiltros, opcoes, cruzar }
 
 export function HospitalarMAC({ dados: e, filtros, setFiltros, opcoes, cruzar }) {
   const c = um(e.cartoes), sel = cruzamento(filtros, cruzar);
-  const rotulos = lista => lista.map(x => ({ id: x.mes, nome: rotuloPeriodo(x.mes), valor: num(x.valor) }));
-  const bar = (linhas, dica) => linhas.map(x => ({ nome: x.nome, valor: Number(x.valor), dica: dica(x) }));
+  const mensal = campo => e.servicos.map(x => ({ id: x.mes, nome: rotuloPeriodo(x.mes), valor: num(x[campo]) }));
   return <>
     <Periodo filtros={filtros} setFiltros={setFiltros} opcoes={opcoes}/>
     <Cartoes classe="bi-cards-auto" itens={[['Procedimentos secundários', n(c.secundarios)], ['Valor dos serviços hospitalares', moeda(c.val_sh)], ['Valor dos serviços profissionais', moeda(c.val_sp)]]}/>
     <div className="bi-grids">
-      <G titulo="Serviços profissionais" subtitulo="Atos hospitalares aprovados." forma="linha" classe="bi-g-medio" legenda={false} itens={rotulos(e.profissionais)} {...sel('periodoSel')}/>
-      <G titulo="Valor dos serviços hospitalares" forma="linha" unidade="moeda" classe="bi-g-medio" legenda={false} itens={rotulos(e.servicos)} {...sel('periodoSel')}/>
-      <G titulo="Procedimentos secundários por grupo" forma="barra" classe="bi-g-topo" legenda={false} itens={bar(e.grupos, x => ['Código do grupo de procedimentos   ' + x.codigo])} {...sel('spGrupoSel')}/>
-      <G titulo="Procedimentos secundários por sub-grupo" forma="barra" classe="bi-g-topo" legenda={false} itens={bar(e.subgrupos, x => ['Código do sub-grupo de procedimentos   ' + x.codigo])} {...sel('spSubgrupoSel')}/>
-      <div className="bi-full"><G titulo="Procedimentos secundários" forma="barra" classe="bi-g-topo" legenda={false}
-        itens={bar(e.procedimentos, x => ['Grupo   ' + x.grupo, 'Sub-grupo   ' + x.subgrupo, 'Código do procedimento   ' + x.codigo])} {...sel('spProcSel')}/></div>
+      <G titulo="Valor dos serviços profissionais" subtitulo="Honorários dos profissionais (VAL_SP das AIHs aprovadas)." forma="linha" unidade="moeda" classe="bi-g-medio" legenda={false} itens={mensal('val_sp')} {...sel('periodoSel')}/>
+      <G titulo="Valor dos serviços hospitalares" subtitulo="Diárias, taxas, materiais, medicamentos e exames simples (VAL_SH)." forma="linha" unidade="moeda" classe="bi-g-medio" legenda={false} itens={mensal('val_sh')} {...sel('periodoSel')}/>
+      <Hierarquia titulo="Procedimentos secundários" subtitulo="Quantidade realizada nas AIHs, exceto o procedimento principal. Grupo › Sub-grupo › Procedimento."
+        linhas={e.secundarios.map(x => ({ ...x, valor: Number(x.valor) }))} niveis={['n1', 'n2', 'n3']} classe="bi-g-alto bi-full" {...folha(filtros, cruzar, 'spProcSel')}/>
     </div>
   </>;
 }
@@ -335,7 +332,7 @@ const X = {
   periodo: ['periodoSel', 'Período', 'cruzado', null, rotuloPeriodo], estab: ['estabSel', 'Estabelecimento', 'cruzado'], proc: ['procSel', 'Procedimento principal', 'cruzado'],
   grupo: ['grupoSel', 'Grupo', 'cruzado'], siaProc: ['siaProcSel', 'Procedimento', 'cruzado'], cbo: ['cboSel', 'CBO', 'cruzado'], sexo: ['sexoSel', 'Gênero', 'cruzado'],
   municipio: ['municipioSel', 'Residência', 'cruzado', null, id => id.split('|').reverse().join('/')],
-  spGrupo: ['spGrupoSel', 'Grupo (secundários)', 'cruzado'], spSub: ['spSubgrupoSel', 'Sub-grupo (secundários)', 'cruzado'], spProc: ['spProcSel', 'Procedimento secundário', 'cruzado']
+  spProc: ['spProcSel', 'Procedimento secundário', 'cruzado']
 };
 const SIH_FILTROS = [['procedimento', 'Procedimento', 'unico'], ['ano', 'Ano', 'unico'], ['unidades', 'Estabelecimento'], ['tipoUnidade', 'Tipo de unidade']];
 const BASE = [['unidades', 'Estabelecimento'], ['tipoUnidade', 'Tipo de unidade']];
@@ -349,7 +346,7 @@ export const PAGINAS_MAC = {
     X.periodo, X.sexo, X.municipio, X.cbo, X.siaProc, X.estab], 'SIA/SUS (DATASUS)'],
   'internacoes': ['Internações', InternacoesMAC, 'internacoes', [['ano', 'Ano'], ['carater', 'Caráter de atendimento'], ['leito', 'Leito'], ['resolutividade', 'CID principal sensível à Atenção Básica?', 'unico'], ['complexidade', 'Complexidade'], ...BASE,
     X.periodo, X.proc, X.grupo, X.estab], 'SIH/SUS (DATASUS)'],
-  'producao-hospitalar': ['Produção hospitalar', HospitalarMAC, 'hospitalar', [['ano', 'Ano'], ...BASE, X.periodo, X.spGrupo, X.spSub, X.spProc], 'SIH/SUS (DATASUS)'],
+  'producao-hospitalar': ['Produção hospitalar', HospitalarMAC, 'hospitalar', [['ano', 'Ano'], ...BASE, X.periodo, X.spProc], 'SIH/SUS (DATASUS)'],
   'comparativo': ['Comparativo', ComparativoMAC, 'comparativo', [['procedimento', 'Procedimento', 'unico'], ['unidadesA', 'Estabelecimento A'], ['tipoUnidadeA', 'Tipo de unidade A'], ['anoA', 'Ano A', 'unico'], ['unidadesB', 'Estabelecimento B'], ['tipoUnidadeB', 'Tipo de unidade B'], ['anoB', 'Ano B', 'unico', 'ano']], 'SIA/SIH (DATASUS)'],
   'taxa-de-evolucao': ['Taxa de evolução', EvolucaoMAC, 'evolucao', [['procedimento', 'Análise por procedimento', 'unico'], ['ano', 'Ano', 'unico'], ...BASE], 'SIA/SIH (DATASUS)'],
   'especialidades': ['Especialidades', EspecialidadesMAC, 'especialidades', [['ano', 'Ano (SIA + SIH)', 'unico', 'anoEsp'], ['anoCmpt', 'Ano de competência (SIH)', 'unico'], ...BASE], 'SIA/SIH (DATASUS)'],

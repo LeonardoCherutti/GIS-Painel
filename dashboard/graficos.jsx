@@ -9,7 +9,7 @@ echarts.use([LineChart, BarChart, PieChart, GridComponent, TooltipComponent, Leg
 // e só redesenham (com a animação de transição) quando os dados novos chegam.
 export const CarregandoGraficos = createContext(false);
 // Conteúdo do gráfico (não a identidade do array): dados iguais não animam de novo.
-const assinar = itens => itens.map(x => [x.id ?? '', x.nome ?? '', x.mes ?? '', x.serie ?? '', x.valor ?? '', x.qtd ?? ''].join('')).join('');
+const assinar = itens => itens.map(x => [x.id ?? '', x.nome ?? '', x.mes ?? '', x.serie ?? '', x.valor ?? '', x.qtd ?? ''].join('\u0001')).join('\u0002');
 const num = new Intl.NumberFormat('pt-BR', {maximumFractionDigits:0});
 const brl = new Intl.NumberFormat('pt-BR', {style:'currency',currency:'BRL'});
 const brl0 = new Intl.NumberFormat('pt-BR', {style:'currency',currency:'BRL',maximumFractionDigits:0});
@@ -32,7 +32,8 @@ const alfa = (cor, a) => {
   return a ? cor : 'transparent';
 };
 // Área das linhas de série única: degradê que some antes de chegar ao eixo.
-const areaGradiente = cor => ({ color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: alfa(cor, .32) }, { offset: .8, color: alfa(cor, 0) }]) });
+// altura: fração do gráfico (do topo da linha para baixo) em que o degradê some. Com várias séries ele é mais curto, para as áreas não se cobrirem.
+const areaGradiente = (cor, altura = .8, opacidade = .32) => ({ color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: alfa(cor, opacidade) }, { offset: altura, color: alfa(cor, 0) }]) });
 // Padrão das colunas (o de "Valor aprovado por complexidade"): espessura proporcional ao espaço, cantos de cima arredondados e linhas de grade tracejadas.
 const COLUNA = { barWidth: '56%', barMaxWidth: 64 };
 const gradeTracejada = cores => ({ splitNumber: 4, splitLine: { show: true, lineStyle: { color: cores.divisao, type: 'dashed' } } });
@@ -248,7 +249,7 @@ function dadosDaMedida(linhas, medida, tipo, limite) {
 
 // Gráfico genérico de séries (colunas, linhas ou barras; agrupado, empilhado ou 100%). Itens: { nome (categoria), serie, valor }.
 function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
-  const { forma = 'coluna', empilhado = false, eixo2 = [], unidade2 = '', rotulos = true, cor = {}, legenda = true } = cfg;
+  const { forma = 'coluna', empilhado = false, eixo2 = [], unidade2 = '', rotulos = true, cor = {}, legenda = true, area = false } = cfg;
   const destaque = new Set((cfg.destaque || []).map(String));
   const texto = cores.texto, SEP = '\u0000';
   const cats = [...new Set(itens.map(x => x.nome))];
@@ -264,7 +265,9 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
   const comRotulo = rotulos && (!empilhado || barras.length <= 1 || (empilhado === '100' && series.length <= 3));
   const dentro = empilhado && barras.length > 1;
   const topo = new Map(cats.map(c => [c, barras.filter(n => Number(valor.get(c + SEP + n)) > 0).at(-1)]));
+  // Linha de uma série: degradê inteiro. Várias séries com cfg.area: degradê curto em cada uma.
   const areaUnica = forma === 'linha' && !horizontal && series.length === 1;
+  const areaMultipla = area && forma === 'linha' && !horizontal && series.length > 1;
   const lista = series.map((nome, i) => {
     const linha = eixo2.includes(nome) || (forma === 'linha' && !horizontal);
     const cd = cor[nome] ?? paleta[i % paleta.length];
@@ -275,7 +278,7 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
       name: nome || 'Valor', type: linha ? 'line' : 'bar', yAxisIndex: eixo2.includes(nome) ? 1 : 0,
       stack: empilhado && !linha ? 'total' : undefined, smooth: linha ? 0.3 : undefined, smoothMonotone: linha ? 'x' : undefined, symbol: linha ? 'circle' : undefined, symbolSize: linha ? 7 : undefined,
       ...espessura, itemStyle: { color: cd, borderWidth: 0, borderRadius: linha || empilhado ? undefined : raio }, lineStyle: linha ? { width: 2.5, color: cd } : undefined, emphasis: { focus: 'series' },
-      areaStyle: linha && areaUnica ? areaGradiente(cd) : undefined,
+      areaStyle: linha && areaUnica ? areaGradiente(cd) : linha && areaMultipla ? areaGradiente(cd, .4, .24) : undefined,
       label: { show: linha ? rotulos : comRotulo, position: dentro && !linha ? 'inside' : horizontal ? 'right' : 'top', distance: 5, color: dentro && !linha ? '#fff' : texto, fontSize: 11, fontWeight: 600,
         formatter: p => rotulo(p.value, nome) },
       labelLayout: { hideOverlap: true },
@@ -332,7 +335,7 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
   const temDados = itens.some(item => item.valor != null);
   const marcados = selecionados?.length ? new Set(selecionados.map(String)) : null;
   const destaque = marcados ? [...new Set(itens.filter(x => marcados.has(String(x.id ?? x.nome)) || marcados.has(String(x.nome))).map(x => String(x.nome)))] : [];
-  const chaveDestaque = destaque.join(' ');
+  const chaveDestaque = destaque.join('\u0000');
   const carregando = useContext(CarregandoGraficos);
   const assinatura = useMemo(() => assinar(itens), [itens]);
   atual.current = { itens, tipo, unidade, selecionar, serie: destaque.length ? { ...serie, destaque } : serie, chaveDestaque, carregando, assinatura };
