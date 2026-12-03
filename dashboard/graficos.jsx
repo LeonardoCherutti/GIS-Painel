@@ -1,10 +1,10 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import * as echarts from 'echarts/core';
 import { LineChart, BarChart, PieChart } from 'echarts/charts';
-import { GridComponent, TooltipComponent, LegendComponent } from 'echarts/components';
+import { GridComponent, TooltipComponent, LegendComponent, TitleComponent } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
 
-echarts.use([LineChart, BarChart, PieChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer]);
+echarts.use([LineChart, BarChart, PieChart, GridComponent, TooltipComponent, LegendComponent, TitleComponent, CanvasRenderer]);
 // Verdadeiro enquanto a página busca dados de filtros novos: os gráficos mantêm o desenho anterior, mostram o carregamento
 // e só redesenham (com a animação de transição) quando os dados novos chegam.
 export const CarregandoGraficos = createContext(false);
@@ -214,7 +214,9 @@ function opcoes(tipo, itens, unidade, largura, cores, serie) {
     yAxis: { ...eixo,type:'value',axisLabel:{show:false},...gradeTracejada(cores) },
     series: [{type:'bar',...COLUNA,itemStyle:{color:paleta[0],borderRadius:[4,4,0,0]},
       label:{...labels,position:'top',distance:5},labelLayout:{hideOverlap:true},data:itens.map(x=>({name:x.id||x.nome,value:x.valor}))}]};
+  // Rosca: o total fica no centro do anel.
   if(tipo==='rosca') return {...comum,legend:{bottom:0,left:0,type:'scroll',textStyle:{color:texto}},
+    title:{text:breve(itens.reduce((s,x)=>s+(Number(x.valor)||0),0),unidade),subtext:'Total',left:'center',top:'39%',itemGap:2,textStyle:{color:texto,fontSize:20,fontWeight:700},subtextStyle:{color:texto,opacity:.7,fontSize:12}},
     series:[{type:'pie',radius:['38%','64%'],center:['50%','46%'],avoidLabelOverlap:true,
       label:{color:texto,formatter:p=>breve(p.value,unidade)+' · '+p.percent.toLocaleString('pt-BR')+'%'},data:itens.map(x=>({name:x.nome,value:x.valor}))}]};
   if (tipo === 'colunas') return { ...comum, ...colunasPorComplexidade(itens, largura, cores, unidade) };

@@ -40,7 +40,7 @@ export const inicialMAC = {
   anoFat: [], mesFat: [], anoSaida: [], mesSaida: [], anoA: [], anoB: [], unidadesA: [], tipoUnidadeA: [], unidadesB: [], tipoUnidadeB: [],
   anoCmpt: [], mesAlta: [], erro: [], gran: 'ano', pagina: 1,
   // Filtros cruzados (clique nos gráficos).
-  periodoSel: [], estabSel: [], procSel: [], grupoSel: [], siaProcSel: [], cboSel: [], sexoSel: [], municipioSel: [], spProcSel: []
+  periodoSel: [], estabSel: [], procSel: [], siaProcSel: [], cboSel: [], sexoSel: [], municipioSel: [], spProcSel: []
 };
 // Retira filtros cruzados de uma consulta: o gráfico que originou a seleção continua mostrando todas as categorias (com a escolhida em evidência).
 const sem = (f, chaves) => chaves.length ? { ...f, ...Object.fromEntries(chaves.map(k => [k, []])) } : f;
@@ -91,7 +91,6 @@ function sih(f0, { alias = 's', ano = f0.ano, carater = true, extra, sem: tirar 
   porPeriodo(q, `${alias}."Competência"`, f.periodoSel);
   porDescricao(q, `${alias}.CNES`, 'estab', 'CNES', 'Estabelecimento', f.estabSel);
   porDescricao(q, `${alias}.PROC_REA`, 'proc', 'CódProc', 'DescProc', f.procSel);
-  porDescricao(q, `${alias}.GrupoProc`, 'grupo', 'CódGrupo', 'DescGrupo', f.grupoSel);
   extra?.(q);
   return q;
 }
@@ -232,9 +231,8 @@ export const consultasMAC = {
     // Séries no tempo ignoram o período clicado; cada ranking ignora o próprio filtro cruzado.
     const s = sih(f, { sem: ['periodoSel'] }), r = sih(f, { alias: 'r', sem: ['periodoSel'] }), p = sp(f, { sem: ['periodoSel'] });
     const chave = col => mesChave(col, f.gran);
-    const sCartoes = sih(f), sProc = sih(f, { sem: ['procSel'] }), sGrupo = sih(f, { sem: ['grupoSel'] }), sEstab = sih(f, { sem: ['estabSel'] });
+    const sCartoes = sih(f), sProc = sih(f, { sem: ['procSel'] }), sEstab = sih(f, { sem: ['estabSel'] });
     const lq = porDescricao(estab(new Q(), 'l.CNES', f), 'l.CNES', 'estab', 'CNES', 'Estabelecimento', f.estabSel);
-    const flat = (n1, juncao, q) => `SELECT COALESCE(${n1}, '(Em branco)') AS nome, COUNT(DISTINCT s.N_AIH) AS qtd, SUM(s.VAL_TOT) AS valor, MIN(s.PROC_REA) AS codigo FROM sih s${juncao}${q.sql} GROUP BY ${n1}`;
     return {
       cartoes: consulta(`SELECT COUNT(DISTINCT s.N_AIH) AS aih, SUM(s.VAL_TOT) AS valor, SUM(s.VAL_SH) AS val_sh, SUM(s.VAL_SP) AS val_sp FROM sih s${sCartoes.sql}`, sCartoes.v),
       // Leitos SUS cadastrados no CNES (respeitando os estabelecimentos selecionados): base da taxa de ocupação.
@@ -242,11 +240,10 @@ export const consultasMAC = {
       aprovadas: consulta(`SELECT ${chave('s."Competência"')} AS mes, SUM(s.VAL_TOT) AS valor, COUNT(DISTINCT s.N_AIH) AS aih, SUM(s.DIAS_PERM) AS dias, SUM(s.VAL_SH) AS val_sh, SUM(s.VAL_SP) AS val_sp
         FROM sih s${s.sql} GROUP BY 1 ORDER BY 1`, s.v),
       rejeitadas: consulta(`SELECT ${chave('r."Competência"')} AS mes, SUM(r.VAL_TOT) AS valor, COUNT(DISTINCT r.N_AIH) AS aih FROM sih_rj r${r.sql} GROUP BY 1 ORDER BY 1`, r.v),
-      procedimentos: consulta(`SELECT * FROM (${flat('d.DescProc', ' LEFT JOIN proc d ON d.CódProc = s.PROC_REA', sProc)}) ORDER BY qtd DESC, nome`, sProc.v),
-      subgrupoHierarquia: consulta(`SELECT COALESCE(sg.DescSubGrupo, '(Em branco)') AS n1, COALESCE(d.DescProc, '(Em branco)') AS n2, COUNT(DISTINCT s.N_AIH) AS qtd, SUM(s.VAL_TOT) AS valor
-        FROM sih s LEFT JOIN subgrupo sg ON sg.CódSubGrupo = s.SubGrupoProc LEFT JOIN proc d ON d.CódProc = s.PROC_REA${sProc.sql} GROUP BY 1, 2`, sProc.v),
-      grupos: consulta(`SELECT * FROM (SELECT COALESCE(g.DescGrupo, '(Em branco)') AS nome, COUNT(DISTINCT s.N_AIH) AS qtd, SUM(s.VAL_TOT) AS valor FROM sih s
-        LEFT JOIN grupo g ON g.CódGrupo = s.GrupoProc${sGrupo.sql} GROUP BY 1) ORDER BY qtd DESC, nome`, sGrupo.v),
+      // Procedimento principal da AIH em um só gráfico com drill-down: grupo › sub-grupo › procedimento (quantidade de AIH e valor total).
+      hierarquia: consulta(`SELECT COALESCE(g.DescGrupo, '(Em branco)') AS n1, COALESCE(sg.DescSubGrupo, '(Em branco)') AS n2, COALESCE(d.DescProc, '(Em branco)') AS n3,
+        COUNT(DISTINCT s.N_AIH) AS qtd, SUM(s.VAL_TOT) AS valor, MIN(s.PROC_REA) AS codigo FROM sih s LEFT JOIN grupo g ON g.CódGrupo = s.GrupoProc
+        LEFT JOIN subgrupo sg ON sg.CódSubGrupo = s.SubGrupoProc LEFT JOIN proc d ON d.CódProc = s.PROC_REA${sProc.sql} GROUP BY 1, 2, 3`, sProc.v),
       estabelecimentos: consulta(`SELECT * FROM (SELECT COALESCE(e.Estabelecimento, '(Em branco)') AS nome, COUNT(DISTINCT s.N_AIH) AS qtd, SUM(s.VAL_TOT) AS valor FROM sih s
         LEFT JOIN estab e ON e.CNES = s.CNES${sEstab.sql} GROUP BY 1) ORDER BY valor DESC NULLS LAST, nome`, sEstab.v)
     };

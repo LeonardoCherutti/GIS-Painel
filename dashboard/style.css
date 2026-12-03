@@ -284,7 +284,7 @@ button.bi-decomp-no:focus-visible{outline:2px solid var(--accent);outline-offset
 .bi-anos{display:flex;gap:.35rem;flex-wrap:wrap}
 .bi-anos .btn,.bi-ver-periodo{font-size:.82rem;padding:.42rem .8rem}
 .bi-anos .btn.atual{background:var(--accent);color:#fff;border-color:var(--accent)}
-.bi-ver-periodo{min-width:8.5rem}
+.bi-ver-periodo{display:inline-flex;align-items:center;justify-content:center;text-align:center;width:auto;min-width:0;padding:.42rem .9rem;white-space:nowrap}
 
 /* Carregamento dos gráficos: o desenho anterior fica esmaecido sob um indicador até os dados novos chegarem. */
 .bi-chart{position:relative}
@@ -293,3 +293,9 @@ button.bi-decomp-no:focus-visible{outline:2px solid var(--accent);outline-offset
 .bi-carregando-roda{width:20px;height:20px;border-radius:50%;border:2.5px solid color-mix(in srgb,var(--accent) 22%,transparent);border-top-color:var(--accent);animation:bi-girar 750ms linear infinite}
 @keyframes bi-girar{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.bi-carregando-roda{animation-duration:2.4s}}
+
+/* Páginas com filtros em botões (Defasagem do faturamento, Especialidades) */
+.bi-explica{margin:.2rem 0 .8rem;color:var(--ink-2);font-size:.88rem;line-height:1.45;max-width:70rem}
+.bi-filtros-pagina{display:flex;flex-direction:column;gap:.55rem;margin-bottom:1rem}
+.bi-filtro-botoes{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
+.bi-filtro-rotulo{min-width:11rem;font-size:.8rem;font-weight:600;color:var(--ink-2)}

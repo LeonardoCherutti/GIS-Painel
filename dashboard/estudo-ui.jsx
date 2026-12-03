@@ -28,8 +28,9 @@ const por = (linhas, campo) => {
 
 // Barras com hierarquia e "descer um nível" (Grupo › Subgrupo › Procedimento, Tipo de unidade › Estabelecimento…).
 // linhas: objetos com os campos de `niveis` (texto) e medidas numéricas. medida(ag) → valor do nível; dica(ag) → linhas do tooltip.
+// controle: botão extra no cabeçalho; medidaId: identifica a medida em uso (recalcula os itens quando muda).
 // No último nível, o clique vira filtro cruzado: aoFolha(item, { multiplo }); idFolha(nome, trilha) dá o id do item; selecionados ficam em evidência.
-export function Hierarquia({ titulo, subtitulo, linhas, niveis, medida = ag => ag.valor, dica, unidade, ordem = 'desc', classe = 'bi-g-alto bi-full', mensagemVazia, permitirZero = false, aoFolha, idFolha, selecionados }) {
+export function Hierarquia({ titulo, subtitulo, linhas, niveis, medida = ag => ag.valor, dica, unidade, ordem = 'desc', classe = 'bi-g-alto bi-full', mensagemVazia, permitirZero = false, aoFolha, idFolha, selecionados, controle, medidaId }) {
   const [trilha, definirTrilha] = useState([]);
   const nivel = Math.min(trilha.length, niveis.length - 1);
   const itens = useMemo(() => {
@@ -43,13 +44,13 @@ export function Hierarquia({ titulo, subtitulo, linhas, niveis, medida = ag => a
     if (ordem === 'nome') return grupos.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
     const sinal = ordem === 'asc' ? 1 : -1;
     return grupos.sort((a, b) => sinal * (a.valor - b.valor) || a.nome.localeCompare(b.nome, 'pt-BR'));
-  }, [linhas, trilha, niveis, nivel]);
+  }, [linhas, trilha, niveis, nivel, medidaId]);
   const caminho = trilha.length ? trilha.join(' › ') : '';
   const ultimo = nivel === niveis.length - 1;
   const descer = (item, opcoes) => { if (!ultimo) definirTrilha(t => [...t, item.nome]); else aoFolha?.(item, opcoes); };
   return <Grafico titulos={[titulo]} subtitulo={[subtitulo, caminho].filter(Boolean).join(' · ') || (niveis.length > 1 ? 'Clique em uma barra para detalhar o próximo nível.' : '')} selecionados={ultimo ? selecionados : undefined}
     tipo="serie" serie={{ forma: 'barra', legenda: false }} unidadeFixa={unidade} alternavel={false} classe={classe}
-    itens={itens} selecionar={descer} voltar={trilha.length ? () => definirTrilha(t => t.slice(0, -1)) : undefined}
+    itens={itens} controle={controle} selecionar={descer} voltar={trilha.length ? () => definirTrilha(t => t.slice(0, -1)) : undefined}
     mensagemVazia={mensagemVazia}/>;
 }
 
