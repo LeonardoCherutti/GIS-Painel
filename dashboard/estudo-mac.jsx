@@ -56,8 +56,9 @@ export function InicioMAC({ dados: e, estudo, paginas }) {
   </section>;
 }
 
-const arvoreCNES = (titulo, subtitulo, linhas, niveis, rotuloRaiz) =>
-  <Arvore titulo={titulo} subtitulo={subtitulo} linhas={linhas.map(x => ({ ...x, valor: Number(x.valor) }))} niveis={niveis} rotuloRaiz={rotuloRaiz} texto={ag => n(ag.valor)}/>;
+const arvoreCNES = (titulo, subtitulo, linhas, rotulos, rotuloRaiz) =>
+  <Arvore titulo={titulo} subtitulo={subtitulo} linhas={linhas.map(x => ({ ...x, valor: Number(x.valor) }))} niveis={rotulos.map((_, i) => 'n' + (i + 1))} rotulos={rotulos} rotuloRaiz={rotuloRaiz}
+    texto={(ag, total) => n(ag.valor) + '  ·  ' + percentual(ag.valor, total)}/>;
 
 export function CNESMAC({ dados: e }) {
   const [aba, definirAba] = useState('leitos');
@@ -65,9 +66,9 @@ export function CNESMAC({ dados: e }) {
   return <>
     <Abas rotulo="Cadastro CNES" opcoes={abas} valor={aba} aoMudar={definirAba}/>
     {aba === 'leitos' && <section className="bi-box"><h2>Leitos</h2><Tabela colunas={[['leito', 'Leito'], ['existentes', 'Existentes', n], ['sus', 'SUS', n]]} linhas={e.leitos}/></section>}
-    {aba === 'instalacoes' && arvoreCNES('Instalação', 'Setor › Instalação › Consultórios, pela contagem de estruturas.', e.estrutura, ['n1', 'n2', 'n3'], 'Estruturas')}
-    {aba === 'convenios' && arvoreCNES('Convênios', 'Convênio › Tipo de atendimento, pela contagem de hospitais.', e.convenios, ['n1', 'n2'], 'Hospitais')}
-    {aba === 'servicos' && arvoreCNES('Serviços', 'Prestação › Município › Nome fantasia › Serviço › Classificação, pela contagem de serviços.', e.servicos, ['n1', 'n2', 'n3', 'n4', 'n5'], 'Serviços')}
+    {aba === 'instalacoes' && arvoreCNES('Instalação', 'Contagem de estruturas. Clique num item para detalhar o próximo nível.', e.estrutura, ['Setor', 'Instalação', 'Consultórios'], 'Estruturas')}
+    {aba === 'convenios' && arvoreCNES('Convênios', 'Contagem de hospitais. Clique num item para detalhar o próximo nível.', e.convenios, ['Convênio', 'Tipo de atendimento'], 'Hospitais')}
+    {aba === 'servicos' && arvoreCNES('Serviços', 'Contagem de serviços. Clique num item para detalhar o próximo nível.', e.servicos, ['Prestação', 'Município', 'Nome fantasia', 'Serviço', 'Classificação'], 'Serviços')}
     {aba === 'especialidades' && <section className="bi-box"><h2>Especialidades</h2><Tabela colunas={[['especialidade', 'Especialidades']]} linhas={e.especialidades}/></section>}
     {aba === 'habilitacoes' && <section className="bi-box"><h2>Habilitações</h2>
       <Tabela colunas={[['codigo', 'Código'], ['descricao', 'Descrição'], ['leitos', 'Leitos SUS'], ['portaria', 'Portaria'], ['data', 'Data Portaria']]} linhas={e.habilitacoes}/></section>}
@@ -262,13 +263,25 @@ export function EvolucaoMAC({ dados: e, filtros }) {
   </>;
 }
 
-export function EspecialidadesMAC({ dados: e }) {
+// Botões de ano (filtro de ano único): clique escolhe o ano; clique no ano escolhido volta para todos os anos.
+function BotoesAno({ filtros, setFiltros, anos, chave = 'ano' }) {
+  const atual = filtros[chave] || [];
+  const escolher = a => setFiltros(f => ({ ...f, [chave]: (f[chave] || []).length === 1 && f[chave][0] === a ? [] : [a] }));
+  return <div className="bi-periodo-barra"><div className="bi-anos" role="group" aria-label="Ano">
+    <button type="button" className={'btn' + (!atual.length ? ' atual' : '')} aria-pressed={!atual.length} onClick={() => setFiltros(f => ({ ...f, [chave]: [] }))}>Todos</button>
+    {anos.map(a => <button key={a} type="button" className={'btn' + (atual.includes(a) ? ' atual' : '')} aria-pressed={atual.includes(a)} onClick={() => escolher(a)}>{a}</button>)}
+  </div></div>;
+}
+
+export function EspecialidadesMAC({ dados: e, filtros, setFiltros, opcoes }) {
   const arvore = e.arvore.map(x => ({ ...x, valor: Number(x.valor), qtd: Number(x.qtd) }));
   const hier = e.hierarquia.map(x => ({ ...x, valor_total: Number(x.valor_total), aih: Number(x.aih), dias: Number(x.dias) }));
   const N = ['n1', 'n2', 'n3'];
   return <>
-    <Arvore titulo="Faturamento por setor, tipo de procedimento, grupo, subgrupo, procedimento e resolutividade" subtitulo="Abra cada nível; o percentual é a participação no faturamento total."
-      linhas={arvore} niveis={['n1', 'n2', 'n3', 'n4', 'n5', 'n6']} rotuloRaiz="Faturamento" medida={ag => ag.valor} texto={(ag, total) => fmt(ag.valor, 'moeda') + '  ·  ' + percentual(ag.valor, total) + '  ·  ' + fmt(ag.qtd) + ' proc.'}/>
+    <BotoesAno filtros={filtros} setFiltros={setFiltros} anos={(opcoes.anoEsp || []).map(x => x[0])}/>
+    <Arvore titulo="Decomposição do faturamento" subtitulo="Valor e percentual do faturamento total (SIA + SIH). Clique num item para detalhar o próximo nível."
+      linhas={arvore} niveis={['n1', 'n2', 'n3', 'n4', 'n5', 'n6']} rotulos={['Setor', 'Tipo de procedimento', 'Grupo', 'Subgrupo', 'Procedimento', 'Resolutividade']} rotuloRaiz="Faturamento"
+      medida={ag => ag.valor} texto={(ag, total) => fmt(ag.valor, 'moeda') + '  ·  ' + percentual(ag.valor, total)} dica={ag => ['Quantidade: ' + fmt(ag.qtd)]}/>
     <div className="bi-grids">
       <Hierarquia titulo="Valor médio de AIH" subtitulo="Grupo › Subgrupo › Procedimento." linhas={hier} niveis={N} unidade="moeda" ordem="nome" medida={ag => dividir(ag.valor_total, ag.aih)} dica={ag => ['Contagem de N_AIH   ' + fmt(ag.aih)]} classe="bi-g-topo"/>
       <Hierarquia titulo="Média de permanência" subtitulo="Grupo › Subgrupo › Procedimento." linhas={hier} niveis={N} unidade="dec1" ordem="nome" medida={ag => dividir(ag.dias, ag.aih)} classe="bi-g-topo"/>

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Grafico, fmt } from './graficos.jsx';
 import { Tabela } from './ui.jsx';
 
@@ -53,27 +53,109 @@ export function Hierarquia({ titulo, subtitulo, linhas, niveis, medida = ag => a
     mensagemVazia={mensagemVazia}/>;
 }
 
-// Árvore de decomposição: níveis aninhados, ordenados pelo valor (maior primeiro). texto(ag, total) → texto à direita do nome.
-export function Arvore({ titulo, subtitulo, linhas, niveis, medida = ag => ag.valor, texto, vazio = 'Sem dados para os filtros selecionados.', rotuloRaiz }) {
-  const total = useMemo(() => medida(agregar(linhas)), [linhas]);
+// Árvore de decomposição (padrão do Power BI): uma coluna por nível, com cabeçalho; cada nó mostra nome, valor e uma barra
+// proporcional à participação no nó pai. Clicar num nó abre o próximo nível ao lado (um nó aberto por coluna), ligado por
+// conectores curvos; clicar de novo fecha. Colunas longas mostram os 10 maiores e "Mostrar mais".
+// linhas: objetos com os campos de `niveis` (texto) e medidas numéricas. rotulos: nome de cada nível (cabeçalhos).
+// medida(ag) → valor do nó (null some); texto(ag, total) → texto do valor; dica(ag) → linhas extras do tooltip do nó.
+const ARV = { largura: 224, espaco: 72, altura: 62, vao: 8, cabecalho: 40, passo: 10, mais: 34 };
+
+function colunasDaArvore(linhas, niveis, medida, caminho, limites, rotuloRaiz) {
+  const raizAg = agregar(linhas), total = medida(raizAg);
+  const colunas = [{ nivel: -1, nos: [{ nome: rotuloRaiz || 'Total', ag: raizAg, valor: total, linhas, parte: 1 }], resto: 0, escolhido: 0, centro: 0 }];
+  let pai = colunas[0].nos[0];
+  for (let i = 0; i < niveis.length; i++) {
+    const todos = [...por(pai.linhas, niveis[i])].map(([nome, ls]) => { const ag = agregar(ls); return { nome: String(nome), ag, linhas: ls, valor: medida(ag) }; })
+      .filter(g => g.valor != null && Number.isFinite(g.valor) && g.valor !== 0)
+      .sort((a, b) => b.valor - a.valor || a.nome.localeCompare(b.nome, 'pt-BR'))
+      .map(g => ({ ...g, parte: pai.valor ? g.valor / pai.valor : 0 }));
+    if (!todos.length) break;
+    const limite = limites[i] ?? ARV.passo;
+    let nos = todos.slice(0, limite);
+    // O nó aberto continua visível mesmo fora dos primeiros (ex.: escolhido antes de um filtro mudar a ordem).
+    const aberto = todos.find(g => g.nome === caminho[i]);
+    if (aberto && !nos.includes(aberto)) nos = [...nos, aberto];
+    colunas.push({ nivel: i, nos, resto: todos.length - nos.length, total: todos.length, escolhido: aberto ? nos.indexOf(aberto) : -1 });
+    if (!aberto) break;
+    pai = aberto;
+  }
+  return { colunas, total };
+}
+
+// Posições: cada coluna fica centrada na altura do nó pai (sem passar do topo).
+function posicionar(colunas) {
+  let paiY = ARV.altura / 2, fundo = 0;
+  for (const c of colunas) {
+    const n = c.nos.length, alturaLista = n * ARV.altura + (n - 1) * ARV.vao + (c.resto ? ARV.mais + ARV.vao : 0);
+    c.topo = Math.max(0, paiY - alturaLista / 2);
+    c.ys = c.nos.map((_, i) => c.topo + i * (ARV.altura + ARV.vao));
+    fundo = Math.max(fundo, c.topo + alturaLista);
+    if (c.escolhido >= 0) paiY = c.ys[c.escolhido] + ARV.altura / 2;
+  }
+  return fundo;
+}
+
+export function Arvore({ titulo, subtitulo, linhas, niveis, rotulos = [], medida = ag => ag.valor, texto, dica, vazio = 'Sem dados para os filtros selecionados.', rotuloRaiz }) {
+  const [caminho, definirCaminho] = useState([]);
+  const [limites, definirLimites] = useState({});
+  const rolagem = useRef(null);
+  const { colunas, total } = useMemo(() => colunasDaArvore(linhas, niveis, medida, caminho, limites, rotuloRaiz), [linhas, niveis, caminho, limites, rotuloRaiz]);
+  const fundo = posicionar(colunas);
+  const x = i => i * (ARV.largura + ARV.espaco);
+  const largura = x(colunas.length - 1) + ARV.largura;
+  const altura = ARV.cabecalho + fundo;
+  // Abriu um nível novo: rola até ele.
+  useEffect(() => { const el = rolagem.current; if (el) el.scrollTo({ left: el.scrollWidth, behavior: 'smooth' }); }, [colunas.length]);
+  const clicar = (nivel, nome) => {
+    if (nivel >= niveis.length - 1) return;
+    definirCaminho(c => c[nivel] === nome ? c.slice(0, nivel) : [...c.slice(0, nivel), nome]);
+    definirLimites(l => Object.fromEntries(Object.entries(l).filter(([k]) => Number(k) <= nivel)));
+  };
+  const mais = nivel => definirLimites(l => ({ ...l, [nivel]: (l[nivel] ?? ARV.passo) + ARV.passo }));
+  const conectores = [];
+  colunas.forEach((c, i) => {
+    const prox = colunas[i + 1];
+    if (!prox || c.escolhido < 0) return;
+    const x1 = x(i) + ARV.largura, y1 = ARV.cabecalho + c.ys[c.escolhido] + ARV.altura / 2, x2 = x(i + 1), meio = (x1 + x2) / 2;
+    prox.ys.forEach((y, j) => {
+      const y2 = ARV.cabecalho + y + ARV.altura / 2;
+      conectores.push(<path key={i + '-' + j} d={`M${x1} ${y1}C${meio} ${y1} ${meio} ${y2} ${x2} ${y2}`} className={j === prox.escolhido ? 'ativo' : ''}/>);
+    });
+  });
   return <section className="bi-box bi-arvore"><div className="bi-chart-head"><div><h2>{titulo}</h2>{subtitulo && <p>{subtitulo}</p>}</div></div>
-    {linhas.length ? <ul className="bi-arvore-lista"><li className="bi-arvore-raiz"><span>{rotuloRaiz || 'Total'}</span><b>{texto(agregar(linhas), total)}</b></li>
-      <Nodos linhas={linhas} niveis={niveis} nivel={0} medida={medida} texto={texto} total={total}/></ul>
-      : <p className="bi-empty">{vazio}</p>}
+    {!linhas.length || total == null ? <p className="bi-empty">{vazio}</p> :
+      <div className="bi-decomp" ref={rolagem}>
+        <div className="bi-decomp-area" style={{ width: largura, height: altura }}>
+          <svg className="bi-decomp-linhas" width={largura} height={altura} aria-hidden="true">{conectores}</svg>
+          {colunas.map((c, i) => {
+            const folha = c.nivel >= niveis.length - 1;
+            return <div className="bi-decomp-coluna" key={c.nivel + '|' + (caminho.slice(0, Math.max(0, c.nivel)).join('›'))} style={{ left: x(i), width: ARV.largura }}>
+              <div className="bi-decomp-cab" style={{ height: ARV.cabecalho }}>
+                <strong>{c.nivel < 0 ? (rotuloRaiz || 'Total') : (rotulos[c.nivel] || niveis[c.nivel])}</strong>
+                {c.nivel >= 0 && <span>{c.total.toLocaleString('pt-BR')} {c.total === 1 ? 'item' : 'itens'}</span>}
+              </div>
+              {c.nos.map((no, j) => {
+                const aberto = j === c.escolhido && c.nivel >= 0, raiz = c.nivel < 0;
+                const conteudo = <>
+                  <span className="bi-decomp-nome">{no.nome}</span>
+                  <span className="bi-decomp-valor">{texto(no.ag, total)}</span>
+                  <span className="bi-decomp-barra"><i style={{ width: Math.max(0, Math.min(1, no.parte)) * 100 + '%' }}/></span>
+                </>;
+                const estilo = { top: ARV.cabecalho + c.ys[j], height: ARV.altura };
+                const ajuda = [no.nome, texto(no.ag, total), ...(dica?.(no.ag) || []), raiz || folha ? '' : aberto ? 'Clique para fechar este nível.' : 'Clique para detalhar por ' + (rotulos[c.nivel + 1] || 'próximo nível').toLowerCase() + '.'].filter(Boolean).join('
+');
+                const classe = 'bi-decomp-no' + (aberto ? ' aberto' : '') + (raiz ? ' raiz' : '') + (folha ? ' folha' : '');
+                return raiz || folha ? <div key={no.nome} className={classe} style={estilo} title={ajuda}>{conteudo}</div>
+                  : <button key={no.nome} type="button" className={classe} style={estilo} aria-expanded={aberto}
+                    title={ajuda} onClick={() => clicar(c.nivel, no.nome)}>{conteudo}</button>;
+              })}
+              {c.resto > 0 && <button type="button" className="btn bi-decomp-mais" style={{ top: ARV.cabecalho + c.ys.at(-1) + ARV.altura + ARV.vao, height: ARV.mais }}
+                onClick={() => mais(c.nivel)}>Mostrar mais ({c.resto.toLocaleString('pt-BR')})</button>}
+            </div>;
+          })}
+        </div>
+      </div>}
   </section>;
-}
-function Nodos({ linhas, niveis, nivel, medida, texto, total }) {
-  const grupos = useMemo(() => [...por(linhas, niveis[nivel])].map(([nome, ls]) => ({ nome, ls, ag: agregar(ls) }))
-    .map(g => ({ ...g, valor: medida(g.ag) })).filter(g => g.valor != null).sort((a, b) => (b.valor ?? -Infinity) - (a.valor ?? -Infinity) || String(a.nome).localeCompare(String(b.nome), 'pt-BR')), [linhas, nivel]);
-  return <>{grupos.map(g => <Nodo key={String(g.nome)} g={g} niveis={niveis} nivel={nivel} medida={medida} texto={texto} total={total}/>)}</>;
-}
-function Nodo({ g, niveis, nivel, medida, texto, total }) {
-  const [aberto, abrir] = useState(false);
-  const folha = nivel >= niveis.length - 1;
-  const rotulo = <><span className="bi-arvore-nome">{String(g.nome)}</span><b>{texto(g.ag, total)}</b></>;
-  if (folha) return <li className="bi-arvore-folha"><div className="bi-arvore-linha">{rotulo}</div></li>;
-  return <li><details open={aberto} onToggle={e => abrir(e.currentTarget.open)}><summary className="bi-arvore-linha">{rotulo}</summary>
-    {aberto && <ul><Nodos linhas={g.ls} niveis={niveis} nivel={nivel + 1} medida={medida} texto={texto} total={total}/></ul>}</details></li>;
 }
 
 // Texto das árvores: valor e participação no total.

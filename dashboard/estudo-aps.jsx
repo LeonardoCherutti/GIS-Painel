@@ -172,7 +172,7 @@ export function AmbulatorialAPS({ dados: e, filtros, cruzar }) {
       <G titulo="Ocupações do executante de maior valor aprovado (10)" forma="barra" unidade="moeda" classe="bi-g-medio" legenda={false} itens={barras(e.ocupacoes, x => ['Código CBO   ' + x.codigo])} {...sel('cboSel')}/>
       <Cartoes classe="bi-cards-auto" itens={[['Ocupação com mais procedimentos', linhas1(e.ocupacaoMais).nome]]}/>
     </div>
-    <Arvore titulo="Explorar o valor aprovado por grupo, subgrupo e procedimento" subtitulo="Abra cada nível para ver o detalhamento." linhas={hierarquia} niveis={['grupo', 'subgrupo', 'procedimento']}
+    <Arvore titulo="Decomposição do valor aprovado" subtitulo="Valor e percentual do total aprovado. Clique num item para detalhar o próximo nível." linhas={hierarquia} niveis={['grupo', 'subgrupo', 'procedimento']} rotulos={['Grupo', 'Subgrupo', 'Procedimento']}
       rotuloRaiz="Valor aprovado" medida={ag => ag.valor > 0 ? ag.valor : null} texto={(ag, total) => fmt(ag.valor, 'moeda') + '  ·  ' + percentual(ag.valor, total)}/>
   </>;
 }
