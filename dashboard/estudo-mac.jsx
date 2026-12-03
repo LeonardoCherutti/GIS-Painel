@@ -405,7 +405,7 @@ const X = {
   spProc: ['spProcSel', 'Procedimento secundário', 'cruzado']
 };
 const SIH_FILTROS = [['procedimento', 'Procedimento', 'unico'], ['ano', 'Ano', 'unico'], ['unidades', 'Estabelecimento'], ['tipoUnidade', 'Tipo de unidade']];
-const BASE = [['unidades', 'Estabelecimento'], ['tipoUnidade', 'Tipo de unidade']];
+export const BASE = [['unidades', 'Estabelecimento'], ['tipoUnidade', 'Tipo de unidade']];
 // rota → [título, componente, consulta, campos do painel de filtros ([chave, rótulo, 'unico'?, chave das opções?]), fonte, rótulo no menu (opcional)]
 export const PAGINAS_MAC = {
   'cnes': ['CNES', CNESMAC, 'cnes', BASE, 'CNES (DATASUS)'],
@@ -419,7 +419,7 @@ export const PAGINAS_MAC = {
   'producao-hospitalar': ['Produção hospitalar', HospitalarMAC, 'hospitalar', [['ano', 'Ano'], ...BASE, X.periodo, X.spProc], 'SIH/SUS (DATASUS)'],
   'comparativo': ['Comparativo', ComparativoMAC, 'comparativo', [['procedimento', 'Procedimento', 'unico'], ['unidadesA', 'Estabelecimento A'], ['tipoUnidadeA', 'Tipo de unidade A'], ['anoA', 'Ano A', 'cruzado'], ['unidadesB', 'Estabelecimento B'], ['tipoUnidadeB', 'Tipo de unidade B'], ['anoB', 'Ano B', 'cruzado', 'ano']], 'SIA/SIH (DATASUS)'],
   'taxa-de-evolucao': ['Taxa de evolução', EvolucaoMAC, 'evolucao', [['procedimento', 'Análise por procedimento', 'unico'], ['ano', 'Ano', 'cruzado'], ...BASE], 'SIA/SIH (DATASUS)'],
-  'especialidades': ['Especialidades', EspecialidadesMAC, 'especialidades', [['ano', 'Ano (SIA + SIH)', 'unico', 'anoEsp'], ['anoCmpt', 'Ano de competência (SIH)', 'unico'], ...BASE], 'SIA/SIH (DATASUS)'],
+  'especialidades': ['Especialidades', EspecialidadesMAC, 'especialidades', [['ano', 'Ano', 'cruzado', 'anoEsp'], ...BASE], 'SIA/SIH (DATASUS)'],
   'reprocessamentos': ['Reprocessamentos', ReprocessamentosMAC, 'reprocessamentos', [['mesAlta', 'Mês da alta'], ...BASE], 'SIH/SUS (DATASUS)'],
   'detalhe': ['Detalhe', DetalheMAC, null, [], 'DATASUS'],
   'detalhe-sih': ['SIH', DetalheSIHMAC, 'detalheSIH', SIH_FILTROS, 'SIH/SUS (DATASUS)'],

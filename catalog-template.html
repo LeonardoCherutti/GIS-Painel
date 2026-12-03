@@ -293,7 +293,7 @@ async function abrirNativo(estudo, tipoEstudo){
 function telaBI(id, eid, legado = false){
   const t = tipo(id); const e = t && t.estudos.find(x => x.id === eid);
   if(!e) return location.hash = '#/' + (t ? id : '');
-  crumbs([{t:'Início',h:nativos[e.id] ? '#/'+id+'/'+e.id+'/inicio' : '#/'},{t:t.nome,h:'#/'+id},{t:e.titulo}]);
+  crumbs([{t:'Início',h:'#/'},{t:t.nome,h:'#/'+id},{t:e.titulo}]);
   if (!legado && nativos[e.id]) return abrirNativo(e, id);
   $('#app').innerHTML = `<section class="tela">
     <div class="visor">

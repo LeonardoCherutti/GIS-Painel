@@ -43,8 +43,8 @@ const opcoes = Object.fromEntries(Object.entries(opc).map(([k, v]) => [k, v.map(
 const paginas = estudo === 'aps' ? PAGINAS_APS : PAGINAS_MAC;
 const estudoObj = { id: estudo + '-421150', titulo: 'Teste', uf: 'SC', ibge: '421150' };
 let erros = 0;
-for (const [rota, [titulo, Pagina, consulta]] of Object.entries(paginas)) {
-  if (!consulta) continue;
+for (const [rota, [titulo, Pagina, consulta, , , , dadosDe]] of Object.entries(paginas)) {
+  if (!consulta || dadosDe) continue; // página com dados de outro estudo é testada no estudo de origem
   for (const variante of ['sem filtros', 'ultimo periodo']) {
     try {
       const filtros = { ...cfg.inicial };

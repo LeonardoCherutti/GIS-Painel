@@ -26,7 +26,7 @@ function padroes(tipo, pagina, opcoes) {
   if (tipo !== 'mac') return {};
   if (pagina === 'faturamento-e-saida') { const u = opcoes.ultimoFat?.[0]; return u?.[0] ? { anoFat: [u[0]], mesFat: [u[1]] } : {}; }
   if (pagina === 'saida-e-faturamento') { const u = opcoes.ultimoSaida?.[0]; return u?.[0] ? { anoSaida: [u[0]], mesSaida: [u[1]] } : {}; }
-  if (pagina === 'especialidades') return { ano: ultimo(opcoes.anoEsp), anoCmpt: ultimo(opcoes.anoCmpt) };
+  if (pagina === 'especialidades') return { ano: ultimo(opcoes.anoEsp) };
   return {};
 }
 
@@ -68,6 +68,8 @@ export function PainelEstudo({ tipo, estudo, subtela }) {
   const controles = useRef(null);
   const entrada = pagina === 'inicio' ? ['Início', null, 'inicio', [], def.fontesInicio] : def.paginas[pagina];
   const campos = entrada?.[3] || [];
+  // Página que usa os dados de outro estudo do mesmo município (ex.: CNES da APS = CNES do MAC): entrada[6] diz qual.
+  const dadosDe = entrada?.[6] || tipo, cfgDados = ESTUDOS[dadosDe];
   const opcoes = fonte?.opcoes || {};
 
   useEffect(() => {
@@ -79,29 +81,29 @@ export function PainelEstudo({ tipo, estudo, subtela }) {
   }, [filtrosAbertos]);
   useEffect(() => {
     const ctrl = new AbortController(); setErro('');
-    abrirDados(tipo, ibge, ctrl.signal, status).then(setFonte).catch(e => { if (!ctrl.signal.aborted) setErro(e.message || String(e)); });
-    return () => ctrl.abort();
-  }, [vez, ibge, tipo]);
+    abrirDados(dadosDe, ibge, ctrl.signal, status).then(setFonte).catch(e => { if (!ctrl.signal.aborted) setErro(e.message || String(e)); });
+    return () => { ctrl.abort(); setFonte(null); setResultado(null); };
+  }, [vez, ibge, dadosDe]);
   // Ao abrir a página: segmentadores sincronizados vêm da página anterior, os demais voltam ao início (cada página tem os seus).
   useEffect(() => {
     if (!fonte) return;
-    if (sincronizados.chave !== tipo + estudo.id) sincronizados = { chave: tipo + estudo.id, unidades: [], tipoUnidade: [] };
-    const sync = tipo === 'mac' && campos.some(c => c[0] === 'unidades') ? { unidades: sincronizados.unidades, tipoUnidade: sincronizados.tipoUnidade } : {};
-    setFiltros({ ...cfg.inicial, ...sync, ...padroes(tipo, pagina, opcoes) });
+    if (sincronizados.chave !== dadosDe + estudo.id) sincronizados = { chave: dadosDe + estudo.id, unidades: [], tipoUnidade: [] };
+    const sync = dadosDe === 'mac' && campos.some(c => c[0] === 'unidades') ? { unidades: sincronizados.unidades, tipoUnidade: sincronizados.tipoUnidade } : {};
+    setFiltros({ ...cfgDados.inicial, ...sync, ...padroes(dadosDe, pagina, opcoes) });
     setResultado(null); setPronto(pagina);
   }, [fonte, pagina]);
   useEffect(() => {
     if (!fonte || pronto !== pagina || !entrada?.[2]) return;
     let ativo = true; ocupadoEm(true);
     const pedidos = filtros;
-    analisarEstudo(fonte.con, tipo, entrada[2], pedidos).then(r => { if (ativo) { setResultado(r); definirFiltrosDoResultado(pedidos); ocupadoEm(false); } })
+    analisarEstudo(fonte.con, dadosDe, entrada[2], pedidos).then(r => { if (ativo) { setResultado(r); definirFiltrosDoResultado(pedidos); ocupadoEm(false); } })
       .catch(e => { if (ativo) { setErro(e.message || String(e)); ocupadoEm(false); } });
     return () => { ativo = false; };
   }, [fonte, filtros, pagina, pronto]);
 
   const mudar = (chave, id, unico) => setFiltros(f => {
     const atual = f[chave], proximo = unico ? (atual.includes(id) ? [] : [id]) : atual.includes(id) ? atual.filter(x => x !== id) : [...atual, id];
-    if (tipo === 'mac' && (chave === 'unidades' || chave === 'tipoUnidade')) sincronizados[chave] = proximo;
+    if (dadosDe === 'mac' && (chave === 'unidades' || chave === 'tipoUnidade')) sincronizados[chave] = proximo;
     return { ...f, [chave]: proximo };
   });
   // Filtro cruzado (clique nos gráficos): clique simples seleciona só o item (ou desfaz, se já era o único); Ctrl/Cmd soma ou retira da seleção.
@@ -110,7 +112,7 @@ export function PainelEstudo({ tipo, estudo, subtela }) {
     const proximo = multiplo ? (atual.includes(id) ? atual.filter(x => x !== id) : [...atual, id]) : atual.length === 1 && atual[0] === id ? [] : [id];
     return { ...f, [chave]: proximo };
   });
-  const limpar = () => { setFiltros(f => ({ ...cfg.inicial, ...padroes(tipo, pagina, opcoes) })); sincronizados.unidades = []; sincronizados.tipoUnidade = []; abrirFiltros(false); };
+  const limpar = () => { setFiltros(f => ({ ...cfgDados.inicial, ...padroes(dadosDe, pagina, opcoes) })); sincronizados.unidades = []; sincronizados.tipoUnidade = []; abrirFiltros(false); };
   const opcoesDe = c => opcoes[c[3] || c[0]] || [];
   // Campos 'cruzado' vêm do clique nos gráficos: aparecem como filtro aplicado, mas não no painel de filtros. c[4] formata o texto do filtro.
   const painel = campos.filter(c => c[2] !== 'cruzado');

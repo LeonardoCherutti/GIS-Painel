@@ -309,9 +309,10 @@ export const consultasMAC = {
   },
 
   especialidades: f => {
-    const x = siaSih(f), anoCmpt = f.anoCmpt?.length ? f.anoCmpt : [];
-    const s = sih(f, { ano: [], extra: q => { if (anoCmpt.length) q.em('year(s.ANO_CMPT)', anos(anoCmpt)); } });
-    const sm = sih(f, { ano: [], extra: q => { if (anoCmpt.length) q.em('year(s.ANO_CMPT)', anos(anoCmpt)); } });
+    // Um só filtro de ano para a página inteira: SIA + SIH pelo ano do faturamento e SIH pelo ano de competência.
+    const x = siaSih(f), ano = f.ano?.length ? f.ano : [];
+    const s = sih(f, { ano: [], extra: q => { if (ano.length) q.em('year(s.ANO_CMPT)', anos(ano)); } });
+    const sm = sih(f, { ano: [], extra: q => { if (ano.length) q.em('year(s.ANO_CMPT)', anos(ano)); } });
     return {
       arvore: consulta(`SELECT COALESCE(x.Setor, '(Em branco)') AS n1, COALESCE(x."Tipo de procedimento", '(Em branco)') AS n2, COALESCE(g.DescGrupo, '(Em branco)') AS n3,
         COALESCE(sg.DescSubGrupo, '(Em branco)') AS n4, COALESCE(x."DescriçãoProcedimento", '(Em branco)') AS n5, COALESCE(x.Resolutividade, '(Em branco)') AS n6,

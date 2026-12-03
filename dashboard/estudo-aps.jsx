@@ -2,6 +2,7 @@ import React from 'react';
 import { Grafico, fmt } from './graficos.jsx';
 import { Cartoes, Tabela } from './ui.jsx';
 import { useState } from 'react';
+import { CNESMAC, BASE } from './estudo-mac.jsx';
 import { Hierarquia, Arvore, percentual, BotaoModal, QtdOuValor } from './estudo-ui.jsx';
 import { REGRA_PRODUTIVIDADE } from './modelo-aps.js';
 
@@ -242,6 +243,8 @@ export const PAGINAS_APS = {
   'rede-e-profissionais': ['Rede e profissionais', RedeAPS, 'rede', [['unidades', 'Estabelecimento'], ['tipoUnidade', 'Tipo de unidade'], X.cbo, X.estab], 'CNES (estabelecimentos, equipes e vínculos)'],
   'producao-da-aps': ['Produção da APS', ProducaoAPS, 'producao', [['tipoEquipe', 'Tipo de equipe'], ['catInd', 'Atendimentos individuais realizados por', 'unico'], ['catOdo', 'Atendimentos odontológicos realizados por', 'unico'], X.mes], 'SIAPS (produção) e SISAB (validação)'],
   'produtividade': ['Produtividade', ProdutividadeAPS, 'produtividade', [['tipoEquipeProd', 'Tipo de equipe'], ['categoriaProd', 'Categoria profissional', 'unico']], 'SIAPS e CNES (vínculos de 40 h)'],
+  // CNES: a mesma tela e os mesmos dados do estudo MAC do município (sétimo item = estudo de onde vêm os dados).
+  'cnes': ['CNES', CNESMAC, 'cnes', BASE, 'CNES (DATASUS)', null, 'mac'],
   'procedimentos-da-aps': ['Procedimentos da APS', ProcedimentosAPS, 'procedimentos', [X.mes, X.proc], 'SIAPS, Ficha de Procedimentos (SIGTAP)'],
   'vinculo-e-qualidade': ['Vínculo e qualidade', VinculoQualidadeAPS, 'vinculo', [], 'Relatório APS (classificação de vínculo e qualidade)'],
   'producao-ambulatorial': ['Produção ambulatorial', AmbulatorialAPS, 'ambulatorial', [['unidades', 'Estabelecimento'], ['tipoUnidade', 'Tipo de unidade'], ['financiamento', 'Fonte de financiamento'], X.mes, X.fin, X.grupo, X.proc, X.cbo], 'SIA/SUS (DATASUS)'],
