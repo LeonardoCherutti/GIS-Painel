@@ -168,8 +168,7 @@ function Painel({estudo,pagina}){
     <div className="bi-heading">
       <div><div className="eyebrow">Monitoramento · {eyebrow}</div><h1>{titulo}</h1>
         <p>{estudo.titulo} · {estudo.uf}{referencia&&'　|　'+referencia}</p></div>
-      {estudo.link&&<div className="bi-links"><PaginasRelatorio estudo={estudo} pagina={pagina}/>
-        <a className="btn" href={estudo.link} target="_blank" rel="noopener">Relatório completo no Power BI</a></div>}
+      {estudo.link&&<div className="bi-links"><PaginasRelatorio estudo={estudo} pagina={pagina}/></div>}
     </div>
     {campos.length>0&&<div className="bi-controles" ref={controles}>
       <button className="bi-abrir-filtros btn" aria-label={filtrosAbertos?'Fechar filtros':'Abrir filtros'} title="Filtros" aria-expanded={filtrosAbertos} aria-controls="filtros-do-painel"

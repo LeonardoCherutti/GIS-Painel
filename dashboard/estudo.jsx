@@ -112,8 +112,7 @@ export function PainelEstudo({ tipo, estudo, subtela }) {
   return <article className="bi">
     <div className="bi-heading">
       <div><div className="eyebrow">{def.rotulo} · {titulo}</div><h1>{titulo}</h1><p>{estudo.titulo} · {estudo.uf}</p></div>
-      <div className="bi-links"><PaginasEstudo tipo={tipo} estudo={estudo} pagina={pagina}/>
-        {estudo.link && <a className="btn" href={estudo.link} target="_blank" rel="noopener">Relatório completo no Power BI</a>}</div>
+      <div className="bi-links"><PaginasEstudo tipo={tipo} estudo={estudo} pagina={pagina}/></div>
     </div>
     {campos.length > 0 && <div className="bi-controles" ref={controles}>
       <button className="bi-abrir-filtros btn" aria-label={filtrosAbertos ? 'Fechar filtros' : 'Abrir filtros'} title="Filtros" aria-expanded={filtrosAbertos} aria-controls="filtros-do-painel" onClick={() => abrirFiltros(a => !a)}>
