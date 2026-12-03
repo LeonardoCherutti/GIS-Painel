@@ -26,6 +26,14 @@ export function BotaoModal({ rotulo, titulo, children }) {
   </>;
 }
 
+// Mesmo fato em quantidade e em valor: um gráfico só, com o botão para alternar a medida. `qtd` e `valor` são as listas de itens de cada medida.
+export function QtdOuValor({ titulo, subtitulo, qtd, valor, inicial = 'valor', tipo = 'serie', serie, classe, selecionar, selecionados, legenda }) {
+  const [medida, definirMedida] = useState(inicial), porValor = medida === 'valor';
+  return <Grafico titulos={[titulo + (porValor ? ' (valor)' : ' (quantidade)')]} subtitulo={subtitulo} tipo={tipo} serie={tipo === 'serie' ? { ...serie, legenda } : undefined} inicial="valor" alternavel={false}
+    unidadeFixa={porValor ? 'moeda' : ''} classe={classe} itens={porValor ? valor : qtd} selecionar={selecionar} selecionados={selecionados}
+    controle={<button type="button" onClick={() => definirMedida(porValor ? 'qtd' : 'valor')}>{porValor ? 'Ver quantidade' : 'Ver valor'}</button>}/>;
+}
+
 // Abas de uma página (botões que alternam telas, como os bookmarks do Power BI): opcoes = [[id, rótulo]].
 export function Abas({ rotulo, opcoes, valor, aoMudar }) {
   return <div className="bi-abas" role="tablist" aria-label={rotulo}>

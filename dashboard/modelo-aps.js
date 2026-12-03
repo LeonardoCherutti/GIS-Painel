@@ -16,12 +16,11 @@ fato_aps_credenciamento fato_aps_equipe_pagamento fato_aps_plano fato_aps_produc
 fato_equipe_sem_financiamento fato_fns_repasse fato_fragilidade_cnes fato_indicador fato_mac_teto_evolucao fato_mac_teto_portaria fato_mac_teto_resumo
 fato_populacao fato_produtividade_vinculo fato_sia_mensal fato_sih_mensal fato_sisab_validacao`.split(/\s+/);
 export const OPCIONAIS_APS = {
-  fato_aps_sigtap: 'SELECT NULL::VARCHAR AS competencia, NULL::VARCHAR AS procedimento, NULL::BIGINT AS quantidade, NULL::BOOLEAN AS com_codigo WHERE false',
-  // Parâmetros de regra publicados com os dados (codigo, valor). Sem a tabela, o painel não inventa parâmetro: omite o que depende dele.
-  fato_parametro: 'SELECT NULL::VARCHAR AS codigo, NULL::DOUBLE AS valor WHERE false'
+  fato_aps_sigtap: 'SELECT NULL::VARCHAR AS competencia, NULL::VARCHAR AS procedimento, NULL::BIGINT AS quantidade, NULL::BOOLEAN AS com_codigo WHERE false'
 };
-// Códigos em fato_parametro usados pela Produtividade: horas por dia de um vínculo de 40 h e atendimentos esperados por hora.
-export const PARAMETROS_PRODUTIVIDADE = { horasDia: 'APS_HORAS_DIA_VINCULO', atendimentosHora: 'APS_ATENDIMENTOS_POR_HORA' };
+// Regra de produtividade (metodologia do estudo, não dado do município):
+// atendimentos esperados no mês = (22 dias úteis × 8 h × 4 atendimentos/h) × (carga horária semanal por CBO e CNES ÷ 40), isto é, × vinculos_40h.
+export const REGRA_PRODUTIVIDADE = { diasUteis: 22, horasDia: 8, atendimentosHora: 4 };
 
 export const inicialAPS = { unidades: [], tipoUnidade: [], financiamento: [], tipoEquipe: [], catInd: [], catOdo: [], tipoEquipeProd: [], categoriaProd: [],
   // Filtros cruzados (clique nos gráficos).
@@ -169,8 +168,7 @@ export const consultasAPS = {
       serie: consulta(`SELECT c.rotulo AS nome, v.categoria AS serie, SUM(v.atendimentos) AS atendimentos, SUM(v.vinculos_40h) AS vinculos, c.dias_uteis AS dias_uteis
         FROM fato_produtividade_vinculo v JOIN (SELECT d.*, (SELECT COUNT(*) FROM generate_series(CAST(d.dia AS TIMESTAMP), CAST(last_day(d.dia) AS TIMESTAMP), INTERVAL 1 DAY) t(x) WHERE isodow(x) < 6) AS dias_uteis
           FROM (SELECT *, CAST(strptime(CAST(competencia AS VARCHAR) || '01', '%Y%m%d') AS DATE) AS dia FROM dim_competencia_APS) d) c ON c.competencia = v.competencia${w.sql}
-        GROUP BY c.competencia, c.rotulo, c.ordem, c.dias_uteis, v.categoria ORDER BY c.ordem, v.categoria`, w.valores),
-      parametros: consulta(`SELECT codigo, valor FROM fato_parametro`)
+        GROUP BY c.competencia, c.rotulo, c.ordem, c.dias_uteis, v.categoria ORDER BY c.ordem, v.categoria`, w.valores)
     };
   },
   procedimentos: f => {
@@ -217,23 +215,28 @@ export const consultasAPS = {
     const w = W(), wMes = W(sem(f, 'competenciaSel')), wFin = W(sem(f, 'finSel')), wGrupo = W(sem(f, 'grupoSel')), wProc = W(sem(f, 'procSel')), wCbo = W(sem(f, 'cboSel'));
     const base = `FROM fato_sia_mensal t JOIN dim_estabelecimento e ON e.cnes = t.cnes LEFT JOIN dim_financiamento fin ON fin.codigo = t.tipo_financiamento`;
     // Filtro de financiamento por descrição exige a relação existir: linhas sem correspondência saem quando há seleção.
-    const aprovado = 'NULLIF(GREATEST(SUM(t.valor_aprovado), 0), 0)';
-    const por = (coluna, juncao, wx) => `SELECT COALESCE(${coluna}, '(Em branco)') AS nome, ${aprovado} AS valor ${base}${juncao}${wx.sql} GROUP BY ${coluna}`;
+    const aprovado = 'NULLIF(GREATEST(SUM(t.valor_aprovado), 0), 0)', qtdAprovada = 'NULLIF(GREATEST(SUM(t.qtd_aprovada), 0), 0)';
+    // Cada fato tem as duas medidas: `medida` escolhe valor ou quantidade (o painel alterna com o botão "Ver quantidade/valor").
+    const por = (coluna, juncao, wx, medida = aprovado) => `SELECT COALESCE(${coluna}, '(Em branco)') AS nome, ${medida} AS valor ${base}${juncao}${wx.sql} GROUP BY ${coluna}`;
     const dp = ' LEFT JOIN dim_procedimento d ON d.procedimento = t.procedimento';
     const dc = ' LEFT JOIN dim_cbo c ON c.cbo = t.cbo';
-    const ocupacoes = wx => `SELECT COALESCE(c.descricao, '(Em branco)') AS nome, MIN(t.cbo) AS codigo, ${aprovado} AS valor, SUM(t.qtd_aprovada) AS qtd ${base}${dc}${wx.sql} GROUP BY c.descricao`;
+    const ocupacoes = (wx, medida = aprovado) => `SELECT COALESCE(c.descricao, '(Em branco)') AS nome, MIN(t.cbo) AS codigo, ${medida} AS valor, SUM(t.qtd_aprovada) AS qtd ${base}${dc}${wx.sql} GROUP BY c.descricao`;
     return {
       cartoes: consulta(`SELECT ${aprovado} AS aprovado, SUM(t.valor_apresentado) AS apresentado, SUM(t.qtd_aprovada) AS quantidade ${base}${w.sql}`, w.valores),
       porMes: consulta(`SELECT m.competencia AS id, m.rotulo AS nome, ${aprovado} AS aprovado, NULLIF(GREATEST(SUM(t.valor_apresentado) - SUM(t.valor_aprovado), 0), 0) AS rejeitado
         ${base} JOIN dim_competencia_SIA m ON m.competencia = t.competencia${wMes.sql} GROUP BY m.competencia, m.rotulo, m.ordem
         HAVING ${aprovado} IS NOT NULL OR GREATEST(SUM(t.valor_apresentado) - SUM(t.valor_aprovado), 0) > 0 ORDER BY m.ordem`, wMes.valores),
       financiamento: consulta(`SELECT * FROM (${por('fin.descricao', '', wFin)}) WHERE valor IS NOT NULL ORDER BY valor DESC, nome`, wFin.valores),
+      financiamentoQtd: consulta(`SELECT * FROM (${por('fin.descricao', '', wFin, qtdAprovada)}) WHERE valor IS NOT NULL ORDER BY valor DESC, nome`, wFin.valores),
       grupos: consulta(`SELECT * FROM (${por('d.grupo_desc', dp, wGrupo)}) WHERE valor IS NOT NULL ORDER BY valor DESC, nome`, wGrupo.valores),
+      gruposQtd: consulta(`SELECT * FROM (${por('d.grupo_desc', dp, wGrupo, qtdAprovada)}) WHERE valor IS NOT NULL ORDER BY valor DESC, nome`, wGrupo.valores),
       procedimentos: consulta(topo(`SELECT COALESCE(d.descricao, '(Em branco)') AS nome, MIN(t.procedimento) AS codigo, ${aprovado} AS valor ${base}${dp}${wProc.sql} GROUP BY d.descricao`, 10), wProc.valores),
+      procedimentosQtd: consulta(topo(`SELECT COALESCE(d.descricao, '(Em branco)') AS nome, MIN(t.procedimento) AS codigo, ${qtdAprovada} AS valor ${base}${dp}${wProc.sql} GROUP BY d.descricao HAVING ${qtdAprovada} IS NOT NULL`, 10), wProc.valores),
       ocupacoes: consulta(topo(`SELECT nome, codigo, valor FROM (${ocupacoes(wCbo)}) WHERE valor IS NOT NULL`, 10), wCbo.valores),
+      ocupacoesQtd: consulta(topo(`SELECT nome, codigo, valor FROM (${ocupacoes(wCbo, qtdAprovada)}) WHERE valor IS NOT NULL`, 10), wCbo.valores),
       ocupacaoMais: consulta(`SELECT MAX(nome) AS nome FROM (${ocupacoes(w)}) WHERE qtd = (SELECT MAX(qtd) FROM (${ocupacoes(w)}))`, [...w.valores, ...w.valores]),
       hierarquia: consulta(`SELECT COALESCE(d.grupo_desc, '(Em branco)') AS grupo, COALESCE(d.subgrupo_desc, '(Em branco)') AS subgrupo,
-        COALESCE(d.descricao, '(Em branco)') AS procedimento, MIN(t.procedimento) AS codigo, SUM(t.valor_aprovado) AS valor ${base}${dp}${wProc.sql} GROUP BY 1, 2, 3`, wProc.valores)
+        COALESCE(d.descricao, '(Em branco)') AS procedimento, MIN(t.procedimento) AS codigo, SUM(t.valor_aprovado) AS valor, SUM(t.qtd_aprovada) AS qtd ${base}${dp}${wProc.sql} GROUP BY 1, 2, 3`, wProc.valores)
     };
   },
   mac: () => {

@@ -1,8 +1,9 @@
 import React from 'react';
 import { Grafico, fmt } from './graficos.jsx';
 import { Cartoes, Tabela } from './ui.jsx';
-import { Hierarquia, Arvore, percentual, BotaoModal } from './estudo-ui.jsx';
-import { PARAMETROS_PRODUTIVIDADE } from './modelo-aps.js';
+import { useState } from 'react';
+import { Hierarquia, Arvore, percentual, BotaoModal, QtdOuValor } from './estudo-ui.jsx';
+import { REGRA_PRODUTIVIDADE } from './modelo-aps.js';
 
 // Estudo APS: páginas do relatório Power BI "Estudo APS" (10 páginas de conteúdo). Medidas e regras: ver modelo-aps.js.
 const n = v => v == null ? null : fmt(Number(v));
@@ -119,22 +120,20 @@ export function ProducaoAPS({ dados: e, filtros, cruzar }) {
   </>;
 }
 
-export function ProdutividadeAPS({ dados: e, filtros }) {
+export function ProdutividadeAPS({ dados: e }) {
   const ESPERADA = 'Média diária esperada de atendimentos';
-  // Parâmetros de regra vêm dos dados (fato_parametro); sem eles, não há linha esperada nem tempo por atendimento.
-  const par = Object.fromEntries(e.parametros.map(p => [p.codigo, num(p.valor)]));
-  const horasDia = par[PARAMETROS_PRODUTIVIDADE.horasDia], porHora = par[PARAMETROS_PRODUTIVIDADE.atendimentosHora];
-  const esperadaOk = horasDia != null && porHora != null;
+  const { diasUteis, horasDia, atendimentosHora } = REGRA_PRODUTIVIDADE;
   const itens = e.serie.flatMap(x => {
     const media = x.atendimentos == null || !Number(x.dias_uteis) ? null : Number(x.atendimentos) / Number(x.dias_uteis);
-    const esperada = x.vinculos == null || !esperadaOk ? null : Number(x.vinculos) * horasDia * porHora;
-    const tempo = x.vinculos != null && media && horasDia != null ? Number(x.vinculos) * horasDia * 60 / media : null;
+    // Esperado no mês = (22 × 8 × 4) × vínculos de 40 h; por dia útil, divide-se pelos mesmos 22 dias.
+    const esperada = x.vinculos == null ? null : diasUteis * horasDia * atendimentosHora * Number(x.vinculos) / diasUteis;
+    const tempo = x.vinculos != null && media ? Number(x.vinculos) * horasDia * 60 / media : null;
     const linha = { nome: x.nome, serie: x.serie, valor: media, dica: tempo == null ? undefined : ['Tempo médio por atendimento (min)   ' + fmt(tempo, 'dec1')] };
-    return esperadaOk ? [linha, { nome: x.nome, serie: ESPERADA, valor: esperada }] : [linha];
+    return [linha, { nome: x.nome, serie: ESPERADA, valor: esperada }];
   });
-  return <G titulo={esperadaOk ? 'Média diária de atendimentos (colunas) e média diária esperada (linha)' : 'Média diária de atendimentos'}
-    subtitulo={'Média diária = atendimentos ÷ dias úteis do mês (segunda a sexta).' + (esperadaOk ? ' Esperada = vínculos de 40 h × ' + fmt(horasDia) + ' h × ' + fmt(porHora) + ' atendimentos por hora.' : ' A média esperada não é exibida: os parâmetros de horas por dia e de atendimentos por hora não vieram nos dados.')}
-    forma="coluna" unidade="dec1" classe="bi-g-topo bi-full" eixo2={esperadaOk ? [ESPERADA] : []} unidade2="dec1" cor={{ [ESPERADA]: '#946800' }} itens={itens}/>;
+  return <G titulo="Média diária de atendimentos (colunas) e média diária esperada (linha)"
+    subtitulo={'Média diária = atendimentos ÷ dias úteis do mês (segunda a sexta). Esperada = (' + diasUteis + ' dias × ' + horasDia + ' h × ' + atendimentosHora + ' atendimentos/h) × (carga horária semanal por CBO e CNES ÷ 40), dividida por ' + diasUteis + ' dias.'}
+    forma="coluna" unidade="dec1" classe="bi-g-topo bi-full" eixo2={[ESPERADA]} unidade2="dec1" cor={{ [ESPERADA]: '#946800' }} itens={itens}/>;
 }
 
 export function ProcedimentosAPS({ dados: e, filtros, cruzar }) {
@@ -177,20 +176,23 @@ export function AmbulatorialAPS({ dados: e, filtros, cruzar }) {
   const c = linhas1(e.cartoes), sel = cruzamento(filtros, cruzar);
   const razao = c.aprovado != null && c.apresentado ? 100 * Number(c.aprovado) / Number(c.apresentado) : null;
   const meses = e.porMes.flatMap(x => [{ id: x.id, nome: x.nome, serie: 'Valor aprovado', valor: num(x.aprovado) }, { id: x.id, nome: x.nome, serie: 'Valor rejeitado', valor: num(x.rejeitado) }]);
-  const hierarquia = e.hierarquia.map(x => ({ ...x, valor: Number(x.valor) }));
+  const hierarquia = e.hierarquia.map(x => ({ ...x, valor: Number(x.valor), qtd: Number(x.qtd) }));
+  const [medida, definirMedida] = useState('valor'), porValor = medida === 'valor';
+  const dicaCodigo = x => ['Código do procedimento   ' + x.codigo], dicaCbo = x => ['Código CBO   ' + x.codigo];
   return <>
     <Cartoes classe="bi-cards-auto" itens={[['Valor aprovado', moeda(c.aprovado)], ['Valor apresentado', moeda(c.apresentado)], ['Aprovado sobre apresentado', taxa(razao)], ['Procedimentos aprovados', n(c.quantidade)]]}/>
     <div className="bi-grids">
       <G titulo="Valor aprovado e rejeitado por mês" forma="linha" unidade="moeda" classe="bi-g-medio" cor={{ 'Valor rejeitado': '#c4452d' }} itens={meses} {...sel('competenciaSel')}/>
-      <Grafico titulos={['Fonte de financiamento']} tipo="rosca" inicial="valor" alternavel={false} unidadeFixa="moeda" classe="bi-g-medio"
-        itens={e.financiamento.map(x => ({ id: x.nome, nome: x.nome, valor: Number(x.valor) }))} {...sel('finSel')}/>
-      <G titulo="Valor aprovado por grupo de procedimentos" forma="barra" unidade="moeda" classe="bi-g-medio" legenda={false} itens={barras(e.grupos)} {...sel('grupoSel')}/>
-      <G titulo="Procedimentos de maior valor aprovado (10)" forma="barra" unidade="moeda" classe="bi-g-medio" legenda={false} itens={barras(e.procedimentos, x => ['Código do procedimento   ' + x.codigo])} {...sel('procSel')}/>
-      <G titulo="Ocupações do executante de maior valor aprovado (10)" forma="barra" unidade="moeda" classe="bi-g-medio" legenda={false} itens={barras(e.ocupacoes, x => ['Código CBO   ' + x.codigo])} {...sel('cboSel')}/>
+      <QtdOuValor titulo="Fonte de financiamento" tipo="rosca" classe="bi-g-medio" valor={barras(e.financiamento).map(x => ({ ...x, id: x.nome }))} qtd={barras(e.financiamentoQtd).map(x => ({ ...x, id: x.nome }))} {...sel('finSel')}/>
+      <QtdOuValor titulo="Aprovado por grupo de procedimentos" forma="barra" classe="bi-g-medio" legenda={false} serie={{ forma: 'barra' }} valor={barras(e.grupos)} qtd={barras(e.gruposQtd)} {...sel('grupoSel')}/>
+      <QtdOuValor titulo="Procedimentos de maior aprovação (10)" classe="bi-g-medio" legenda={false} serie={{ forma: 'barra' }} valor={barras(e.procedimentos, dicaCodigo)} qtd={barras(e.procedimentosQtd, dicaCodigo)} {...sel('procSel')}/>
+      <QtdOuValor titulo="Ocupações do executante de maior aprovação (10)" classe="bi-g-medio" legenda={false} serie={{ forma: 'barra' }} valor={barras(e.ocupacoes, dicaCbo)} qtd={barras(e.ocupacoesQtd, dicaCbo)} {...sel('cboSel')}/>
       <Cartoes classe="bi-cards-auto" itens={[['Ocupação com mais procedimentos', linhas1(e.ocupacaoMais).nome]]}/>
     </div>
-    <Arvore titulo="Decomposição do valor aprovado" subtitulo="Valor e percentual do total aprovado. Clique num item para detalhar o próximo nível." linhas={hierarquia} niveis={['grupo', 'subgrupo', 'procedimento']} rotulos={['Grupo', 'Subgrupo', 'Procedimento']}
-      rotuloRaiz="Valor aprovado" medida={ag => ag.valor > 0 ? ag.valor : null} texto={(ag, total) => fmt(ag.valor, 'moeda') + '  ·  ' + percentual(ag.valor, total)}/>
+    <div className="bi-acoes-pagina"><button type="button" className="btn" onClick={() => definirMedida(porValor ? 'qtd' : 'valor')}>{porValor ? 'Ver quantidade' : 'Ver valor'}</button></div>
+    <Arvore key={medida} titulo={'Decomposição ' + (porValor ? 'do valor aprovado' : 'da quantidade aprovada')} subtitulo={(porValor ? 'Valor' : 'Quantidade') + ' e percentual do total aprovado. Clique num item para detalhar o próximo nível.'} linhas={hierarquia} niveis={['grupo', 'subgrupo', 'procedimento']} rotulos={['Grupo', 'Subgrupo', 'Procedimento']}
+      rotuloRaiz={porValor ? 'Valor aprovado' : 'Quantidade aprovada'} medida={ag => (porValor ? ag.valor : ag.qtd) > 0 ? (porValor ? ag.valor : ag.qtd) : null}
+      texto={(ag, total) => { const v = porValor ? ag.valor : ag.qtd; return (porValor ? fmt(v, 'moeda') : fmt(v)) + '  ·  ' + percentual(v, total); }}/>
   </>;
 }
 
