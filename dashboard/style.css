@@ -282,7 +282,7 @@ button.bi-decomp-no:focus-visible{outline:2px solid var(--accent);outline-offset
 /* Eixo do tempo: anual por padrão; no mensal, os anos ficam à esquerda do botão (Ctrl+clique escolhe vários). */
 .bi-periodo-barra{display:flex;justify-content:flex-end;align-items:center;gap:.6rem;flex-wrap:wrap;margin:0 0 1rem}
 .bi-anos{display:flex;gap:.35rem;flex-wrap:wrap}
-.bi-anos .btn,.bi-ver-periodo{font-size:.82rem;padding:.42rem .8rem;border-radius:10px}
+.bi-anos .btn,.bi-ver-periodo{font-size:.82rem;padding:.42rem .8rem;border-radius:7px}
 .bi-anos .btn.atual{background:var(--accent);color:#fff;border-color:var(--accent)}
 .bi-ver-periodo{display:inline-flex;align-items:center;justify-content:center;text-align:center;width:auto;min-width:0;padding:.42rem .9rem;white-space:nowrap}
 
