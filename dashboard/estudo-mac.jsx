@@ -337,7 +337,7 @@ export function EspecialidadesMAC({ dados: e, filtros, setFiltros, opcoes }) {
   return <>
     <BotoesAno filtros={filtros} setFiltros={setFiltros} anos={(opcoes.anoEsp || []).map(x => x[0])}/>
     <Arvore titulo="Decomposição do faturamento" subtitulo="Valor e percentual do faturamento total (SIA + SIH). Clique num item para detalhar o próximo nível."
-      linhas={arvore} niveis={['n1', 'n2', 'n3', 'n4', 'n5', 'n6']} rotulos={['Setor', 'Tipo de procedimento', 'Grupo', 'Subgrupo', 'Procedimento', 'Resolutividade']} rotuloRaiz="Faturamento"
+      linhas={arvore} niveis={['n1', 'n2', 'n3', 'n4', 'n5', 'n6']} rotulos={['Setor', 'Tipo de procedimento', 'Grupo', 'Subgrupo', 'Procedimento', 'CID sensível à APS']} rotuloRaiz="Faturamento"
       medida={ag => ag.valor} texto={(ag, total) => fmt(ag.valor, 'moeda') + '  ·  ' + percentual(ag.valor, total)} dica={ag => ['Quantidade: ' + fmt(ag.qtd)]}/>
     <div className="bi-grids">
       <Hierarquia titulo="Valor médio de AIH" subtitulo="Grupo › Subgrupo › Procedimento." linhas={hier} niveis={N} unidade="moeda" ordem="nome" medida={ag => dividir(ag.valor_total, ag.aih)} dica={ag => ['Contagem de N_AIH   ' + fmt(ag.aih)]} classe="bi-g-topo"/>
