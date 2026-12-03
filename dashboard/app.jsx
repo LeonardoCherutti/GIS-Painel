@@ -195,7 +195,7 @@ function Painel({estudo,pagina}){
   </article>;
 }
 export function montar(alvo,estudo,caminho){
-  if(!document.querySelector('link[data-painel-css]')){const link=document.createElement('link');link.rel='stylesheet';link.href=new URL('./app.css',import.meta.url);link.dataset.painelCss='';document.head.append(link);}
+  if(!document.querySelector('link[data-painel-css]')){const link=document.createElement('link');link.rel='stylesheet';const versao=(/app-([0-9a-f]+)[.]js/.exec(import.meta.url)||[])[1]||'';link.href=new URL('./app.css'+(versao?'?v='+versao:''),import.meta.url);link.dataset.painelCss='';document.head.append(link);}
   const subtela = location.hash.split('/')[3];
   const pagina = !subtela || subtela === 'inicio' ? 'inicio' : subtela === 'painel' ? 'painel' : subtela === 'metas' ? 'metas' : subtela === 'aps-procedimentos' ? 'aps_procedimentos' : subtela === 'aps' ? 'aps' : subtela === 'financeiro' ? 'financeiro' : subtela === 'regional' ? 'regional' : subtela === 'hospitalar' ? 'hospitalar' : subtela === 'cnes' ? 'cnes' : subtela === 'reprocessamentos' ? 'reprocessamentos' : subtela === 'detalhe' ? 'detalhe' : 'ambulatorial';
   const [, tipo] = location.hash.split('/');
