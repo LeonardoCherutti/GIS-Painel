@@ -159,7 +159,10 @@ export const consultasMAC = {
         FROM cnes_estrutura e${e.sql} GROUP BY 1, 2, 3`, e.v),
       convenios: consulta(`SELECT COALESCE(v."Convênio", '(Em branco)') AS n1, COALESCE(v."Tipo de atendimento", '(Em branco)') AS n2, COUNT(v.Hospital) AS valor
         FROM cnes_convenios v${v.sql} GROUP BY 1, 2`, v.v),
-      servicos: consulta(`SELECT COALESCE(s."Prestação", '(Em branco)') AS n1, COALESCE(m.NO_MUNICIPIO, '(Em branco)') AS n2, COALESCE(i.NO_FANTASIA, '(Em branco)') AS n3,
+      // Município e nome fantasia são do prestador terceiro; no serviço próprio não há terceiro (rótulo explícito em vez de "(Em branco)").
+      servicos: consulta(`SELECT COALESCE(s."Prestação", '(Em branco)') AS n1,
+        CASE WHEN s."CNES Terceiro" IS NULL AND s."Prestação" = 'Próprio' THEN 'Sem terceiro (serviço próprio)' ELSE COALESCE(m.NO_MUNICIPIO, '(Em branco)') END AS n2,
+        CASE WHEN s."CNES Terceiro" IS NULL AND s."Prestação" = 'Próprio' THEN 'Sem terceiro (serviço próprio)' ELSE COALESCE(i.NO_FANTASIA, '(Em branco)') END AS n3,
         COALESCE(s."Serviço", '(Em branco)') AS n4, COALESCE(s."Classificação", '(Em branco)') AS n5, COUNT(s.Estabelecimento) AS valor
         FROM cnes_servclass s LEFT JOIN info_cnes i ON i.CO_CNES = s."CNES Terceiro" LEFT JOIN mun_cnes m ON m.CO_MUNICIPIO = i.CO_MUNICIPIO_GESTOR${s.sql} GROUP BY 1, 2, 3, 4, 5`, s.v),
       especialidades: consulta(`SELECT DISTINCT h.Especialidades AS especialidade FROM cnes_especialidades h${h.sql} ORDER BY 1`, h.v),
