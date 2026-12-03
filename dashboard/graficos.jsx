@@ -251,7 +251,7 @@ function dadosDaMedida(linhas, medida, tipo, limite) {
 
 // Gráfico genérico de séries (colunas, linhas ou barras; agrupado, empilhado ou 100%). Itens: { nome (categoria), serie, valor }.
 function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
-  const { forma = 'coluna', empilhado = false, eixo2 = [], unidade2 = '', rotulos = true, cor = {}, legenda = true, area = false, espelhado = false, linhaZero = false } = cfg;
+  const { forma = 'coluna', empilhado = false, eixo2 = [], unidade2 = '', rotulos = true, cor = {}, legenda = true, area = false, espelhado = false, linhaZero = false, segmentos = false } = cfg;
   const destaque = new Set((cfg.destaque || []).map(String));
   const texto = cores.texto, SEP = '\u0000';
   const cats = [...new Set(itens.map(x => x.nome))];
@@ -262,9 +262,10 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
   const u = nome => eixo2.includes(nome) ? unidade2 : unidade;
   const rotulo = (v, nome) => v == null ? '' : empilhado === '100' ? Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + '%' : breve(v, u(nome));
   const barras = series.filter(n => !eixo2.includes(n) && !(forma === 'linha' && !horizontal));
-  const somaNoTopo = empilhado && empilhado !== '100' && barras.length > 1;
+  // segmentos: cada segmento mostra o próprio valor (dentro) e o total fica no fim da barra (série auxiliar invisível).
+  const somaNoTopo = empilhado && empilhado !== '100' && barras.length > 1 && !segmentos;
   // Empilhado: rótulo só do total, em cima do último segmento (padrão do gráfico por complexidade); 100%: percentuais dentro dos segmentos.
-  const comRotulo = rotulos && (!empilhado || barras.length <= 1 || (empilhado === '100' && series.length <= 3));
+  const comRotulo = rotulos && (!empilhado || barras.length <= 1 || segmentos || (empilhado === '100' && series.length <= 3));
   const dentro = empilhado && barras.length > 1;
   const topo = new Map(cats.map(c => [c, barras.filter(n => Number(valor.get(c + SEP + n)) > 0).at(-1)]));
   // Linha de uma série: degradê inteiro. Várias séries com cfg.area: degradê curto em cada uma.
@@ -284,7 +285,7 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
       markLine: linha && linhaZero ? { silent: true, symbol: 'none', label: { show: false }, lineStyle: { type: 'dashed', width: 1.2, color: cores.texto, opacity: .55 }, data: [{ yAxis: 0 }] } : undefined,
       areaStyle: linha && areaUnica ? areaGradiente(cd) : linha && areaMultipla ? areaGradiente(cd, .4, .24) : undefined,
       label: { show: linha ? rotulos : comRotulo, position: dentro && !linha ? 'inside' : horizontal ? (espelhado ? 'left' : 'right') : 'top', distance: 5, color: dentro && !linha ? '#fff' : texto, fontSize: 11, fontWeight: 600,
-        formatter: p => rotulo(p.value, nome) },
+        formatter: p => segmentos && !p.value ? '' : rotulo(p.value, nome) },
       labelLayout: { hideOverlap: true },
       data: cats.map(c => {
         const v = valor.get(c + SEP + nome);
@@ -300,17 +301,19 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
       })
     };
   });
+  if (segmentos && empilhado && empilhado !== '100' && barras.length > 1) lista.push({ name: '__total', type: 'bar', stack: 'total', silent: true, tooltip: { show: false }, itemStyle: { color: 'transparent' }, emphasis: { disabled: true },
+    label: { show: rotulos, position: horizontal ? 'right' : 'top', distance: 5, color: texto, fontSize: 11, fontWeight: 700, formatter: p => breve(total(cats[p.dataIndex]), unidade) }, data: cats.map(() => 0) });
   const dicas = new Map(itens.filter(x => x.dica).map(x => [String(x.nome), x.dica]));
   const espaco = Math.min(largura * .36, Math.max(96, ...cats.map(c => String(c).length * 5.9)));
   const colunas = !horizontal && barras.length > 0;
   const yValor = [{ ...eixo, type: 'value', max: empilhado === '100' ? 100 : undefined, ...(colunas ? { axisLabel: { show: false }, ...gradeTracejada(cores) } : { show: false }) }];
   if (eixo2.length) yValor.push({ ...eixo, type: 'value', show: false, position: 'right' });
   return {
-    legend: legenda && (series.length > 1 || series[0]) ? { top: 0, left: 0, type: 'scroll', icon: 'circle', itemWidth: 9, itemHeight: 9, textStyle: { color: texto } } : undefined,
+    legend: legenda && (series.length > 1 || series[0]) ? { top: 0, left: 0, type: 'scroll', data: segmentos ? series.filter(Boolean) : undefined, icon: 'circle', itemWidth: 9, itemHeight: 9, textStyle: { color: texto } } : undefined,
     grid: horizontal ? { left: espelhado ? 80 : espaco + 10, right: espelhado ? espaco + 10 : 80, top: legenda && series.length > 1 ? 34 : 14, bottom: 12 } : { left: 14, right: 14, top: legenda && series.length > 1 ? 50 : 32, bottom: 34 },
     tooltip: { trigger: 'axis', renderMode: 'richText', confine: true, axisPointer: { type: barras.length ? 'shadow' : 'line' },
       formatter: pontos => {
-        const lista2 = [].concat(pontos).filter(p => p.value != null);
+        const lista2 = [].concat(pontos).filter(p => p.value != null && p.seriesName !== '__total');
         if (!lista2.length) return '';
         const cabecalho = lista2[0].name;
         return [cabecalho, ...lista2.map(p => {

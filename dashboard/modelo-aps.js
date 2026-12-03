@@ -62,6 +62,11 @@ const porMesAPS = condicao => consulta(`SELECT c.rotulo AS nome, COALESCE(SUM(p.
   FROM dim_competencia_APS c LEFT JOIN fato_aps_producao p ON p.competencia = c.competencia AND ${condicao}
   GROUP BY c.competencia, c.rotulo, c.ordem ORDER BY c.ordem`);
 export const consultasAPS = {
+  // Início: resumo do município e do período dos dados (a tela é o menu das páginas).
+  inicio: () => ({
+    resumo: consulta(`SELECT ${populacao} AS populacao, (SELECT COUNT(*) FROM dim_estabelecimento WHERE no_escopo) AS estabelecimentos,
+      (SELECT rotulo FROM dim_competencia_APS ORDER BY ordem LIMIT 1) AS aps_ini, (SELECT rotulo FROM dim_competencia_APS ORDER BY ordem DESC LIMIT 1) AS aps_fim`)
+  }),
   visao: f => ({
     cartoes: consulta(`SELECT ${populacao} AS populacao, (SELECT COUNT(*) FROM dim_estabelecimento WHERE no_escopo) AS estabelecimentos,
       (SELECT COUNT(DISTINCT v.profissional) FROM fato_cnes_vinculo v JOIN dim_estabelecimento e ON e.co_unidade = v.co_unidade WHERE e.no_escopo AND v.vinculo_sus) AS profissionais_sus,

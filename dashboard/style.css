@@ -314,3 +314,12 @@ button.bi-decomp-no:focus-visible{outline:2px solid var(--accent);outline-offset
 
 .bi-seletor{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
 .bi-seletor select{font:inherit;font-size:.82rem;padding:.42rem .6rem;max-width:min(36rem,100%);border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
+
+.bi-grupo-cartoes{margin-bottom:1.2rem}
+.bi-grupo-cartoes h2{font-size:.82rem;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2);margin:.2rem 0 .5rem}
+
+.bi-prop-1-3{grid-template-columns:minmax(0,1fr) minmax(0,3fr)}
+@media(max-width:900px){.bi-prop-1-3{grid-template-columns:1fr}}
+.bi-modal-largo{width:min(1100px,100%);max-height:min(80dvh,760px)}
+.bi-modal-largo .bi-table-scroll{max-height:none}
+.bi-modal-largo th,.bi-modal-largo td{text-align:left;vertical-align:top}

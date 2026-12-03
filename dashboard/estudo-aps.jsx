@@ -1,7 +1,7 @@
 import React from 'react';
 import { Grafico, fmt } from './graficos.jsx';
 import { Cartoes, Tabela } from './ui.jsx';
-import { Hierarquia, Arvore, percentual } from './estudo-ui.jsx';
+import { Hierarquia, Arvore, percentual, BotaoModal } from './estudo-ui.jsx';
 import { PARAMETROS_PRODUTIVIDADE } from './modelo-aps.js';
 
 // Estudo APS: páginas do relatório Power BI "Estudo APS" (10 páginas de conteúdo). Medidas e regras: ver modelo-aps.js.
@@ -11,9 +11,9 @@ const taxa = v => v == null ? null : fmt(Number(v), 'taxa');
 const num = v => v == null ? null : Number(v);
 const linhas1 = e => e?.[0] || {};
 
-const cores = { Ótimo: '#18794f', Bom: '#138a99', Suficiente: '#d0af5e', Regular: '#dd885e', Aprovado: '#18794f', Reprovado: '#c4452d', Duplicado: '#d0af5e', 'Não aplicado': '#9aa7ad' };
-const G = ({ titulo, subtitulo, itens, forma = 'coluna', unidade = '', classe = 'bi-g-medio', empilhado, rotulos, eixo2, unidade2, cor, legenda, mensagemVazia, selecionar, selecionados }) =>
-  <Grafico titulos={[titulo]} subtitulo={subtitulo} tipo="serie" serie={{ forma, empilhado, rotulos, eixo2, unidade2, cor, legenda }} unidadeFixa={unidade} alternavel={false}
+const cores = { Ótimo: '#18794f', Bom: '#138a99', Suficiente: '#d0af5e', Regular: '#c4452d', Aprovado: '#18794f', Reprovado: '#c4452d', Duplicado: '#d0af5e', 'Não aplicado': '#9aa7ad' };
+const G = ({ titulo, subtitulo, itens, forma = 'coluna', unidade = '', classe = 'bi-g-medio', empilhado, rotulos, eixo2, unidade2, cor, legenda, mensagemVazia, selecionar, selecionados, serie: extra }) =>
+  <Grafico titulos={[titulo]} subtitulo={subtitulo} tipo="serie" serie={{ forma, empilhado, rotulos, eixo2, unidade2, cor, legenda, ...extra }} unidadeFixa={unidade} alternavel={false}
     classe={classe} itens={itens} mensagemVazia={mensagemVazia} selecionar={selecionar} selecionados={selecionados}/>;
 const barras = (linhas, dica) => linhas.map(x => ({ id: x.id ?? x.nome, nome: x.nome, valor: num(x.valor), dica: dica?.(x) }));
 const codigoDica = x => x.codigo ? ['Código   ' + x.codigo] : undefined;
@@ -21,11 +21,28 @@ const serie = linhas => linhas.map(x => ({ id: x.id ?? x.nome, nome: x.nome, ser
 // Filtro cruzado: o clique no gráfico filtra a página pela chave (Ctrl/Cmd+clique soma itens); o gráfico de origem destaca a seleção.
 const cruzamento = (filtros, cruzar) => chave => ({ selecionar: (x, o) => cruzar(chave, x.id ?? x.nome, o), selecionados: filtros[chave] });
 
+// Início: o menu das páginas do estudo, com o resumo do município e do período dos dados.
+export function InicioAPS({ dados: e, estudo, paginas }) {
+  const r = linhas1(e.resumo);
+  return <section className="bi-inicio">
+    <div className="bi-inicio-head"><div>
+      <div className="eyebrow">Estudo técnico</div>
+      <h1>Estudo APS <span>{estudo.titulo}/{estudo.uf}</span></h1>
+      <p>IBGE {estudo.ibge} · {n(r.populacao)} habitantes · {n(r.estabelecimentos)} estabelecimentos sob gestão municipal · Dados de {r.aps_ini || '—'} a {r.aps_fim || '—'}</p>
+    </div></div>
+    <nav className="bi-inicio-grid" aria-label="Páginas do estudo">
+      {paginas.map(([rota, titulo]) => <a className="bi-inicio-tile" key={rota} href={'#/aps/' + estudo.id + '/' + rota}>{titulo}</a>)}
+    </nav>
+    <p className="bi-inicio-credit">Fontes: SIAPS, CNES, SIA/SUS, SIH/SUS, SISMAC e FNS. Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p>
+  </section>;
+}
+
+// Cobertura: o gráfico do último mês ocupa 1/4 da linha e a evolução 3/4.
 function Cobertura({ e, sel }) {
-  return <>
+  return <div className="bi-full bi-grids bi-prop-1-3">
     <G titulo="Percentual de cobertura" subtitulo="Último mês publicado do Relatório APS." forma="coluna" unidade="taxa" classe="bi-g-medio" itens={barras(e.cobertura)} {...sel('coberturaSel')}/>
     <G titulo="Evolução do percentual de cobertura" forma="linha" unidade="taxa" classe="bi-g-medio" itens={serie(e.coberturaMes)}/>
-  </>;
+  </div>;
 }
 
 export function VisaoGeralAPS({ dados: e, filtros, cruzar }) {
@@ -46,17 +63,17 @@ export function CoberturaEquipesAPS({ dados: e, filtros, cruzar }) {
   const a = linhas1(e.acs), sel = cruzamento(filtros, cruzar);
   const equipes = e.equipes.flatMap(x => [['Equipes credenciadas', x.credenciadas], ['Equipes homologadas', x.homologadas], ['Equipes pagas', x.pagas]]
     .map(([s, v], i) => ({ nome: x.nome, serie: s, valor: num(v) })));
-  const acs = [['Teto de ACS', a.teto], ['ACS credenciados', a.credenciados], ['ACS pagos', a.pagos], ['ACS cadastrados no CNES', a.cnes]].map(([nome, v]) => ({ nome, valor: num(v) }));
+  const acs = [['Teto de ACS', a.teto], ['ACS credenciados', a.credenciados], ['ACS pagos', a.pagos], ['ACS cadastrados no CNES', a.cnes]].map(([serie, v]) => ({ nome: 'ACS', serie, valor: num(v) }));
   return <>
     <div className="bi-grids">
       <Cobertura e={e} sel={sel}/>
       <G titulo="Equipes sem financiamento" forma="barra" classe="bi-g-medio" itens={barras(e.semFinanciamento)} legenda={false}/>
       <G titulo="Equipes no financiamento federal" subtitulo="Última parcela de pagamento." forma="coluna" classe="bi-g-medio" itens={equipes}/>
-      <G titulo="Agentes Comunitários de Saúde: do teto ao cadastro" forma="coluna" classe="bi-g-medio" itens={acs} legenda={false}/>
+      <G titulo="Agentes Comunitários de Saúde: do teto ao cadastro" subtitulo="Cada cor é uma etapa: do teto ao cadastro no CNES." forma="coluna" classe="bi-g-medio" itens={acs}/>
       <section className="bi-box"><h2>Equipes: teto, credenciadas, pagas e saldo</h2>
         <Tabela colunas={[['equipe', 'Equipes'], ['teto', 'Teto', n], ['credenciadas', 'Credenciadas', n], ['pagas', 'Pagas', n], ['saldo', 'Saldo', n]]} linhas={e.tabela}/></section>
     </div>
-    <Cartoes classe="bi-cards-auto" itens={[['ACS sem financiamento federal', n(a.sem_financiamento)], ['Custo mensal estimado dos ACS sem financiamento', moeda(a.custo)]]}/>
+    <Cartoes classe="bi-cards-auto" itens={[['ACS sem financiamento federal', n(a.sem_financiamento), 'alerta'], ['Custo mensal estimado dos ACS sem financiamento', moeda(a.custo), 'alerta']]}/>
     <div className="bi-grids">
       <G titulo="Solicitações de credenciamento" forma="barra" empilhado classe="bi-g-medio" itens={serie(e.credenciamento)}/>
       <G titulo="Repasse da última parcela por plano orçamentário" forma="barra" unidade="moeda" classe="bi-g-medio" itens={barras(e.repasseUltima)} legenda={false}/>
@@ -148,9 +165,9 @@ export function VinculoQualidadeAPS({ dados: e }) {
   return <>
     <Cartoes classe="bi-cards-auto" itens={rotulos.map((r, i) => [r, taxa(c['c' + i])])}/>
     <div className="bi-grids">
-      <G titulo="Vínculo e Acompanhamento Territorial" forma="barra" empilhado cor={cores} classe="bi-g-medio" itens={serie(e.vinculo)}/>
-      <G titulo="Vínculo por dimensão: cadastro e acompanhamento" forma="barra" empilhado cor={cores} classe="bi-g-medio" itens={serie(e.dimensao)}/>
-      <div className="bi-full"><G titulo="Qualidade das equipes" forma="barra" empilhado cor={cores} classe="bi-g-alto" itens={serie(e.qualidade)}/></div>
+      <G titulo="Vínculo e Acompanhamento Territorial" forma="barra" empilhado cor={cores} classe="bi-g-medio" serie={{ segmentos: true }} itens={serie(e.vinculo)}/>
+      <G titulo="Vínculo por dimensão: cadastro e acompanhamento" forma="barra" empilhado cor={cores} classe="bi-g-medio" serie={{ segmentos: true }} itens={serie(e.dimensao)}/>
+      <div className="bi-full"><G titulo="Qualidade das equipes" forma="barra" empilhado cor={cores} classe="bi-g-alto" serie={{ segmentos: true }} itens={serie(e.qualidade)}/></div>
       <div className="bi-full"><G titulo="Qualidade: percentual de equipes Ótimo por indicador (último quadrimestre)" forma="barra" unidade="taxa" classe="bi-g-topo" legenda={false} itens={barras(e.indicadores)}/></div>
     </div>
   </>;
@@ -183,8 +200,8 @@ export function MacAPS({ dados: e }) {
   return <>
     <Cartoes classe="bi-cards-auto" itens={[['Teto MAC anual', moeda(c.teto)], ['Ambulatorial MAC aprovado', moeda(c.ambulatorial)], ['Hospitalar MAC aprovado', moeda(c.hospitalar)],
       ['Produção sobre o teto MAC', taxa(c.razao)], ['Repasses do FNS ao MAC', moeda(c.fns)]]}/>
-    <section className="bi-box bi-full"><h2>Portarias que compõem o teto MAC</h2>
-      <Tabela colunas={[['documento', 'Portaria'], ['data', 'Data'], ['tipo', 'Tipo'], ['assunto', 'Assunto'], ['recurso', 'Recurso'], ['parcela', 'Efeito financeiro (parcela)'], ['valor', 'Valor anual da portaria', moeda]]} linhas={e.portarias}/></section>
+    <div className="bi-acoes-pagina"><BotaoModal rotulo="Ver portarias do teto" titulo="Portarias que compõem o teto MAC">
+      <Tabela colunas={[['documento', 'Portaria'], ['data', 'Data'], ['tipo', 'Tipo'], ['assunto', 'Assunto'], ['recurso', 'Recurso'], ['parcela', 'Efeito financeiro (parcela)'], ['valor', 'Valor anual da portaria', moeda]]} linhas={e.portarias}/></BotaoModal></div>
     <div className="bi-grids" style={{ marginTop: '1rem' }}>
       <div className="bi-full"><G titulo="Produção MAC aprovada por mês" subtitulo="A série hospitalar mostra o total do período em todos os meses, como no relatório original do Power BI." forma="coluna" unidade="moeda" classe="bi-g-alto" itens={meses}/></div>
       <G titulo="Composição do teto MAC" forma="barra" unidade="moeda" classe="bi-g-medio" legenda={false} itens={barras(e.componentes)}/>
@@ -197,13 +214,13 @@ export function MacAPS({ dados: e }) {
 export function FragilidadesAPS({ dados: e, filtros, cruzar }) {
   const c = linhas1(e.cartoes), sel = cruzamento(filtros, cruzar);
   return <>
-    <Cartoes classe="bi-cards-auto" itens={[['Fragilidades', n(c.fragilidades)], ['Equipes sujeitas a suspensão', n(c.suspensoes)], ['ACS sem financiamento federal', n(c.acs)]]}/>
-    <section className="bi-box bi-full"><h2>Lista de fragilidades</h2>
-      <Tabela colunas={[['fragilidade', 'Fragilidade'], ['estabelecimento', 'Estabelecimento'], ['evidencia', 'Evidência']]} linhas={e.lista} vazio="Nenhuma fragilidade registrada."/></section>
+    <Cartoes classe="bi-cards-auto" itens={[['Fragilidades', n(c.fragilidades), 'alerta'], ['Equipes sujeitas a suspensão', n(c.suspensoes), 'atencao'], ['ACS sem financiamento federal', n(c.acs), 'atencao']]}/>
+    <div className="bi-acoes-pagina"><BotaoModal rotulo="Ver lista de fragilidades" titulo="Lista de fragilidades">
+      <Tabela colunas={[['fragilidade', 'Fragilidade'], ['estabelecimento', 'Estabelecimento'], ['evidencia', 'Evidência']]} linhas={e.lista} vazio="Nenhuma fragilidade registrada."/></BotaoModal></div>
     <div className="bi-grids" style={{ marginTop: '1rem' }}>
-      <G titulo="Fragilidades por tipo" forma="barra" classe="bi-g-medio" legenda={false} itens={barras(e.tipos)} {...sel('fragSel')}/>
+      <G titulo="Fragilidades por tipo" forma="barra" classe="bi-g-medio" legenda={false} cor={{ '': '#c4452d' }} itens={barras(e.tipos)} {...sel('fragSel')}/>
       <G titulo="Equipes sujeitas à suspensão, por motivo e tempo" forma="barra" empilhado classe="bi-g-medio" itens={serie(e.suspensao)} mensagemVazia="Nenhuma equipe sujeita à suspensão."/>
-      <div className="bi-full"><G titulo="Estabelecimentos com mais fragilidades (10 maiores)" forma="barra" classe="bi-g-medio" legenda={false} itens={barras(e.estabelecimentos, x => ['CNES   ' + x.codigo])} {...sel('estabSel')}/></div>
+      <div className="bi-full"><G titulo="Estabelecimentos com mais fragilidades (10 maiores)" forma="barra" classe="bi-g-medio" legenda={false} cor={{ '': '#c4452d' }} itens={barras(e.estabelecimentos, x => ['CNES   ' + x.codigo])} {...sel('estabSel')}/></div>
     </div>
   </>;
 }

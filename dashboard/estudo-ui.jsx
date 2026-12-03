@@ -2,6 +2,30 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Grafico, fmt } from './graficos.jsx';
 import { Tabela } from './ui.jsx';
 
+// Janela sobreposta (Esc, clique fora ou × fecham). BotaoModal: botão que abre a janela com o conteúdo.
+export function Modal({ titulo, aoFechar, children }) {
+  useEffect(() => {
+    const fechar = e => { if (e.key === 'Escape') aoFechar(); };
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', fechar);
+    return () => { document.body.style.overflow = overflow; document.removeEventListener('keydown', fechar); };
+  }, []);
+  return <div className="bi-page-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) aoFechar(); }}>
+    <section className="bi-page-modal bi-modal-largo" role="dialog" aria-modal="true" aria-label={titulo}>
+      <div className="bi-page-modal-head"><h2>{titulo}</h2><button type="button" className="bi-page-modal-close" aria-label="Fechar" onClick={aoFechar}>×</button></div>
+      {children}
+    </section>
+  </div>;
+}
+export function BotaoModal({ rotulo, titulo, children }) {
+  const [aberto, abrir] = useState(false);
+  return <>
+    <button type="button" className="btn" onClick={() => abrir(true)}>{rotulo}</button>
+    {aberto && <Modal titulo={titulo || rotulo} aoFechar={() => abrir(false)}>{children}</Modal>}
+  </>;
+}
+
 // Abas de uma página (botões que alternam telas, como os bookmarks do Power BI): opcoes = [[id, rótulo]].
 export function Abas({ rotulo, opcoes, valor, aoMudar }) {
   return <div className="bi-abas" role="tablist" aria-label={rotulo}>

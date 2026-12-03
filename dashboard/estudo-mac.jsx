@@ -88,11 +88,17 @@ export function CNESMAC({ dados: e }) {
   </>;
 }
 
-export function FaturamentoMAC({ dados: e }) {
+// Faturamento: cartões agrupados (geral, ambulatorial, hospitalar) e o ano em botões na página.
+const GrupoCartoes = ({ titulo, itens }) => <section className="bi-grupo-cartoes"><h2>{titulo}</h2><Cartoes classe="bi-cards-auto" itens={itens}/></section>;
+export function FaturamentoMAC({ dados: e, filtros, cruzar, opcoes }) {
   const c = um(e.cartoes);
-  return <Cartoes classe="bi-cards-auto" itens={[['Faturamento SIH', moeda(c.fat_sih)], ['Quantidade total de AIHs', n(c.aih)], ['Quantidade total de procedimentos realizados', n(c.producao)],
-    ['Valor total dos procedimentos (ambulatorial + hospitalar)', moeda(c.valor)], ['Valor dos serviços profissionais', moeda(c.profissional)], ['Valor dos serviços hospitalares (VAL_SH)', moeda(c.val_sh)],
-    ['Atendimentos ambulatoriais', n(c.atendimentos)], ['Faturamento ambulatorial', moeda(c.fat_sia)], ['Procedimentos secundários', n(c.secundarios)]]}/>;
+  return <>
+    <BotoesFiltro rotulo="Ano (Ctrl+clique soma anos)" itens={opcoes.ano || []} filtros={filtros} chave="ano" cruzar={cruzar} unico={false}/>
+    <GrupoCartoes titulo="Visão geral" itens={[['Valor total dos procedimentos (ambulatorial + hospitalar)', moeda(c.valor)], ['Quantidade total de procedimentos realizados', n(c.producao)]]}/>
+    <GrupoCartoes titulo="Ambulatorial" itens={[['Faturamento ambulatorial', moeda(c.fat_sia)], ['Atendimentos ambulatoriais', n(c.atendimentos)]]}/>
+    <GrupoCartoes titulo="Hospitalar" itens={[['Faturamento SIH', moeda(c.fat_sih)], ['Quantidade total de AIHs', n(c.aih)], ['Valor dos serviços profissionais', moeda(c.profissional)],
+      ['Valor dos serviços hospitalares', moeda(c.val_sh)], ['Procedimentos secundários', n(c.secundarios)]]}/>
+  </>;
 }
 
 // Grupo de botões de um filtro da página. unico: clique escolhe um item e outro clique no mesmo desfaz; senão Ctrl/Cmd+clique soma itens.
@@ -403,7 +409,7 @@ const BASE = [['unidades', 'Estabelecimento'], ['tipoUnidade', 'Tipo de unidade'
 // rota → [título, componente, consulta, campos do painel de filtros ([chave, rótulo, 'unico'?, chave das opções?]), fonte, rótulo no menu (opcional)]
 export const PAGINAS_MAC = {
   'cnes': ['CNES', CNESMAC, 'cnes', BASE, 'CNES (DATASUS)'],
-  'faturamento': ['Faturamento', FaturamentoMAC, 'faturamento', [['ano', 'Ano', 'unico'], ...BASE], 'SIA/SIH (DATASUS)'],
+  'faturamento': ['Faturamento', FaturamentoMAC, 'faturamento', [['ano', 'Ano', 'cruzado'], ...BASE], 'SIA/SIH (DATASUS)'],
   'faturamento-e-saida': ['Defasagem do faturamento · por mês de faturamento',FaturamentoSaidaMAC, 'faturamentoSaida', [['anoFat', 'Ano de faturamento', 'cruzado'], ['mesFat', 'Mês de faturamento', 'cruzado'], ['carater', 'Caráter de atendimento'], ['resolutividade', 'Resolutividade do CID', 'cruzado'], ...BASE], 'SIH/SUS (DATASUS)'],
   'saida-e-faturamento': ['Defasagem do faturamento · por mês de saída', SaidaFaturamentoMAC, 'saidaFaturamento', [['anoSaida', 'Ano de saída', 'cruzado'], ['mesSaida', 'Mês de saída', 'cruzado'], ['carater', 'Caráter de atendimento'], ['resolutividade', 'Resolutividade do CID', 'cruzado'], ...BASE], 'SIH/SUS (DATASUS)', 'Defasagem do faturamento'],
   'producao-ambulatorial': ['Produção Ambulatorial', AmbulatorialMAC, 'ambulatorial', [['ano', 'Ano'], ['tipoProducao', 'Tipo de produção', 'unico'], ['municipio', 'Município de residência do paciente', 'unico'], ...BASE,

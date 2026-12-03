@@ -1,17 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { abrirDados, analisarEstudo } from './data.js';
 import { ESTUDOS } from './estudos.js';
-import { PAGINAS_APS } from './estudo-aps.jsx';
+import { PAGINAS_APS, InicioAPS } from './estudo-aps.jsx';
 import { PAGINAS_MAC, InicioMAC } from './estudo-mac.jsx';
 import { Menu } from './ui.jsx';
 import { CarregandoGraficos } from './graficos.jsx';
 
 // Casca dos estudos APS e MAC: abre os dados do município, aplica os segmentadores de cada página e desenha a página escolhida.
 const ESTUDO = {
-  aps: { rotulo: 'Estudo APS', paginas: PAGINAS_APS, primeira: 'visao-geral' },
-  mac: { rotulo: 'Estudo MAC', paginas: PAGINAS_MAC, primeira: 'inicio' }
+  aps: { rotulo: 'Estudo APS', paginas: PAGINAS_APS, primeira: 'inicio', fontesInicio: 'SIAPS, CNES, SIA/SIH e Relatório APS' },
+  mac: { rotulo: 'Estudo MAC', paginas: PAGINAS_MAC, primeira: 'inicio', fontesInicio: 'SIA/SIH e CNES (DATASUS)' }
 };
-const todasPaginas = tipo => [...(tipo === 'mac' ? [['inicio', 'Início']] : []), ...Object.entries(ESTUDO[tipo].paginas).map(([rota, v]) => [rota, v[5] || v[0]])];
+const todasPaginas = tipo => [['inicio', 'Início'], ...Object.entries(ESTUDO[tipo].paginas).map(([rota, v]) => [rota, v[5] || v[0]])];
 // Menu e Início mostram só as páginas de entrada: as tabelas de detalhe abrem pelo Detalhe e a visão por mês de faturamento abre pela própria tela de defasagem.
 const OCULTAS = new Set(['detalhe-sih', 'detalhe-sia', 'servicos-profissionais', 'reprocessamentos-aih', 'faturamento-e-saida']);
 const listaPaginas = tipo => todasPaginas(tipo).filter(([rota]) => !OCULTAS.has(rota));
@@ -60,13 +60,13 @@ function PaginasEstudo({ tipo, estudo, pagina }) {
 export function PainelEstudo({ tipo, estudo, subtela }) {
   const cfg = ESTUDOS[tipo], def = ESTUDO[tipo];
   const ibge = estudo.ibge;
-  const pagina = !subtela || (subtela === 'inicio' && tipo === 'aps') ? def.primeira : subtela;
+  const pagina = !subtela ? def.primeira : subtela;
   const [fonte, setFonte] = useState(null), [resultado, setResultado] = useState(null), [erro, setErro] = useState(''), [progresso, status] = useState('Iniciando…'), [vez, repetir] = useState(0);
   const [filtros, setFiltros] = useState(cfg.inicial), [pronto, setPronto] = useState(''), [ocupado, ocupadoEm] = useState(false), [filtrosAbertos, abrirFiltros] = useState(false);
   // Filtros que produziram o resultado em tela: enquanto diferem dos atuais, os gráficos estão carregando (não redesenham nem animam).
   const [filtrosDoResultado, definirFiltrosDoResultado] = useState(null);
   const controles = useRef(null);
-  const entrada = pagina === 'inicio' && tipo === 'mac' ? ['Início', null, 'inicio', [], 'SIA/SIH e CNES (DATASUS)'] : def.paginas[pagina];
+  const entrada = pagina === 'inicio' ? ['Início', null, 'inicio', [], def.fontesInicio] : def.paginas[pagina];
   const campos = entrada?.[3] || [];
   const opcoes = fonte?.opcoes || {};
 
@@ -123,7 +123,7 @@ export function PainelEstudo({ tipo, estudo, subtela }) {
   if (erro) return <article className="bi">{falha}</article>;
   if (!entrada) return <article className="bi"><div role="alert">Página não encontrada neste estudo.</div></article>;
   if (!fonte) return <article className="bi"><p role="status">{progresso}</p></article>;
-  if (pagina === 'inicio') return <article className="bi">{dadosPaginaPronta ? <InicioMAC dados={resultado} estudo={estudo} paginas={listaPaginas('mac').filter(([r]) => r !== 'inicio')}/> : <p role="status">Carregando…</p>}</article>;
+  if (pagina === 'inicio') return <article className="bi">{dadosPaginaPronta ? (tipo === 'mac' ? <InicioMAC dados={resultado} estudo={estudo} paginas={listaPaginas('mac').filter(([r]) => r !== 'inicio')}/> : <InicioAPS dados={resultado} estudo={estudo} paginas={listaPaginas('aps').filter(([r]) => r !== 'inicio')}/>) : <p role="status">Carregando…</p>}</article>;
   const [titulo, Pagina, , , fontes] = entrada;
   const props = { dados: resultado, filtros, setFiltros, mudar, cruzar, opcoes, estudo, paginas: todasPaginas(tipo) };
   return <article className="bi">
