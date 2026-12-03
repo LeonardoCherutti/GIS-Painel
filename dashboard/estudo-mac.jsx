@@ -23,8 +23,11 @@ function HierarquiaQtdValor({ titulo, subtitulo, linhas, inicial = 'qtd', ...res
     controle={<button type="button" onClick={() => definirMedida(porValor ? 'qtd' : 'valor')}>{porValor ? 'Ver quantidade' : 'Ver valor'}</button>}/>;
 }
 // Mesmo fato em quantidade e em valor: um gráfico só, com o botão para alternar a medida.
-function QtdOuValor({ titulo, subtitulo, qtd, valor, inicial = 'qtd', ...resto }) {
+function QtdOuValor({ titulo, subtitulo, qtd, valor, inicial = 'qtd', tipo = 'serie', ...resto }) {
   const [medida, definirMedida] = useState(inicial), porValor = medida === 'valor';
+  if (tipo === 'rosca') return <Grafico titulos={[titulo + (porValor ? ' (valor)' : ' (quantidade)')]} subtitulo={subtitulo} tipo="rosca" inicial="valor" alternavel={false} unidadeFixa={porValor ? 'moeda' : ''}
+    classe={resto.classe} itens={porValor ? valor : qtd} selecionar={resto.selecionar} selecionados={resto.selecionados}
+    controle={<button type="button" onClick={() => definirMedida(porValor ? 'qtd' : 'valor')}>{porValor ? 'Ver quantidade' : 'Ver valor'}</button>}/>;
   return <G {...resto} titulo={titulo + (porValor ? ' (valor)' : ' (quantidade)')} subtitulo={subtitulo} unidade={porValor ? 'moeda' : ''} itens={porValor ? valor : qtd}
     controle={<button type="button" onClick={() => definirMedida(porValor ? 'qtd' : 'valor')}>{porValor ? 'Ver quantidade' : 'Ver valor'}</button>}/>;
 }
@@ -129,12 +132,10 @@ function ColunasAIH({ e, tituloEixo, estudo, inverter, explicacao, filtros, cruz
       <BotoesFiltro rotulo="Resolutividade do CID" itens={opcoes.resolutividade || []} filtros={filtros} chave="resolutividade" cruzar={cruzar}/>
     </div>
     <div className="bi-grids" style={{ gridTemplateColumns: '12rem 1fr', alignItems: 'start' }}>
-      <Cartoes classe="bi-cards-auto" itens={[['Total de internações', n(c.aih)]]}/>
-      <G titulo="Quantidade de AIHs" subtitulo={tituloEixo} forma="coluna" classe="bi-g-medio" legenda={false} serie={{ forma: 'coluna' }}
-        itens={linhas.map(x => ({ nome: rotuloMes(x.mes), valor: x.aih, dica: ['Valor Total AIH   ' + fmt(x.valor, 'moeda'), ...x.dicas] }))}/>
-      <Cartoes classe="bi-cards-auto" itens={[['Valor total', moeda(c.valor)]]}/>
-      <G titulo="Valor das AIHs" subtitulo={tituloEixo} forma="coluna" unidade="moeda" classe="bi-g-medio" legenda={false}
-        itens={linhas.map(x => ({ nome: rotuloMes(x.mes), valor: x.valor, dica: x.dicas }))}/>
+      <div><Cartoes classe="bi-cards-auto" itens={[['Total de internações', n(c.aih)]]}/><Cartoes classe="bi-cards-auto" itens={[['Valor total', moeda(c.valor)]]}/></div>
+      <QtdOuValor titulo="AIHs" subtitulo={tituloEixo} forma="coluna" classe="bi-g-medio" legenda={false}
+        qtd={linhas.map(x => ({ nome: rotuloMes(x.mes), valor: x.aih, dica: ['Valor Total AIH   ' + fmt(x.valor, 'moeda'), ...x.dicas] }))}
+        valor={linhas.map(x => ({ nome: rotuloMes(x.mes), valor: x.valor, dica: x.dicas }))}/>
     </div>
   </>;
 }
@@ -152,15 +153,16 @@ export function AmbulatorialMAC({ dados: e, filtros, setFiltros, opcoes, cruzar 
     { id: x.mes, nome: rotuloPeriodo(x.mes), serie: 'Não aprovado', valor: num(x.rejeitado) }]);
   const linhaQtd = e.procedimentos.flatMap(x => [{ id: x.mes, nome: rotuloPeriodo(x.mes), serie: 'Aprovado', valor: num(x.aprovado),
     dica: x.rejeitado == null ? undefined : ['% de procedimentos rejeitados   ' + fmt(100 * Number(x.rejeitado) / Number(x.apresentado), 'taxa')] },
-    { id: x.mes, nome: rotuloPeriodo(x.mes), serie: 'Não aprovados', valor: num(x.rejeitado) }]);
-  const cor = { 'Não aprovado': '#c4452d', 'Não aprovados': '#c4452d' };
+    { id: x.mes, nome: rotuloPeriodo(x.mes), serie: 'Não aprovado', valor: num(x.rejeitado) }]);
+  const cor = { 'Não aprovado': '#c4452d' };
   return <>
     <Periodo filtros={filtros} setFiltros={setFiltros} opcoes={opcoes}/>
     <Cartoes classe="bi-cards-auto" itens={[['Atendimentos ambulatoriais', n(c.atendimentos)], ['Procedimentos realizados', n(c.procedimentos)], ['Valor total ambulatorial', moeda(c.valor)]]}/>
     <div className="bi-grids">
-      <div className="bi-full"><G titulo="Faturamento ambulatorial" forma="linha" unidade="moeda" classe="bi-g-medio" cor={cor} serie={{ area: true }} itens={linhaFat} {...sel('periodoSel')}/></div>
-      <div className="bi-full"><G titulo="Procedimentos realizados" forma="linha" classe="bi-g-medio" cor={cor} serie={{ area: true }} itens={linhaQtd} {...sel('periodoSel')}/></div>
-      <Grafico titulos={['Procedimentos realizados - por gênero']} tipo="rosca" inicial="valor" alternavel={false} classe="bi-g-medio" itens={e.sexo.map(x => ({ id: x.nome, nome: x.nome, valor: Number(x.valor) }))} {...sel('sexoSel')}/>
+      <div className="bi-full"><QtdOuValor titulo="Produção ambulatorial" subtitulo="Aprovado e não aprovado por período: faturamento (valor) ou procedimentos realizados (quantidade)." forma="linha" inicial="valor" classe="bi-g-medio" cor={cor} serie={{ area: true }}
+        qtd={linhaQtd} valor={linhaFat} {...sel('periodoSel')}/></div>
+      <QtdOuValor titulo="Procedimentos realizados - por gênero" tipo="rosca" classe="bi-g-medio" qtd={e.sexo.map(x => ({ id: x.nome, nome: x.nome, valor: Number(x.valor) }))}
+        valor={e.sexo.map(x => ({ id: x.nome, nome: x.nome, valor: Number(x.faturamento) }))} {...sel('sexoSel')}/>
       <div className="bi-full"><Hierarquia titulo="Origem do cidadão" subtitulo="Estado e município de residência dos pacientes atendidos." linhas={e.origem.map(x => ({ ...x, qtd: Number(x.qtd), valor: Number(x.valor) }))}
         niveis={['uf', 'municipio']} medida={ag => ag.qtd} dica={ag => ['Valor total dos atendimentos   ' + fmt(ag.valor, 'moeda')]} classe="bi-g-topo bi-full"
         idFolha={(nome, trilha) => trilha[0] + '|' + nome} {...folha(filtros, cruzar, 'municipioSel')}/></div>
@@ -188,16 +190,15 @@ export function InternacoesMAC({ dados: e, filtros, setFiltros, opcoes, cruzar }
   });
   const qtd = meses.flatMap(m => {
     const a = aprovadas.get(m), r = rejeitadas.get(m), taxa = a ? taxaOcupacao(a.dias, m, um(e.leitosSus).leitos) : null;
-    return [{ id: m, nome: rotuloPeriodo(m), serie: 'Aprovadas', valor: num(a?.aih), dica: taxa == null ? undefined : ['Taxa de ocupação (%)   ' + fmt(100 * taxa, 'taxa')] }, { id: m, nome: rotuloPeriodo(m), serie: 'Rejeitadas', valor: num(r?.aih) }];
+    return [{ id: m, nome: rotuloPeriodo(m), serie: 'Aprovado', valor: num(a?.aih), dica: taxa == null ? undefined : ['Taxa de ocupação (%)   ' + fmt(100 * taxa, 'taxa')] }, { id: m, nome: rotuloPeriodo(m), serie: 'Rejeitado', valor: num(r?.aih) }];
   });
-  const cor = { Rejeitado: '#c4452d', Rejeitadas: '#c4452d' };
+  const cor = { Rejeitado: '#c4452d' };
   const flat = (linhas, dica) => linhas.map(x => ({ nome: x.nome, valor: Number(x.qtd), dica: dica(x) }));
   return <>
     <Periodo filtros={filtros} setFiltros={setFiltros} opcoes={opcoes}/>
     <Cartoes classe="bi-cards-auto" itens={[['Internações', n(c.aih)], ['Faturamento hospitalar', moeda(c.valor)], ['Valor dos serviços hospitalares', moeda(c.val_sh)], ['Valor dos serviços profissionais', moeda(c.val_sp)]]}/>
     <div className="bi-grids">
-      <G titulo="Quantidade de AIHs" forma="linha" classe="bi-g-medio" cor={cor} itens={qtd} {...sel('periodoSel')}/>
-      <G titulo="Valor total das AIHs" forma="linha" unidade="moeda" classe="bi-g-medio" cor={cor} itens={valor} {...sel('periodoSel')}/>
+      <div className="bi-full"><QtdOuValor titulo="AIHs" subtitulo="Aprovadas e rejeitadas por período: quantidade ou valor total." forma="linha" classe="bi-g-medio" cor={cor} qtd={qtd} valor={valor} {...sel('periodoSel')}/></div>
       <G titulo="Valor dos serviços profissionais" subtitulo="Honorários dos profissionais (VAL_SP das AIHs aprovadas)." forma="linha" unidade="moeda" classe="bi-g-medio" legenda={false} itens={e.aprovadas.map(x => ({ id: x.mes, nome: rotuloPeriodo(x.mes), valor: num(x.val_sp) }))} {...sel('periodoSel')}/>
       <G titulo="Valor dos serviços hospitalares" subtitulo="Diárias, taxas, materiais, medicamentos e exames simples (VAL_SH)." forma="linha" unidade="moeda" classe="bi-g-medio" legenda={false} itens={e.aprovadas.map(x => ({ id: x.mes, nome: rotuloPeriodo(x.mes), valor: num(x.val_sh) }))} {...sel('periodoSel')}/>
       <div className="bi-full"><HierarquiaQtdValor titulo="Procedimentos principais" subtitulo="Grupo › Sub-grupo › Procedimento principal das AIHs." linhas={e.hierarquia.map(x => ({ ...x, qtd: Number(x.qtd), valor: Number(x.valor) }))}
