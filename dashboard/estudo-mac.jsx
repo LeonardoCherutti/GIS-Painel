@@ -60,9 +60,17 @@ const arvoreCNES = (titulo, subtitulo, linhas, rotulos, rotuloRaiz) =>
   <Arvore titulo={titulo} subtitulo={subtitulo} linhas={linhas.map(x => ({ ...x, valor: Number(x.valor) }))} niveis={rotulos.map((_, i) => 'n' + (i + 1))} rotulos={rotulos} rotuloRaiz={rotuloRaiz}
     texto={(ag, total) => n(ag.valor) + '  ·  ' + percentual(ag.valor, total)}/>;
 
-export function CNESMAC({ dados: e }) {
-  const [aba, definirAba] = useState('leitos');
-  const abas = [['leitos', 'Leitos'], ['instalacoes', 'Instalações'], ['convenios', 'Convênios'], ['servicos', 'Serviços e classificações'], ['especialidades', 'Especialidades'], ['habilitacoes', 'Habilitações']];
+// Abas internas de cada página: o menu lateral as lista como dropdown e a aba atual vai na URL (#/mac/<id>/<página>/<aba>). A primeira é a padrão.
+export const ABAS_PAGINA = {
+  'cnes': [['leitos', 'Leitos'], ['instalacoes', 'Instalações'], ['convenios', 'Convênios'], ['servicos', 'Serviços e classificações'], ['especialidades', 'Especialidades'], ['habilitacoes', 'Habilitações']],
+  'comparativo': [['amb', 'Ambulatorial por subgrupo'], ['int', 'Internações por subgrupo'], ['diaria', 'Valor médio da diária'], ['perm', 'Média de permanência'], ['evo', 'História']],
+  'taxa-de-evolucao': [['diaria', 'Valor médio da diária (mês a mês)'], ['sia', 'Faturamento ambulatorial (mês a mês)'], ['sih', 'Faturamento hospitalar (mês a mês)'], ['yoy', 'Valor médio da diária (ano a ano)']]
+};
+const abaAtual = (aba, pagina) => ABAS_PAGINA[pagina].some(a => a[0] === aba) ? aba : ABAS_PAGINA[pagina][0][0];
+
+export function CNESMAC({ dados: e, aba: abaUrl, mudarAba: definirAba }) {
+  const aba = abaAtual(abaUrl, 'cnes');
+  const abas = ABAS_PAGINA.cnes;
   return <>
     <Abas rotulo="Cadastro CNES" opcoes={abas} valor={aba} aoMudar={definirAba}/>
     {aba === 'leitos' && <section className="bi-box"><h2>Leitos</h2><Tabela colunas={[['leito', 'Leito'], ['existentes', 'Existentes', n], ['sus', 'SUS', n]]} linhas={e.leitos}/></section>}
@@ -250,9 +258,9 @@ export function HospitalarMAC({ dados: e, filtros, setFiltros, opcoes, cruzar })
 // Comparativo A × B. A = SIA_Comparativo e ✓ SIH_Comparativo; B = ✓ SIA e ✓ SIH (modelos distintos de estabelecimento).
 // Comparativo A × B: A (verde) e B (azul-petróleo) lado a lado, com as barras espelhadas; ano de cada lado em botões e as telas em botões no rodapé.
 const COR_A = { '': '#3a9d5d' }, COR_B = {};
-export function ComparativoMAC({ dados: e, filtros, cruzar, opcoes }) {
-  const [aba, definirAba] = useState('amb');
-  const abas = [['amb', 'Ambulatorial por subgrupo'], ['int', 'Internações por subgrupo'], ['diaria', 'Valor médio da diária'], ['perm', 'Média de permanência'], ['evo', 'História']];
+export function ComparativoMAC({ dados: e, filtros, cruzar, opcoes, aba: abaUrl, mudarAba: definirAba }) {
+  const aba = abaAtual(abaUrl, 'comparativo');
+  const abas = ABAS_PAGINA.comparativo;
   const A = um(e.rotuloA).rotulo, B = um(e.rotuloB).rotulo;
   const lado = (rotulo, nome, conteudo) => {
     const a = nome.endsWith('A'), chave = a ? 'anoA' : 'anoB';
@@ -303,9 +311,9 @@ function SeletorProcedimento({ filtros, setFiltros, opcoes }) {
     </select></label>;
 }
 
-export function EvolucaoMAC({ dados: e, filtros, setFiltros, cruzar, opcoes }) {
-  const [aba, definirAba] = useState('diaria');
-  const abas = [['diaria', 'Valor médio da diária (mês a mês)'], ['sia', 'Faturamento ambulatorial (mês a mês)'], ['sih', 'Faturamento hospitalar (mês a mês)'], ['yoy', 'Valor médio da diária (ano a ano)']];
+export function EvolucaoMAC({ dados: e, filtros, setFiltros, cruzar, opcoes, aba: abaUrl, mudarAba: definirAba }) {
+  const aba = abaAtual(abaUrl, 'taxa-de-evolucao');
+  const abas = ABAS_PAGINA['taxa-de-evolucao'];
   const anterior = chave => { const [a, m] = chave.split('-').map(Number); return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, '0')}`; };
   const diariaDe = x => x ? dividir(x.valor, x.dias) : null;
   const mapa = linhas => new Map(linhas.map(x => [x.mes, x]));

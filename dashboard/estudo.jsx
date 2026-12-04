@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { abrirDados, analisarEstudo } from './data.js';
 import { ESTUDOS } from './estudos.js';
 import { PAGINAS_APS, InicioAPS } from './estudo-aps.jsx';
-import { PAGINAS_MAC, InicioMAC, NavDetalheMAC, DETALHES_MAC } from './estudo-mac.jsx';
+import { PAGINAS_MAC, InicioMAC, NavDetalheMAC, DETALHES_MAC, ABAS_PAGINA } from './estudo-mac.jsx';
 import { CabecalhoPagina, FiltrosPainel, PaginasSidebar } from './painel-ui.jsx';
 import { CarregandoGraficos } from './graficos.jsx';
 
@@ -54,6 +54,8 @@ export function PainelEstudo({ tipo, estudo, subtela }) {
   const ibge = estudo.ibge;
   const pagina = !subtela ? def.primeira : subtela;
   const [fonte, setFonte] = useState(null), [resultado, setResultado] = useState(null), [erro, setErro] = useState(''), [progresso, status] = useState('Iniciando…'), [vez, repetir] = useState(0);
+  // Aba interna da página (CNES, Comparativo, Taxa de evolução): vem do 5º trecho da URL e muda sem recarregar a página.
+  const [abaEscolhida, setAbaEscolhida] = useState(() => location.hash.split('/')[4]);
   const [filtros, setFiltros] = useState(cfg.inicial), [pronto, setPronto] = useState(''), [ocupado, ocupadoEm] = useState(false);
   // Filtros que produziram o resultado em tela: enquanto diferem dos atuais, os gráficos estão carregando (não redesenham nem animam).
   const [filtrosDoResultado, definirFiltrosDoResultado] = useState(null);
@@ -112,8 +114,15 @@ export function PainelEstudo({ tipo, estudo, subtela }) {
   if (!fonte) return <article className="bi"><p role="status">{progresso}</p></article>;
   if (pagina === 'inicio') return <article className="bi">{dadosPaginaPronta ? (tipo === 'mac' ? <InicioMAC dados={resultado} estudo={estudo} paginas={listaPaginas('mac').filter(([r]) => r !== 'inicio')}/> : <InicioAPS dados={resultado} estudo={estudo} paginas={listaPaginas('aps').filter(([r]) => r !== 'inicio')}/>) : <p role="status">Carregando…</p>}</article>;
   const [titulo, Pagina, , , fontes] = entrada;
-  const props = { dados: resultado, filtros, setFiltros, mudar, cruzar, opcoes, estudo, paginas: todasPaginas(tipo) };
-  const paginasMenu = listaPaginas(tipo).filter(([rota]) => rota !== 'inicio').map(([rota, t]) => ({ chave: rota, titulo: t, href: '#/' + tipo + '/' + estudo.id + '/' + rota, atual: rota === pagina }));
+  const abasDaPagina = ABAS_PAGINA[pagina];
+  const aba = abasDaPagina ? (abasDaPagina.some(a => a[0] === abaEscolhida) ? abaEscolhida : abasDaPagina[0][0]) : undefined;
+  const base = '#/' + tipo + '/' + estudo.id + '/';
+  const mudarAba = id => { setAbaEscolhida(id); history.replaceState(null, '', base + pagina + '/' + id); };
+  const props = { dados: resultado, filtros, setFiltros, mudar, cruzar, opcoes, estudo, paginas: todasPaginas(tipo), aba, mudarAba };
+  const paginasMenu = listaPaginas(tipo).filter(([rota]) => rota !== 'inicio').map(([rota, t]) => ABAS_PAGINA[rota]
+    // Página com abas internas: dropdown com uma entrada por aba (na própria página troca a aba sem recarregar).
+    ? { chave: rota, titulo: t, filhos: ABAS_PAGINA[rota].map(([id, rotulo]) => ({ chave: id, titulo: rotulo, href: base + rota + '/' + id, atual: rota === pagina && id === aba, aoClicar: rota === pagina ? () => mudarAba(id) : undefined })) }
+    : { chave: rota, titulo: t, href: base + rota, atual: rota === pagina });
   // MAC: as quatro tabelas de detalhe ficam num dropdown "Detalhe" do menu lateral.
   if (tipo === 'mac') paginasMenu.push({ chave: 'detalhe', titulo: 'Detalhe', filhos: DETALHES_MAC.map(rota => ({ chave: rota, titulo: PAGINAS_MAC[rota][0], href: '#/mac/' + estudo.id + '/' + rota, atual: rota === pagina })) });
   return <article className="bi">

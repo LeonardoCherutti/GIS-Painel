@@ -13,7 +13,7 @@ export const CabecalhoPagina = ({ eyebrow, titulo, subtitulo }) => {
 
 // Menu das páginas do relatório: barra lateral oculta, que desliza ao passar o mouse na borda esquerda da tela e fecha quando o mouse sai dela.
 // O botão do cabeçalho também abre (teclado e telas de toque); Esc ou clique fora fecham.
-// itens: [{ chave, titulo, href, externo, atual, indisponivel, filhos? }]; com `filhos` (mesma forma), o item vira um dropdown que expande os links dentro da barra.
+// itens: [{ chave, titulo, href, externo, atual, indisponivel, filhos? }]; com `filhos` (mesma forma), o item vira um dropdown que expande os links dentro da barra; um filho com `aoClicar` age sem navegar (troca de aba na própria página).
 export function PaginasSidebar({ itens, aria }) {
   const [aberto, setAberto] = useState(false), botao = useRef(null), painel = useRef(null), espera = useRef(0), entrou = useRef(false);
   const abrirComAtraso = () => { clearTimeout(espera.current); espera.current = setTimeout(() => setAberto(true), 70); };
@@ -52,7 +52,7 @@ export function PaginasSidebar({ itens, aria }) {
                   <svg className="bi-sidebar-seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>
                 </button>
                 <div className="bi-sidebar-filhos" id={'bi-sg-' + i.chave} inert={!aberta ? '' : undefined}><div>
-                  {i.filhos.map(f => <a key={f.chave} href={f.href} className={'bi-sidebar-filho' + (f.atual ? ' atual' : '')} aria-current={f.atual ? 'page' : undefined} onClick={() => setAberto(false)}>{f.titulo}</a>)}
+                  {i.filhos.map(f => <a key={f.chave} href={f.href} className={'bi-sidebar-filho' + (f.atual ? ' atual' : '')} aria-current={f.atual ? 'page' : undefined} onClick={ev => { if (f.aoClicar) { ev.preventDefault(); f.aoClicar(); } setAberto(false); }}>{f.titulo}</a>)}
                 </div></div>
               </div>;
             }
