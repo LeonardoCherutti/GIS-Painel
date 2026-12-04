@@ -6,8 +6,10 @@
 // (localStorage não serve: limite de ~5 MB e leitura/gravação síncronas, que travam a página.)
 // Qualquer falha do cache (modo privado, cota cheia, navegador sem suporte) só desliga o cache: os dados vêm da fonte.
 
-// Mudou a forma de converter as linhas (ex.: arrow-numeros.js)? Suba este número para descartar os resultados guardados.
-const VERSAO_FORMATO = 1;
+// Mudou a forma de converter as linhas (ex.: arrow-numeros.js) ou as listas de opções dos filtros (ex.: tiposA/tiposB do Comparativo)? Suba este número para descartar os resultados guardados.
+const VERSAO_FORMATO = 5;
+// Limite de resultados guardados por estudo/município: passando de MAXIMO, saem os mais antigos até restarem ALVO (o IndexedDB não tem limite próprio além da cota do navegador).
+const MAXIMO = 600, ALVO = 450;
 const BANCO = 'gis-painel-cache', LOJA = 'resultados';
 
 const texto = new TextEncoder();
@@ -69,15 +71,25 @@ function operar(modo, acao) {
 export async function abrirResultados(chave, manifesto) {
   const versao = (await sha256(JSON.stringify([VERSAO_FORMATO, (manifesto.arquivos || []).map(a => [a.tabela, a.sha256]).sort()]))).slice(0, 16);
   const prefixo = `${chave}|${versao}|`;
-  // Apaga resultados de versões antigas deste estudo/município (em segundo plano).
-  operar('readwrite', loja => {
+  // Pede armazenamento persistente (o navegador não apaga o cache sozinho sob pouco espaço); se negar, segue como cache comum.
+  try { navigator.storage?.persist?.(); } catch { /* sem suporte */ }
+  // Poda em segundo plano: apaga resultados de versões antigas deste estudo/município e, se passar de MAXIMO, os mais antigos da versão atual.
+  let gravados = 0;
+  const podar = () => operar('readwrite', loja => {
+    const atuais = [];
     const pedido = loja.openCursor(IDBKeyRange.bound(chave + '|', chave + '|￿'));
-    pedido.onsuccess = () => { const c = pedido.result; if (!c) return; if (!String(c.key).startsWith(prefixo)) c.delete(); c.continue(); };
+    pedido.onsuccess = () => {
+      const cursor = pedido.result;
+      if (!cursor) { if (atuais.length > MAXIMO) atuais.sort((a, b) => a.t - b.t).slice(0, atuais.length - ALVO).forEach(x => loja.delete(x.k)); return; }
+      if (!String(cursor.key).startsWith(prefixo)) cursor.delete(); else atuais.push({ k: cursor.key, t: cursor.value?.t ?? 0 });
+      cursor.continue();
+    };
     return null;
   });
+  podar();
   const memoria = new Map();
-  const ler = id => operar('readonly', loja => loja.get(prefixo + id));
-  const gravar = (id, valor) => operar('readwrite', loja => loja.put(valor, prefixo + id));
+  const ler = id => operar('readonly', loja => loja.get(prefixo + id)).then(x => x?.v);
+  const gravar = (id, valor) => { if (++gravados % 100 === 0) setTimeout(podar, 2000); return operar('readwrite', loja => loja.put({ t: Date.now(), v: valor }, prefixo + id)); };
   return {
     ler, gravar,
     // Resultado guardado → devolve na hora; senão calcula(), guarda e devolve. Erro não fica guardado.
@@ -91,8 +103,8 @@ export async function abrirResultados(chave, manifesto) {
         });
         memoria.set(id, promessa);
         promessa.catch(() => memoria.delete(id));
-        // Memória limitada: sai o mais antigo (o IndexedDB continua com ele).
-        if (memoria.size > 400) memoria.delete(memoria.keys().next().value);
+        // Memória limitada (tabelas grandes ocupam muito): sai o mais antigo, o IndexedDB continua com ele.
+        if (memoria.size > 150) memoria.delete(memoria.keys().next().value);
       }
       return memoria.get(id);
     }

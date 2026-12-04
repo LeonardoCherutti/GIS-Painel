@@ -1,3 +1,4 @@
+import { emLista } from './sql.js';
 // Consultas do Monitoramento sobre os 50 Parquets canônicos (sem tabelas agregadas próprias).
 // Fonte da regra: documentação do modelo do monitoramento (03-monitoramento, 06-parquets-por-tela, medidas).
 // Convenções do modelo reproduzidas aqui:
@@ -28,8 +29,9 @@ function onde(fixas, ...pares) {
   const termos = [...fixas], valores = [];
   for (const [expressao, lista, sufixo = ''] of pares) {
     if (!lista?.length) continue;
-    termos.push(`${expressao} IN (${marcas(lista)})${sufixo}`);
-    valores.push(...lista);
+    const l = emLista(lista);
+    termos.push(`${expressao} IN (${l.sql})${sufixo}`);
+    valores.push(...l.valores);
   }
   return { sql: termos.length ? ' WHERE ' + termos.join(' AND ') : '', valores };
 }
@@ -334,7 +336,9 @@ export function consultasReprocessamentos(f) {
     cartoes: q(sql => `SELECT COUNT(DISTINCT r.aih) AS rejeitadas,
       COALESCE(COUNT(DISTINCT r.aih) FILTER (WHERE r.situacao = 'Reprocessada'), 0) AS reprocessadas,
       COALESCE(SUM(r.valor_rejeitado) FILTER (WHERE r.primeira_ocorrencia = 1), 0) AS valor_rejeitado,
-      COALESCE(SUM(r.diferenca) FILTER (WHERE r.primeira_ocorrencia = 1), 0) AS diferenca
+      COALESCE(SUM(r.diferenca) FILTER (WHERE r.primeira_ocorrencia = 1), 0) AS diferenca,
+      COALESCE(SUM(r.diferenca) FILTER (WHERE r.primeira_ocorrencia = 1 AND r.diferenca > 0), 0) AS ganhos,
+      COALESCE(SUM(r.diferenca) FILTER (WHERE r.primeira_ocorrencia = 1 AND r.diferenca < 0), 0) AS perdas
       FROM fato_aih_reprocessamento r${sql}`),
     erros: q(sql => `SELECT r.desc_erro AS erro, COUNT(*) AS quantidade FROM fato_aih_reprocessamento r${sql}
       GROUP BY r.desc_erro ORDER BY quantidade DESC, erro`),
@@ -415,14 +419,14 @@ export function consultasOpcoes() {
   const lista = sql => consulta(sql);
   return {
     meses: lista('SELECT competencia AS id, rotulo AS texto FROM dim_competencia ORDER BY ordem'),
-    unidades: lista('SELECT cnes AS id, rotulo AS texto FROM dim_estabelecimento ORDER BY rotulo'),
+    unidades: lista('SELECT cnes AS id, rotulo AS texto, tipo_unidade_desc AS tipo FROM dim_estabelecimento ORDER BY rotulo'),
     financiamento: lista('SELECT codigo AS id, descricao AS texto FROM dim_financiamento ORDER BY ordem'),
     instrumento: lista('SELECT codigo AS id, descricao AS texto FROM dim_instrumento ORDER BY ordem'),
     especialidade: lista('SELECT codigo AS id, descricao AS texto FROM dim_especialidade_leito ORDER BY descricao'),
     carater: lista('SELECT codigo AS id, descricao AS texto FROM dim_carater ORDER BY ordem'),
     tipoEquipe: lista('SELECT DISTINCT tipo_equipe AS id, tipo_equipe AS texto FROM fato_aps_producao WHERE tipo_equipe IS NOT NULL ORDER BY 1'),
     grupo: lista('SELECT DISTINCT grupo_desc AS id, grupo_desc AS texto FROM dim_procedimento WHERE grupo_desc IS NOT NULL ORDER BY 1'),
-    subgrupo: lista('SELECT DISTINCT subgrupo_desc AS id, subgrupo_desc AS texto FROM dim_procedimento WHERE subgrupo_desc IS NOT NULL ORDER BY 1'),
+    subgrupo: lista('SELECT subgrupo_desc AS id, subgrupo_desc AS texto, MIN(grupo_desc) AS tipo FROM dim_procedimento WHERE subgrupo_desc IS NOT NULL GROUP BY 1 ORDER BY 1'),
     componente: lista('SELECT DISTINCT categoria AS id, categoria AS texto FROM fato_cnes_mudanca WHERE categoria IS NOT NULL ORDER BY 1'),
     severidade: lista('SELECT severidade AS id, severidade AS texto FROM fato_cnes_mudanca GROUP BY severidade ORDER BY MIN(ordem_severidade)'),
     tipoUnidade: lista('SELECT DISTINCT tipo_unidade_desc AS id, tipo_unidade_desc AS texto FROM dim_estabelecimento WHERE tipo_unidade_desc IS NOT NULL ORDER BY 1'),

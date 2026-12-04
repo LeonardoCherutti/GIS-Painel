@@ -54,6 +54,17 @@ const alfa = (cor, a) => {
 // Área das linhas de série única: degradê que some antes de chegar ao eixo.
 // altura: fração do gráfico (do topo da linha para baixo) em que o degradê some. Com várias séries ele é mais curto, para as áreas não se cobrirem.
 const areaGradiente = (cor, altura = .8, opacidade = .32) => ({ color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: alfa(cor, opacidade) }, { offset: altura, color: alfa(cor, 0) }]) });
+// Taxas de evolução (linha de referência em zero): a área acima de zero mantém a cor da série e a abaixo de zero fica vermelha, cada uma esvaecendo a partir do ponto mais distante do zero.
+// O degradê segue a caixa da área (do maior valor ao menor, com o zero dentro); sem valores abaixo de zero fica o degradê comum.
+const areaGradienteZero = (cor, vermelho, valores, opacidade = .32) => {
+  const v = valores.map(Number).filter(Number.isFinite), alto = Math.max(0, ...v), baixo = Math.min(0, ...v);
+  if (baixo >= 0) return areaGradiente(cor);
+  if (alto <= 0) return { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: alfa(vermelho, 0) }, { offset: 1, color: alfa(vermelho, opacidade) }]) };
+  const zero = alto / (alto - baixo);
+  return { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+    { offset: 0, color: alfa(cor, opacidade) }, { offset: zero, color: alfa(cor, 0) },
+    { offset: zero, color: alfa(vermelho, 0) }, { offset: 1, color: alfa(vermelho, opacidade) }]) };
+};
 // Padrão das colunas (o de "Valor aprovado por complexidade"): espessura proporcional ao espaço, cantos de cima arredondados e linhas de grade tracejadas.
 const COLUNA = { barWidth: '56%', barMaxWidth: 64 };
 const gradeTracejada = cores => ({ splitNumber: 4, splitLine: { show: true, lineStyle: { color: cores.divisao, type: 'dashed' } } });
@@ -208,7 +219,7 @@ function opcoes(tipo, itens, unidade, largura, cores, serie) {
     tooltip:{...comum.tooltip,trigger:'axis'},
     xAxis:{...eixo,type:'category',data:cats,axisLabel:{color:texto,hideOverlap:true}},
     yAxis:{...eixo,type:'value',show:false},
-    series:[['Valor do indicador selecionado',cores.media,'valor'],['Meta do indicador selecionado',cores.alerta,'meta']].map(([name,color,key])=>({
+    series:[['Resultado do indicador selecionado',cores.media,'valor'],['Meta do indicador selecionado',cores.alerta,'meta']].map(([name,color,key])=>({
       name,type:'line',smooth:.3,symbol:'circle',symbolSize:7,lineStyle:{width:2.5,color},itemStyle:{color,borderWidth:0},
       connectNulls:false,label:{show:true,position:'top',distance:7,color:texto,fontSize:11,fontWeight:600,formatter:p=>p.value==null?'':breve(p.value,unidade)},
       data:itens.map(x=>({name:x.id||x.nome,value:x[key]}))
@@ -235,13 +246,13 @@ function opcoes(tipo, itens, unidade, largura, cores, serie) {
   if(tipo==='rosca') return {...comum,legend:{bottom:0,left:0,type:'scroll',textStyle:{color:texto}},
     title:{text:breve(itens.reduce((s,x)=>s+(Number(x.valor)||0),0),unidade),subtext:'Total',left:'center',top:'39%',itemGap:2,textStyle:{color:texto,fontSize:20,fontWeight:700,textBorderColor:cores.fundo,textBorderWidth:3},subtextStyle:{color:texto,opacity:.7,fontSize:12,textBorderColor:cores.fundo,textBorderWidth:3}},
     series:[{type:'pie',radius:['38%','64%'],center:['50%','46%'],avoidLabelOverlap:true,
-      label:{color:texto,formatter:p=>breve(p.value,unidade)+' · '+p.percent.toLocaleString('pt-BR')+'%'},data:itens.map(x=>({name:x.nome,value:x.valor}))}]};
+      label:{color:texto,formatter:p=>breve(p.value,unidade)+' · '+p.percent.toLocaleString('pt-BR')+'%'},data:itens.map(x=>({name:x.nome,value:x.valor,...(x.cor?{itemStyle:{color:cores[x.cor]??x.cor}}:{})}))}]};
   if (tipo === 'colunas') return { ...comum, ...colunasPorComplexidade(itens, largura, cores, unidade) };
   const espaco=Math.min(largura*.36,Math.max(96,...cats.map(c=>c.length*5.9)));
   return {...comum,grid:{left:espaco+10,right:largura>600?96:70,top:16,bottom:12},
     xAxis:{...eixo,type:'value',show:false},yAxis:{...eixo,type:'category',inverse:true,data:cats,
       axisLabel:{interval:0,color:texto,width:espaco,overflow:'truncate',fontSize:largura<500?10:12}},
-    series:[{type:'bar',...BARRA,itemStyle:{borderRadius:[0,4,4,0]},label:{...labels,position:'right',fontSize:largura<500?10:12},data:itens.map(x=>({name:x.id||x.nome,value:x.valor}))}]};
+    series:[{type:'bar',...BARRA,itemStyle:{borderRadius:[0,4,4,0]},label:{...labels,position:'right',fontSize:largura<500?10:12},data:itens.map(x=>({name:x.id||x.nome,value:x.valor,...(x.cor?{itemStyle:{color:cores[x.cor]??x.cor,borderRadius:[0,4,4,0]}}:{})}))}]};
 }
 
 function dadosDaMedida(linhas, medida, tipo, limite) {
@@ -293,19 +304,21 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
   // Linha de uma série: degradê inteiro. Várias séries com cfg.area: degradê curto em cada uma.
   const areaUnica = forma === 'linha' && !horizontal && series.length === 1;
   const areaMultipla = area && forma === 'linha' && !horizontal && series.length > 1;
+  // Nome da série única (aparece na dica): "Valor" só para dinheiro; quantidades, taxas e médias têm o próprio nome.
+  const nomePadrao = { moeda: 'Valor', moeda0: 'Valor', moeda2: 'Valor', taxa: 'Variação', taxaPublicada: 'Taxa', dias: 'Média de permanência', dec1: 'Média' }[unidade] || 'Quantidade';
   const lista = series.map((nome, i) => {
     const linha = eixo2.includes(nome) || nomesLinha.includes(nome) || (forma === 'linha' && !horizontal);
-    const cd = cor[nome] ?? paleta[i % paleta.length];
+    const cd = cores[cor[nome]] ?? cor[nome] ?? paleta[i % paleta.length]; // cor[nome]: nome de tom do tema (alerta, atencao, ok) ou cor CSS
     const raio = horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0];
     const espessura = linha ? {} : empilhado || barras.length === 1 ? (horizontal ? BARRA : COLUNA)
       : { barMaxWidth: horizontal ? 30 : 40, barGap: '10%', barCategoryGap: horizontal ? '26%' : '30%' };
     return {
-      name: nome || 'Valor', type: linha ? 'line' : 'bar', yAxisIndex: eixo2.includes(nome) ? 1 : 0,
+      name: nome || nomePadrao, type: linha ? 'line' : 'bar', yAxisIndex: eixo2.includes(nome) ? 1 : 0,
       stack: empilhado && !linha ? 'total' : undefined, smooth: linha ? 0.3 : undefined, smoothMonotone: linha ? 'x' : undefined, symbol: linha ? 'circle' : undefined, symbolSize: linha ? 7 : undefined,
       ...espessura, itemStyle: { color: cd, borderWidth: 0, borderRadius: linha || empilhado ? undefined : raio }, lineStyle: linha ? { width: 2.5, color: cd } : undefined, emphasis: { focus: 'series' },
       // linhaZero: referência tracejada em zero (taxas de evolução, que ficam acima e abaixo de zero).
       markLine: linha && linhaZero ? { silent: true, symbol: 'none', label: { show: false }, lineStyle: { type: 'dashed', width: 1.2, color: cores.texto, opacity: .55 }, data: [{ yAxis: 0 }] } : undefined,
-      areaStyle: linha && areaUnica ? areaGradiente(cd) : linha && areaMultipla ? areaGradiente(cd, .4, .24) : undefined,
+      areaStyle: linha && areaUnica ? (linhaZero ? areaGradienteZero(cd, cores.alerta, cats.map(c => valor.get(c + SEP + nome))) : areaGradiente(cd)) : linha && areaMultipla ? areaGradiente(cd, .4, .24) : undefined,
       label: { show: linha ? rotulos : comRotulo, position: dentro && !linha ? 'inside' : horizontal ? (espelhado ? 'left' : 'right') : 'top', distance: 5, color: dentro && !linha ? '#fff' : texto, fontSize: fonteRotulo, fontWeight: 600,
         formatter: p => segmentos && !p.value ? '' : rotulo(p.data?.real ?? p.value, nome) },
       labelLayout: { hideOverlap: true },
@@ -316,7 +329,9 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
         const apagado = destaque.size > 0 && !destaque.has(String(c));
         const realce = destaque.size === 0 ? {} : linha ? (apagado ? { opacity: .35 } : { borderColor: '#fff', borderWidth: 2 }) : apagado ? { opacity: .3 } : {};
         const ponto = { name: c, value: empilhado === '100' && !eixo2.includes(nome) ? (total(c) ? 100 * v / total(c) : null) : visual(v), real: v,
-          ...(destaque.size ? { itemStyle: realce, symbolSize: linha && !apagado ? 12 : undefined } : {}) };
+          ...(destaque.size ? { itemStyle: realce, symbolSize: linha && !apagado ? 12 : undefined } : {}),
+          // Taxas de evolução: o rótulo de valores negativos vai abaixo do ponto, longe da linha do zero.
+          ...(linha && linhaZero && !horizontal && Number(v) < 0 ? { label: { position: 'bottom' } } : {}) };
         if (!empilhado || linha || topo.get(c) !== nome) return ponto;
         return { ...ponto, itemStyle: { ...realce, borderRadius: raio }, label: somaNoTopo && rotulos ? { show: true, position: horizontal ? (espelhado ? 'left' : 'right') : 'top', distance: 5, color: texto, fontSize: fonteRotulo, fontWeight: 600,
           formatter: () => breve(total(c), unidade) } : undefined };
@@ -339,7 +354,7 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
         if (!lista2.length) return '';
         const cabecalho = lista2[0].name;
         return [cabecalho, ...lista2.map(p => {
-          const real = valor.get(cabecalho + SEP + p.seriesName.replace(/^Valor$/, '')) ?? p.value;
+          const real = valor.get(cabecalho + SEP + (valor.has(cabecalho + SEP + p.seriesName) ? p.seriesName : '')) ?? p.value;
           return p.marker + ' ' + p.seriesName + '   ' + fmt(real, u(p.seriesName)) + (empilhado === '100' ? '  (' + Number(p.value).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%)' : '');
         }), ...(dicas.get(String(cabecalho)) || [])].join('\n');
       } },
@@ -391,7 +406,7 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
       const config = opcoes(tipo, itens, unidade, w, {
         texto: cor('--ink-2'), divisao: cor('--line'), alta: cor('--c-mac'),
         media: cor('--accent'), basica: cor('--c-mon'), neutro: cor('--ink-3'),
-        fundo:cor('--surface'),alerta:cor('--c-alerta'),mon:cor('--c-mon'),ok:cor('--ok')
+        fundo:cor('--surface'),alerta:cor('--c-alerta'),mon:cor('--c-mon'),ok:cor('--ok'),atencao:cor('--ambar')
       }, serie);
       // Com o eixo ajustado à largura, rótulos que se sobrepõem são omitidos (o valor continua na dica).
       if (Array.isArray(config.series)) config.series = config.series.map(s => s.type === 'pie' ? s : { labelLayout: { hideOverlap: true }, ...s });

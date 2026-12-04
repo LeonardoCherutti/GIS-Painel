@@ -1,5 +1,5 @@
 body.bi-aberto main#app{width:100%;max-width:none;padding:0}
-.bi{container-type:inline-size;margin:auto;padding:8px var(--page-gutter) 32px;width:100%;color:var(--ink)}
+.bi{container-type:inline-size;margin:auto;padding:8px var(--page-gutter) 10px;width:100%;color:var(--ink)}
 /* Painéis são superfícies de leitura: não exibem seleção acidental nem cursor de edição. */
 .bi :is(.bi-heading,.bi-box,.bi-chart,.bi-insight,.bi-plot),.bi-plot svg{user-select:none;-webkit-user-select:none;cursor:default}
 .bi :is(input,textarea,select,[contenteditable="true"],table){user-select:text;-webkit-user-select:text;cursor:auto}
@@ -68,32 +68,21 @@ body.bi-aberto main#app{width:100%;max-width:none;padding:0}
 .bi-reprocess-errors,.bi-reprocess-status{min-height:390px;display:flex;flex-direction:column}
 .bi-reprocess-errors>p,.bi-reprocess-status>p{font-size:.82rem;color:var(--ink-2)}
 .bi-reprocess-empty{margin:auto;color:var(--ink-3);font-size:.9rem;text-align:center}
-.bi-reprocess-total{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.25rem}
-.bi-reprocess-total strong{font-size:2rem;font-weight:450;color:var(--ink)}
-.bi-reprocess-total span{font-size:.8rem;color:var(--ink-2)}
 @media(max-width:760px){.bi-reprocess-cards{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:1.5rem}.bi-reprocess-grid{grid-template-columns:1fr}.bi-reprocess-errors,.bi-reprocess-status{min-height:300px}}
 .bi-reprocess-cards{margin-bottom:1rem}
 .bi-reprocess-months{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;margin:.8rem 0 1rem;color:var(--ink-2);font-size:.8rem}
 .bi-reprocess-months strong{font-weight:550;margin-right:.4rem}
 .bi-reprocess-months span{padding:.4rem .65rem;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);font-variant-numeric:tabular-nums}
-.bi-reprocess-total{gap:.8rem;text-align:center}
 .bi-detail-choice{width:min(980px,100%);min-height:min(60vh,680px);margin:1.25rem auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:center;gap:1rem}
 .bi-detail-choice .bi-inicio-tile{min-height:118px;display:grid;align-content:center;justify-items:center;gap:.35rem;padding:1rem;text-align:center;border-radius:16px;background:var(--surface);box-shadow:var(--shadow-h);color:var(--ink)}
 .bi-detail-choice strong{font-size:clamp(1rem,1.5vw,1.4rem)}
 .bi-detail-choice span{font-size:.82rem;color:var(--ink-2);font-weight:400}
-.bi-detail-toolbar{display:flex;align-items:center;justify-content:space-between;gap:.8rem;flex-wrap:wrap;margin:.75rem 0 1rem}
-.bi-detail-tabs{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
-.bi-detail-tabs .btn{min-height:38px;padding:.45rem .8rem;font-size:.83rem}
-.bi-detail-tabs .btn.atual{background:var(--accent);border-color:var(--accent);color:white}
 .bi-detail-panel{min-height:300px}
 .bi-detail-panel>p{font-size:.84rem;color:var(--ink-2);margin:0 0 .9rem}
 .bi-detail-panel h2{margin-bottom:.7rem}
 .bi-detail-table table{min-width:1120px;font-size:.8rem}
 .bi-detail-table th,.bi-detail-table td{text-align:left;padding:.48rem .55rem;white-space:nowrap}
-@media(max-width:700px){.bi-detail-choice{grid-template-columns:1fr;min-height:auto;margin:1rem auto}.bi-detail-choice .bi-inicio-tile{min-height:86px}.bi-detail-toolbar{align-items:flex-start}.bi-detail-tabs{width:100%}.bi-detail-tabs .btn{flex:1}}
-.bi-page-grid-button{display:grid;place-items:center;width:42px;height:42px;padding:.55rem;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--accent);transition:background 180ms ease,border-color 180ms ease,transform 180ms ease}
-.bi-page-grid-button:hover{background:var(--accent-soft);border-color:var(--accent);transform:translateY(-1px)}
-.bi-page-grid-button svg{display:block;width:21px;height:21px;fill:currentColor}
+@media(max-width:700px){.bi-detail-choice{grid-template-columns:1fr;min-height:auto;margin:1rem auto}.bi-detail-choice .bi-inicio-tile{min-height:86px}}
 .bi-page-backdrop{position:fixed;z-index:1000;inset:0;display:grid;place-items:center;padding:1rem;background:rgb(14 25 30 / 52%);animation:bi-modal-fade 160ms ease-out}
 .bi-page-modal{width:min(640px,100%);max-height:min(560px,calc(100dvh - 2rem));overflow:auto;padding:1.1rem;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow-h);animation:bi-modal-rise 200ms ease-out;will-change:transform,opacity;contain:layout paint}
 .bi-page-modal-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin:0 0 .85rem;padding:.1rem .15rem}
@@ -114,20 +103,20 @@ body.bi-aberto main#app{width:100%;max-width:none;padding:0}
 .bi-chart-head p{font-size:.9rem}
 .bi-actions button{font-size:.85rem;color:var(--accent);padding:.25rem .35rem}
 .bi-full{grid-column:1/-1}
-.bi-line{height:max(285px,17.5cqw)}
-.bi-deep{height:max(420px,32.34cqw)}
-.bi-middle{height:max(345px,29.68cqw)}
-.bi-complex{height:max(360px,21cqw)}
-.bi-last{height:max(620px,34cqw)}
-.bi-regional-series{height:max(350px,24cqw)}
-.bi-regional-ranking{height:max(460px,28cqw)}
-.bi-regional-saldo{height:max(320px,19cqw)}
-.bi-finance-line{height:max(340px,19cqw)}
-.bi-finance-small{height:max(365px,23cqw)}
-.bi-aps-full{height:max(345px,18.5cqw)}
-.bi-aps-pair{height:max(380px,24cqw)}
-.bi-aps-proc-pair{height:max(430px,27cqw)}
-.bi-aps-proc-full{height:max(375px,23cqw)}
+.bi-line{height:calc(max(285px,17.5cqw) + var(--extra-h,0px))}
+.bi-deep{height:calc(max(420px,32.34cqw) + var(--extra-h,0px))}
+.bi-middle{height:calc(max(345px,29.68cqw) + var(--extra-h,0px))}
+.bi-complex{height:calc(max(360px,21cqw) + var(--extra-h,0px))}
+.bi-last{height:calc(max(620px,34cqw) + var(--extra-h,0px))}
+.bi-regional-series{height:calc(max(350px,24cqw) + var(--extra-h,0px))}
+.bi-regional-ranking{height:calc(max(460px,28cqw) + var(--extra-h,0px))}
+.bi-regional-saldo{height:calc(max(320px,19cqw) + var(--extra-h,0px))}
+.bi-finance-line{height:calc(max(340px,19cqw) + var(--extra-h,0px))}
+.bi-finance-small{height:calc(max(365px,23cqw) + var(--extra-h,0px))}
+.bi-aps-full{height:calc(max(345px,18.5cqw) + var(--extra-h,0px))}
+.bi-aps-pair{height:calc(max(380px,24cqw) + var(--extra-h,0px))}
+.bi-aps-proc-pair{height:calc(max(430px,27cqw) + var(--extra-h,0px))}
+.bi-aps-proc-full{height:calc(max(375px,23cqw) + var(--extra-h,0px))}
 .bi-chart-filter{display:grid;gap:.2rem;min-width:190px;color:var(--ink-2);font-size:.75rem}
 .bi-chart-filter select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:.4rem}
 .bi-comparativo{min-height:420px}.bi-comparativo>p{font-size:.85rem}
@@ -145,7 +134,7 @@ body.bi-aberto main#app{width:100%;max-width:none;padding:0}
 .bi-plot-scroll>.bi-plot{height:100%}
 .bi-actions button{white-space:nowrap}
 .bi-empty{margin:auto}
-.bi .bi-credit{font-size:.8rem;text-align:center;margin:1.5rem 0 .25rem}
+.bi .bi-credit{font-size:.8rem;text-align:center;margin:.5rem 0 0}
 .bi-inicio{min-height:calc(100vh - 132px);display:flex;flex-direction:column;padding:clamp(1rem,3.2vw,3rem) clamp(.25rem,2vw,1.5rem) .25rem}
 .bi-inicio-head{text-align:center;margin:0 auto clamp(2rem,6vh,4.5rem);max-width:100%}
 .bi-inicio-head h1{font-size:clamp(2.1rem,4.3vw,3.4rem);font-weight:450;letter-spacing:-.045em;margin:.25rem 0 .6rem}
@@ -216,15 +205,12 @@ body.bi-aberto main#app{width:100%;max-width:none;padding:0}
 
 /* Estudos APS e MAC */
 .bi-g-curto{height:max(300px,18cqw)}
-.bi-g-medio{height:max(360px,22cqw)}
-.bi-g-alto{height:max(480px,30cqw)}
-.bi-g-topo{height:max(560px,36cqw)}
+.bi-g-medio{height:calc(max(360px,22cqw) + var(--extra-h,0px))}
+.bi-g-alto{height:calc(max(480px,30cqw) + var(--extra-h,0px))}
+.bi-g-topo{height:calc(max(560px,36cqw) + var(--extra-h,0px))}
 .bi-meio{grid-column:span 1}
 .bi-cards-auto{grid-template-columns:repeat(auto-fit,minmax(11.5rem,1fr))}
 .bi-cards-auto strong{font-size:clamp(1.15rem,1.7vw,1.9rem);overflow-wrap:anywhere}
-.bi-abas{display:flex;flex-wrap:wrap;gap:.45rem;margin:.2rem 0 1rem}
-.bi-abas .btn{font-size:.82rem;padding:.45rem .8rem}
-.bi-abas .btn.atual{background:var(--accent);color:#fff;border-color:var(--accent)}
 .bi-nota{color:var(--ink-2);font-size:.82rem;margin:.2rem 0 1rem}
 .bi-periodo{margin:1rem 0 0;color:var(--ink-2);font-size:.8rem}
 .bi-arvore{margin-bottom:1rem}
@@ -260,6 +246,10 @@ button.bi-decomp-no:focus-visible{outline:2px solid var(--accent);outline-offset
 /* Cabeçalho: filtro e filtros aplicados ficam à esquerda do botão de páginas. */
 .bi-acoes-pagina{display:flex;justify-content:flex-end;gap:.5rem;margin:0 0 1rem}
 .bi-acoes-pagina .btn{font-size:.84rem;padding:.45rem .85rem;text-decoration:none}
+/* Produção ambulatorial: "Ver anual/mensal" e os anos à esquerda da linha; "Ignorar BPA consolidado" à direita. */
+.bi-acoes-periodo{justify-content:flex-start;align-items:center;flex-wrap:wrap}
+.bi-acoes-periodo .bi-check{margin-left:auto}
+.bi-acoes-pagina .btn.bi-ver-periodo{padding:.65rem 1.15rem;font-size:.95rem}
 
 /* Cartões: valor em cima e título embaixo, centralizados (padrão Power BI). */
 .bi-cards .bi-box{align-items:center;justify-content:center;text-align:center;gap:.3rem;border-top:1px solid var(--line);background:color-mix(in srgb,var(--accent) 6%,var(--surface));border-radius:14px;min-height:96px}
@@ -302,13 +292,10 @@ button.bi-decomp-no:focus-visible{outline:2px solid var(--accent);outline-offset
 .bi-comparativo-rotulo span{font-size:.75rem;color:var(--ink-2)}
 .bi-comparativo-rotulo strong{font-size:1.05rem}
 .bi-comparativo-lado.lado-a .bi-comparativo-rotulo{border-top-color:#3a9d5d;text-align:right}
-.bi-comparativo-lado.lado-a .bi-filtro-botoes{justify-content:flex-end}
+.bi-comparativo-lado .bi-filtro-botoes,.bi-comparativo-lado .bi-anos{justify-content:center}
 .bi-comparativo-lado .bi-filtro-rotulo{min-width:0}
-.bi-abas-rodape{margin-top:1.2rem}
 @media(max-width:900px){.bi-comparar{grid-template-columns:1fr}}
 
-.bi-seletor{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
-.bi-seletor select{font:inherit;font-size:.82rem;padding:.42rem .6rem;max-width:min(36rem,100%);border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
 
 .bi-grupo-cartoes{margin-bottom:1.2rem}
 .bi-grupo-cartoes h2{font-size:.82rem;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2);margin:.2rem 0 .5rem}
@@ -371,11 +358,9 @@ html{scrollbar-gutter:stable}
 .bi .btn.atual:hover,.bi-anos .btn.atual:hover{color:#fff;filter:brightness(1.07)}
 .bi-select summary:hover{border-color:var(--accent)}
 .bi-opcoes label:hover{background:var(--surface-2);border-radius:6px;cursor:pointer}
-.bi-abas .btn,.bi-detail-tabs .btn{border-radius:7px}
-.bi-abrir-filtros,.bi-page-grid-button{width:36px;height:36px;padding:0;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink-2)}
-.bi-abrir-filtros:hover,.bi-page-grid-button:hover{border-color:var(--accent);color:var(--accent);background:var(--surface);transform:none}
-.bi-abrir-filtros svg,.bi-page-grid-button svg{width:17px;height:17px}
-.bi-page-grid-button svg{fill:currentColor}
+.bi-abrir-filtros{width:36px;height:36px;padding:0;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink-2)}
+.bi-abrir-filtros:hover{border-color:var(--accent);color:var(--accent);background:var(--surface);transform:none}
+.bi-abrir-filtros svg{width:17px;height:17px}
 .bi-abrir-filtros svg{stroke:currentColor}
 .bi-controles{justify-content:flex-end;margin:.6rem 0}
 .bi-controles .bi-filtros{position:fixed;top:72px;right:var(--page-gutter,24px);max-height:calc(100vh - 92px);overflow:auto}
@@ -431,7 +416,7 @@ body.bi-aberto #rodape{display:none}
 .bi-tav-acoes{display:flex;gap:.4rem;flex-wrap:wrap}
 .bi-tav-acoes .btn{min-height:32px;padding:.25rem .65rem;font-size:.78rem}
 .bi-tav-acoes .btn:disabled{opacity:.45;cursor:default}
-.bi-tav-scroll{max-height:min(70vh,720px);border:1px solid var(--line);border-radius:10px}
+.bi-tav-scroll{max-height:calc(min(70vh,720px) + var(--extra-h,0px));border:1px solid var(--line);border-radius:10px}
 .bi .bi-tav table{font-size:.8rem;border-collapse:separate;border-spacing:0;min-width:0;width:auto}
 .bi .bi-tav th,.bi .bi-tav td{text-align:left;padding:.42rem .55rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid var(--line)}
 .bi .bi-tav th.bi-tav-num,.bi .bi-tav td.bi-tav-num{text-align:right}
@@ -458,7 +443,6 @@ body.bi-aberto #rodape{display:none}
 .bi-tav-fim{height:1px}
 
 /* Barra lateral de navegação: oculta, abre ao passar o mouse na borda esquerda (painel-ui.jsx). Referência: "design reference.mp4". */
-.bi-sidebar-borda{position:fixed;z-index:900;top:0;bottom:0;left:0;width:14px}
 .bi-sidebar{position:fixed;z-index:1001;top:12px;bottom:12px;left:12px;width:min(300px,calc(100vw - 24px));display:flex;flex-direction:column;gap:.6rem;padding:1rem .8rem .8rem;overflow:hidden;
   background:color-mix(in srgb,var(--surface) 84%,var(--accent) 7%);backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);
   border:1px solid color-mix(in srgb,var(--line) 70%,var(--accent) 30%);border-radius:22px;box-shadow:0 18px 50px rgb(20 30 60 / 22%);
@@ -512,3 +496,162 @@ body.bi-aberto #rodape{display:none}
 .bi-inicio-detalhe a::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent);opacity:.7}
 .bi-inicio-detalhe a:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
 .bi-inicio-detalhe a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Navbar padrão das telas (navbar.jsx): na linha do título, à direita. Faixa cinza que se dissolve da direita para a esquerda, terminando antes das letras do título;
+   rótulos cinza-claro; o item atual fica na cor de destaque, com um domo de luz que nasce na borda inferior da barra e é mais intenso ali. */
+.bi-heading>div:first-child{flex:1 1 auto;min-width:0;max-width:100%}
+.bi-heading h1{width:fit-content;max-width:100%}
+.bi-heading{position:relative}
+/* Telas largas: o navbar ocupa a largura toda da linha do título e os botões ficam centralizados na tela; o cinza some antes de chegar ao título. */
+.bi-heading-nav{position:absolute;inset:0 calc(-1 * var(--page-gutter,24px));display:flex;justify-content:center;align-items:center;pointer-events:none}
+.bi-heading-nav>*{pointer-events:auto}
+.bi-heading-nav:empty{display:none}
+.bi-navbar{position:relative;display:flex;align-items:stretch;justify-content:center;gap:clamp(.6rem,1.5vw,1.2rem);min-height:58px;width:100%;margin:0;padding:0 clamp(1rem,2vw,1.6rem);overflow:hidden;
+  background:linear-gradient(to left,color-mix(in srgb,var(--ink) 3%,transparent) 0%,color-mix(in srgb,var(--ink) 1.5%,transparent) 40%,transparent 72%)}
+.bi-navbar-in{display:flex;align-items:stretch;justify-content:center;gap:inherit;flex:none;max-width:100%;min-width:0}
+.bi-navbar ul{display:flex;align-items:stretch;justify-content:center;gap:clamp(1rem,2.2vw,2rem);flex-wrap:wrap;margin:0;padding:0;list-style:none;min-width:0}
+.bi-navbar li{display:flex}
+.bi-navbar a,.bi-navbar button{position:relative;display:flex;align-items:center;padding:0 .35rem;border:0;background:none;color:color-mix(in srgb,var(--ink-2) 78%,var(--surface));font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;font-weight:400;letter-spacing:normal;text-decoration:none;white-space:nowrap;cursor:pointer;transition:color 180ms ease}
+.bi-navbar a:hover,.bi-navbar button:hover{color:var(--ink)}
+.bi-navbar a.atual,.bi-navbar button.atual{color:var(--accent);font-weight:600}
+.bi-navbar a.atual::after,.bi-navbar button.atual::after{content:"";position:absolute;left:-14%;right:-14%;bottom:0;height:18px;pointer-events:none;
+  background:radial-gradient(ellipse 50% 100% at 50% 100%,color-mix(in srgb,var(--accent) 30%,transparent) 0%,color-mix(in srgb,var(--accent) 15%,transparent) 42%,transparent 100%);
+  border-bottom:2px solid color-mix(in srgb,var(--accent) 60%,transparent);
+  -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 30%,#000 70%,transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 30%,#000 70%,transparent 100%)}
+/* Hover: o mesmo domo do item atual, mais leve e sem a borda intensa */
+.bi-navbar a::after,.bi-navbar button::after{content:"";position:absolute;left:-14%;right:-14%;bottom:0;height:18px;pointer-events:none;opacity:0;transition:opacity 220ms ease;
+  background:radial-gradient(ellipse 50% 100% at 50% 100%,color-mix(in srgb,var(--accent) 16%,transparent) 0%,color-mix(in srgb,var(--accent) 7%,transparent) 42%,transparent 100%);
+  -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 30%,#000 70%,transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 30%,#000 70%,transparent 100%)}
+.bi-navbar a:hover::after,.bi-navbar button:hover::after{opacity:1}
+.bi-navbar a.atual::after,.bi-navbar button.atual::after{opacity:1}
+.bi-navbar a:focus-visible,.bi-navbar button:focus-visible{outline:2px solid var(--accent);outline-offset:-4px;border-radius:6px}
+.bi-navbar-voltar{font-weight:600!important;color:var(--ink-2)!important}
+.bi-navbar-sep{width:1px;align-self:center;height:22px;background:var(--line)}
+@media(max-width:1180px){
+  .bi-heading-nav{position:static;flex:1 1 100%;margin-right:calc(-1 * var(--page-gutter,24px))}
+  .bi-navbar{background:linear-gradient(to left,color-mix(in srgb,var(--ink) 3%,transparent) 0%,color-mix(in srgb,var(--ink) 1.5%,transparent) 55%,transparent 100%)}
+}
+@media(max-width:700px){
+  .bi-heading-nav{flex-basis:100%}
+  .bi-navbar{max-width:none;min-height:50px;padding-left:.8rem;justify-content:flex-start;overflow-x:auto;scrollbar-width:none}
+  .bi-navbar::-webkit-scrollbar{display:none}
+  .bi-navbar ul{flex-wrap:nowrap;justify-content:flex-start}
+}
+
+/* Filtros: a lista de opções abre por cima (posição absoluta), sem alterar a altura do painel; com campo de busca */
+.bi-controles .bi-filtros{overflow:visible;max-height:none}
+.bi-campo .bi-select{position:relative}
+.bi-campo .bi-opcoes{position:absolute;top:calc(100% + 3px);left:0;right:0;width:auto;margin:0;z-index:30;box-shadow:var(--shadow-h);border-radius:8px}
+.bi-opcoes{display:flex;flex-direction:column;overflow:hidden;padding:.4rem;gap:.35rem}
+.bi-opcoes-lista{overflow:auto;min-height:0;max-height:220px}
+.bi-campo .bi-opcoes-lista{max-height:180px}
+.bi .bi-opcoes-busca{width:100%;box-sizing:border-box;padding:.4rem .6rem;border-radius:6px;font-size:.82rem}
+.bi-opcoes-vazio{margin:0;padding:.5rem;font-size:.8rem;color:var(--ink-2)}
+
+/* Comparativo: cartão de cada lado com o filtro composto (cartao-estabelecimento.jsx) e caixas que se fundem ao seletor anual */
+.bi-comparativo-lado{gap:.45rem}
+.bi-comparativo-lado .bi-comparativo-rotulo{position:relative;border-bottom:0;border-radius:var(--radius) var(--radius) 0 0;background:linear-gradient(to bottom,var(--surface) calc(100% - 22px),transparent 100%)}
+.bi-comparativo-lado .bi-filtro-botoes+*{border-top:0;border-radius:0 0 var(--radius) var(--radius);background:linear-gradient(to bottom,transparent 0,var(--surface) 22px)}
+.bi-cmp-rotulos{display:flex;gap:.45rem;flex-wrap:wrap;font-size:.75rem;color:var(--ink-2)}
+.bi-lado-a .bi-cmp-rotulos{justify-content:flex-end}
+.bi-lado-a{padding-left:3.4rem!important}.bi-lado-b{padding-right:3.4rem!important}
+.bi-comparativo-rotulo strong{font-size:.98rem;line-height:1.3;overflow-wrap:anywhere}
+.bi-cmp-filtro{position:absolute;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink-2);transition:background 160ms ease,border-color 160ms ease,color 160ms ease}
+.bi-lado-a .bi-cmp-filtro{left:.7rem}.bi-lado-b .bi-cmp-filtro{right:.7rem}
+.bi-cmp-filtro:hover,.bi-cmp-filtro[aria-expanded=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.bi-cmp-filtro.ativo{color:var(--accent);border-color:var(--accent)}
+.bi-cmp-dropdown{position:absolute;z-index:40;top:0;left:0;right:0;display:flex;flex-direction:column;gap:.5rem;padding:.7rem;background:var(--surface);border:1px solid var(--accent);border-radius:var(--radius);box-shadow:var(--shadow-h);text-align:left;animation:bi-modal-fade 140ms ease-out}
+.bi-cmp-dropdown-topo{display:flex;align-items:center;justify-content:flex-end;font-size:.75rem;color:var(--ink-2)}
+.bi-cmp-dropdown-topo button{font-size:1.35rem;line-height:1;color:var(--ink-2);padding:0 .2rem}
+.bi-est-lista{max-height:min(340px,50vh);overflow:auto;display:flex;flex-direction:column;gap:.1rem}
+.bi-est-tipo-linha{display:flex;align-items:center;gap:.15rem}
+.bi-est-seta{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:6px;color:var(--ink-2)}
+.bi-est-seta svg{width:16px;height:16px;fill:currentColor;transition:transform 200ms ease}
+.bi-est-seta.aberta svg{transform:rotate(90deg)}
+.bi-est-seta:hover{background:var(--surface-2)}
+.bi-est-tipo-rotulo{flex:1;min-width:0;display:flex;align-items:center;gap:.55rem;padding:.35rem .4rem;border-radius:6px;font-size:.83rem;font-weight:600;cursor:pointer}
+.bi-est-tipo-rotulo:hover,.bi-est-filhos label:hover{background:var(--surface-2)}
+.bi-est-nome{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bi-est-conta{flex:none;font-size:.72rem;font-weight:500;color:var(--ink-2)}
+.bi-est-filhos{margin:0 0 .25rem 1.65rem;padding-left:.5rem;border-left:2px solid var(--line);display:flex;flex-direction:column}
+.bi-est-filhos label{display:flex;align-items:center;gap:.55rem;padding:.3rem .4rem;border-radius:6px;font-size:.82rem;cursor:pointer}
+.bi-est-filhos label span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bi-cmp-dropdown input[type=checkbox]{accent-color:var(--accent);flex:none;margin:0}
+.bi-est-rodape{display:flex;justify-content:flex-end}
+.bi-est-rodape button{font-size:.78rem;font-weight:600;color:var(--accent);padding:.25rem .5rem;border-radius:6px}
+.bi-est-rodape button:disabled{opacity:.4;cursor:default}
+@media(max-width:700px){.bi-lado-a{padding-left:3.2rem!important}.bi-lado-b{padding-right:3.2rem!important}.bi-lado-a .bi-cmp-rotulos{justify-content:flex-end}}
+
+/* Comparativo: gráficos com a altura do que sobra na janela (cabeçalho, cartões, anos e rodapé descontados), para a tela não precisar de rolagem */
+.bi-comparar .bi-filtro-botoes+*{max-height:calc(clamp(280px,calc(100dvh - 440px),640px) + var(--extra-h,0px));overflow:auto}
+.bi-comparar .bi-filtro-botoes+.bi-g-topo,.bi-comparar .bi-filtro-botoes+.bi-g-medio{height:calc(clamp(280px,calc(100dvh - 440px),640px) + var(--extra-h,0px))}
+
+/* Conteúdo da página: respiro entre o cabeçalho (com o navbar) e o primeiro bloco */
+.bi-conteudo{padding-top:1rem}
+
+
+/* Seletor anual no cabeçalho do gráfico: mantém o visual dos botões de ano (o estilo genérico das ações do gráfico usa texto em destaque) */
+.bi-actions .bi-anos .btn{font-size:.82rem;padding:.42rem .8rem;color:var(--ink)}
+.bi-actions .bi-anos .btn.atual{color:#fff}
+
+/* Painéis de filtro maiores: modal mais largo, listas mais altas e opções em uma linha só (truncadas, com o nome completo na dica) */
+.bi-filtros,.bi-controles .bi-filtros{width:min(720px,calc(100vw - 32px))}
+.bi-opcoes-lista{max-height:min(380px,52vh)}
+.bi-campo .bi-opcoes-lista{max-height:min(360px,48vh)}
+.bi-est-lista{max-height:min(360px,50vh)}
+.bi .bi-opcoes label{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bi .bi-opcoes label input{display:inline-block;vertical-align:middle;margin:0 .6rem 0 0}
+.bi-campo .bi-select summary{min-width:0}
+.bi-campo .bi-select summary>*,.bi-est-botao>span{min-width:0}
+.bi-est-seletor{position:relative}
+.bi-est-botao{width:100%;display:flex;justify-content:space-between;align-items:center;gap:.5rem;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:.45rem .65rem;font:inherit;font-size:.83rem;color:var(--ink)}
+.bi-est-botao>span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bi-est-botao::after{content:'⌄';flex:none;font-size:1.1rem;line-height:.7;color:var(--ink-2)}
+.bi-est-botao:hover,.bi-est-botao[aria-expanded=true]{border-color:var(--accent)}
+.bi-est-painel{position:absolute;z-index:30;top:calc(100% + 3px);left:0;right:0;display:flex;flex-direction:column;gap:.35rem;padding:.4rem;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow-h)}
+.bi-est-tipo-rotulo{min-width:0}
+.bi-est-filhos label{min-width:0}
+.bi-detail-filtros .bi-est-seletor{width:min(420px,100%)}
+
+/* Dropdown dos filtros: quem limita a altura é a lista (e não o contêiner), para a lista aberta ficar alta */
+.bi-campo .bi-opcoes,.bi-opcoes{max-height:none}
+
+/* Filtros aplicados na linha do município (à direita do "Atualizado em"): uma linha só, fonte menor; sem espaço, viram um contador */
+.bi-sub-linha{display:flex;align-items:center;gap:1rem;min-width:0}
+.bi-sub-linha .bi-subtitulo{flex:none;margin-bottom:0}
+.bi-heading-filtros{flex:1;min-width:0;display:flex}
+.bi-chips-linha{position:relative;flex:1;min-width:0;overflow:hidden;height:24px;display:flex;align-items:center}
+.bi-chips-linha .bi-chips{margin:0;flex-wrap:nowrap;gap:.35rem;white-space:nowrap}
+.bi-chips-linha .bi-chips button{padding:.12rem .5rem;font-size:.72rem;line-height:1.25;border-radius:7px;flex:none}
+.bi-chips-linha .bi-chips .bi-limpar{padding:.12rem .5rem}
+.bi-chips-linha .bi-chips-medida{position:absolute;left:0;top:0;width:max-content;visibility:hidden;pointer-events:none}
+.bi-contador{font-weight:650;color:var(--accent)}
+@media(max-width:700px){.bi-sub-linha{flex-wrap:wrap;gap:.35rem}.bi-heading-filtros{flex-basis:100%}}
+
+/* Especialidades do CNES: colunas lado a lado (rola na horizontal); cada item com contador de estabelecimentos e botão de filtro */
+.bi-esp-lista{display:grid;grid-auto-flow:column;grid-template-rows:repeat(var(--linhas,10),44px);grid-auto-columns:minmax(380px,1fr);column-gap:1.4rem;align-content:start;
+  height:clamp(260px,calc(100dvh - 380px),900px);overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+.bi-esp-item{display:flex;align-items:center;gap:.6rem;min-width:0;padding:0 .3rem;border-bottom:1px solid var(--line);font-size:.86rem}
+.bi-esp-nome{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bi-esp-conta{flex:none;min-width:2rem;padding:.1rem .5rem;border-radius:999px;background:var(--surface-2);font-size:.75rem;font-weight:650;text-align:center;color:var(--ink-2)}
+.bi-esp-item button{flex:none;display:grid;place-items:center;width:28px;height:28px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink-2);transition:background 160ms ease,color 160ms ease,border-color 160ms ease}
+.bi-esp-item button:hover{border-color:var(--accent);color:var(--accent)}
+.bi-esp-item.ativa{background:var(--accent-soft);border-radius:8px}
+.bi-esp-item.ativa button{background:var(--accent);border-color:var(--accent);color:#fff}
+.bi-esp-item.ativa button:hover,.bi-esp-item.ativa button:focus-visible{background:color-mix(in srgb,var(--accent) 80%,#000);border-color:color-mix(in srgb,var(--accent) 80%,#000);color:#fff}
+
+/* Ver mensal / Ver anual: botões com a mesma largura; os botões de ano deslizam para fora do botão (e voltam para dentro dele) ao alternar */
+.bi-ver-periodo,.bi-acoes-pagina .btn.bi-ver-periodo{box-sizing:border-box;width:8.6rem;min-width:8.6rem;padding-left:.5rem;padding-right:.5rem;justify-content:center;text-align:center}
+.bi-anos-slide{flex-wrap:nowrap;overflow:hidden;max-width:0;opacity:0;visibility:hidden;
+  transition:max-width 460ms cubic-bezier(.22,1,.36,1),opacity 280ms ease,visibility 0s linear 460ms}
+.bi-anos-slide .btn{flex:none;transform:translateX(-1.6rem);transition:transform 460ms cubic-bezier(.22,1,.36,1)}
+.bi-anos-slide.aberto{max-width:100%;opacity:1;visibility:visible;transition-delay:0s}
+.bi-anos-slide.aberto .btn{transform:none}
+.bi-anos-esq{justify-content:flex-end}
+.bi-anos-esq .btn{transform:translateX(1.6rem)}
+@media(prefers-reduced-motion:reduce){.bi-anos-slide,.bi-anos-slide .btn{transition:none}}
+
+.bi-reprocess-cards.bi-reprocess-tres{grid-template-columns:repeat(6,minmax(0,1fr));gap:.8rem}
+.bi-reprocess-cards.bi-reprocess-tres .bi-box strong{font-size:clamp(1.15rem,1.6vw,1.7rem)}
+@media(max-width:1100px){.bi-reprocess-cards.bi-reprocess-tres{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.bi-reprocess-cards.bi-reprocess-tres{grid-template-columns:repeat(2,minmax(0,1fr))}}

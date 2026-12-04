@@ -33,7 +33,7 @@ function larguraIdeal(c, linhas, m, maximo) {
   return Math.round(Math.min(Math.max(w, maior + 26, LARGURA_MIN), maximo));
 }
 
-export function TabelaAvancada({ colunas: especificacao, linhas, vazio = 'Sem registros para os filtros selecionados.', classe = '', passo = 100, classeCelula, dicaCelula, topo, nome = 'tabela' }) {
+export function TabelaAvancada({ colunas: especificacao, linhas, vazio = 'Sem registros para os filtros selecionados.', classe = '', passo = 100, classeCelula, dicaCelula, topo, nome = 'tabela', ajustarAltura = false }) {
   // As colunas costumam chegar como array novo a cada render: a identidade só muda se campo, título ou opções mudarem.
   const idEspecificacao = especificacao.map(c => c[0] + '~' + c[1] + '~' + JSON.stringify(c[3] ?? '')).join('|');
   const cols = useMemo(() => especificacao.map(([campo, titulo, formato, op]) => {
@@ -98,6 +98,24 @@ export function TabelaAvancada({ colunas: especificacao, linhas, vazio = 'Sem re
   };
 
   const filtrosAtivos = cols.filter(c => (filtros[c.campo] || '').trim()).length;
+  // ajustarAltura: a área de rolagem ocupa a altura que sobra na janela (do topo da tabela até o rodapé da página), para a página não rolar.
+  // Reajusta quando a janela muda, quando os cartões acima mudam de altura e quando o filtro altera a quantidade de linhas.
+  useLayoutEffect(() => {
+    const el = rolagemRef.current;
+    if (!ajustarAltura || !el) return;
+    const art = el.closest('article') || document.body;
+    const encaixar = () => {
+      const topo = el.getBoundingClientRect().top + window.scrollY;
+      const abaixo = art.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom;
+      el.style.maxHeight = Math.max(220, Math.floor(window.innerHeight - topo - abaixo - 4)) + 'px';
+    };
+    encaixar();
+    window.addEventListener('resize', encaixar);
+    const acima = el.closest('.bi-tav'), obs = new ResizeObserver(encaixar);
+    [...(acima?.children || [])].filter(c => c !== el).forEach(c => obs.observe(c));
+    return () => { window.removeEventListener('resize', encaixar); obs.disconnect(); el.style.maxHeight = ''; };
+  }, [ajustarAltura, filtradas.length, total, filtrosAtivos]);
+
   if (!total) return <div className="bi-panel-empty">{vazio}</div>;
 
   const largura = cols.reduce((s, c) => s + (larguras[c.campo] || LARGURA_MIN), 0);
@@ -116,7 +134,7 @@ export function TabelaAvancada({ colunas: especificacao, linhas, vazio = 'Sem re
         <button type="button" className="btn" onClick={ajustarTodas} title="Ajusta a largura de todas as colunas ao conteúdo">Ajustar colunas</button>
       </div>
     </div>
-    <div ref={rolagemRef} className="bi-table-scroll bi-tav-scroll" style={cabe ? { overflowX: 'hidden' } : undefined}>
+    <div ref={rolagemRef} className={'bi-table-scroll bi-tav-scroll' + (ajustarAltura ? ' bi-tav-ajusta' : '')} style={cabe ? { overflowX: 'hidden' } : undefined}>
       <table ref={tabelaRef} style={{ width: cabe ? '100%' : largura, minWidth: '100%', tableLayout: 'fixed' }} aria-label={nome}>
         <colgroup>{cols.map(c => <col key={c.campo} style={{ width: larguras[c.campo] || LARGURA_MIN }}/>)}</colgroup>
         <thead><tr>{cols.map(c => {

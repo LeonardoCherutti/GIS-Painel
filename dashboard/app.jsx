@@ -13,6 +13,7 @@ import { Ambulatorial, Hospitalar, Regional, Financeiro } from './paginas-mac.js
 import { APS, ProcedimentosAPS } from './paginas-aps.jsx';
 import { mes, alternar } from './ui.jsx';
 import { CabecalhoPagina, FiltrosPainel } from './painel-ui.jsx';
+import { useAlturaLivre } from './altura-livre.js';
 import { PainelEstudo } from './estudo.jsx';
 import { TabelaAvancada } from './tabela-avancada.jsx';
 import './style.css';
@@ -24,9 +25,9 @@ const filtrosPagina = {
   ambulatorial: [['meses','Mês'],['unidades','Estabelecimento'],['financiamento','Financiamento'],['instrumento','Instrumento de registro']],
   hospitalar: [['meses','Mês'],['unidades','Estabelecimento'],['especialidade','Especialidade do leito'],['carater','Caráter']],
   aps: [['meses','Mês'],['tipoEquipe','Tipo de equipe']],
-  aps_procedimentos: [['meses','Mês'],['grupo','Grupo de procedimentos'],['subgrupo','Subgrupo de procedimentos']],
+  aps_procedimentos: [['meses','Mês'],['subgrupo','Grupo e subgrupo de procedimentos','arvore']],
   cnes: [['meses','Mês'],['unidades','Estabelecimento'],['componente','Componente da mudança'],['severidade','Severidade']],
-  reprocessamentos: [['unidades','Estabelecimento'],['tipoUnidade','Tipo de unidade']],
+  reprocessamentos: [['mesAlta','Mês da alta'],['unidades','Estabelecimento'],['tipoUnidade','Tipo de unidade']],
   inicio: [], detalhe_sih: [], detalhe_sia: [], detalhe_servicos: [], detalhe_reproc: []
 };
 const titulos = {
@@ -85,13 +86,13 @@ function PainelExecutivo({dados, estudo}) {
           : <div className="bi-panel-empty">Não há alertas registrados na tabela fato_alerta.</div>}
       </section>
       <section className="bi-box bi-full bi-panel-indicators"><h2>Quadro de indicadores</h2>
-        <p>Valores, comparações, tendência, avaliação e metas conforme os campos prontos do resumo publicado.</p>
+        <p>Resultados, comparações, tendência, avaliação e metas conforme os campos prontos do resumo publicado.</p>
         {indicadores.length ? <TabelaAvancada nome="Quadro de indicadores" linhas={linhasIndicadores}
           classeCelula={(campo,x)=>campo==='valor_texto'?(x.valor_texto?'':'bi-sem-dado'):campo==='variacao_mensal_texto'?classeVariacao(x.variacao_mensal,x.unidade):campo==='variacao_anual_texto'?classeVariacao(x.variacao_anual,x.unidade)
             :campo==='media_12m_texto'?(x.media_12m_texto?'':'bi-sem-dado'):campo==='tendencia'?classeTendencia(x.tendencia):campo==='avaliacao'?classeAvaliacao(x.avaliacao):campo==='meta_texto'?(x.meta_texto?'':'bi-sem-dado'):''}
           dicaCelula={(campo,x)=>campo==='valor_texto'?unidadeValor(x.unidade):campo==='variacao_mensal_texto'?unidadeVariacao(x.unidade):campo==='variacao_anual_texto'?'Variação anual informada pelo ETL. '+unidadeVariacao(x.unidade)
             :campo==='media_12m_texto'?'Média de 12 meses informada pelo ETL. '+unidadeValor(x.unidade):undefined}
-          colunas={[['pilar','Pilar',null,'texto'],['indicador','Indicador',null,'texto'],['ultimo_mes','Último mês',null,{tipo:'competencia',chave:'competencia'}],['valor_texto','Valor',null,'texto'],
+          colunas={[['pilar','Pilar',null,'texto'],['indicador','Indicador',null,'texto'],['ultimo_mes','Último mês',null,{tipo:'competencia',chave:'competencia'}],['valor_texto','Resultado',null,'texto'],
             ['variacao_mensal_texto','Var. mensal',null,{tipo:'texto',chave:'variacao_mensal'}],['variacao_anual_texto','Var. em 12 meses',null,{tipo:'texto',chave:'variacao_anual'}],['media_12m_texto','Média 12 meses',null,'texto'],
             ['tendencia','Tendência',null,'texto'],['avaliacao','Avaliação',null,'texto'],['meta_texto','Meta definida',null,'texto'],['situacao_meta_texto','Situação da meta',null,'texto']]}/>
           : <div className="bi-panel-empty">Não há indicadores no resumo publicado.</div>}
@@ -129,6 +130,7 @@ function Painel({estudo,pagina}){
   const [filtros,setFiltros]=useState(inicial),[ocupado,ocupadoEm]=useState(false);
   // Filtros que produziram o resultado em tela: enquanto diferem dos atuais, os gráficos estão carregando (não redesenham nem animam).
   const [filtrosDoResultado,definirFiltrosDoResultado]=useState(null);
+  useAlturaLivre(pagina,resultado);
   const campos=filtrosPagina[pagina]||[];
   const ehDetalhe=pagina.startsWith('detalhe_');
   useEffect(()=>{
@@ -169,12 +171,12 @@ function Painel({estudo,pagina}){
     detalhe_servicos:()=><TelaDetalhe fonte={fonte} estudo={estudo} pagina={pagina}/>, detalhe_reproc:()=><TelaDetalhe fonte={fonte} estudo={estudo} pagina={pagina}/>
   };
   return <article className="bi">
-    <CabecalhoPagina eyebrow={'Monitoramento · '+eyebrow} titulo={titulo} subtitulo={estudo.titulo+' · '+estudo.uf+(referencia?'　|　'+referencia:'')}/>
-    <FiltrosPainel campos={campos} filtros={filtros} opcoesDe={([chave])=>opcoes[chave]||[]} ativos={ativos} limpar={limpar}
+    <CabecalhoPagina eyebrow={eyebrow} titulo={titulo} subtitulo={estudo.titulo+' · '+estudo.uf+(referencia?'　|　'+referencia:'')}/>
+    <FiltrosPainel campos={campos} filtros={filtros} opcoesDe={([chave])=>opcoes[chave]||[]} mudarLista={(chave,lista)=>setFiltros(f=>({...f,[chave]:lista,...(chave==='unidades'&&'tipoUnidade' in f?{tipoUnidade:[]}:{}),...(chave==='subgrupo'?{grupo:[],procedimento:[]}:{})}))} ativos={ativos} limpar={limpar}
       escolher={([chave],id,ev)=>setFiltros(f=>({...f,[chave]:ev.ctrlKey||ev.metaKey?alternar(f[chave],id):f[chave].length===1&&f[chave][0]===id?[]:[id]}))}
       remover={x=>x.chave==='grupo'?setFiltros(f=>({...f,grupo:[],subgrupo:[],procedimento:[]})):x.chave==='subgrupo'?setFiltros(f=>({...f,subgrupo:[],procedimento:[]})):mudar(x.chave,x.id)}
       menu={<PaginasRelatorio estudo={estudo} pagina={pagina}/>}/>
-    {!e&&!ehDetalhe?<p role="status">Calculando indicadores…</p>:<div aria-busy={ocupado||carregando}><CarregandoGraficos.Provider value={carregando}>{telas[pagina]()}</CarregandoGraficos.Provider>
+    {!e&&!ehDetalhe?<p role="status">Calculando indicadores…</p>:<div className="bi-conteudo" aria-busy={ocupado||carregando}><CarregandoGraficos.Provider value={carregando}>{telas[pagina]()}</CarregandoGraficos.Provider>
       <p className="bi-credit">Fonte dos dados: {fontes[pagina]}. Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p></div>}
   </article>;
 }

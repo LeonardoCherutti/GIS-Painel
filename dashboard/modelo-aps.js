@@ -283,7 +283,7 @@ export const consultasAPS = {
 
 // Listas dos segmentadores: [id, texto].
 export const consultasOpcoesAPS = () => ({
-  unidades: consulta(`SELECT DISTINCT nome_fantasia AS id, nome_fantasia AS texto FROM dim_estabelecimento WHERE no_escopo AND nome_fantasia IS NOT NULL ORDER BY 1`),
+  unidades: consulta(`SELECT nome_fantasia AS id, nome_fantasia AS texto, MIN(tipo_unidade_desc) AS tipo FROM dim_estabelecimento WHERE no_escopo AND nome_fantasia IS NOT NULL GROUP BY 1 ORDER BY 1`),
   tipoUnidade: consulta(`SELECT DISTINCT tipo_unidade_desc AS id, tipo_unidade_desc AS texto FROM dim_estabelecimento WHERE no_escopo AND tipo_unidade_desc IS NOT NULL ORDER BY 1`),
   financiamento: consulta(`SELECT DISTINCT descricao AS id, descricao AS texto FROM dim_financiamento WHERE descricao IS NOT NULL ORDER BY 1`),
   tipoEquipe: consulta(`SELECT DISTINCT tipo_equipe AS id, tipo_equipe AS texto FROM fato_aps_producao WHERE tipo_equipe IS NOT NULL ORDER BY 1`),

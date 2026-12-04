@@ -3,6 +3,7 @@ import { abrirDados, analisarEstudo } from './data.js';
 import { ESTUDOS } from './estudos.js';
 import { PAGINAS_APS, InicioAPS } from './estudo-aps.jsx';
 import { PAGINAS_MAC, InicioMAC, NavDetalheMAC, DETALHES_MAC, ABAS_PAGINA } from './estudo-mac.jsx';
+import { useAlturaLivre } from './altura-livre.js';
 import { CabecalhoPagina, FiltrosPainel, PaginasSidebar } from './painel-ui.jsx';
 import { CarregandoGraficos } from './graficos.jsx';
 
@@ -46,6 +47,8 @@ function padroes(tipo, pagina, opcoes) {
   if (pagina === 'faturamento-e-saida') { const u = opcoes.ultimoFat?.[0]; return u?.[0] ? { anoFat: [u[0]], mesFat: [u[1]] } : {}; }
   if (pagina === 'saida-e-faturamento') { const u = opcoes.ultimoSaida?.[0]; return u?.[0] ? { anoSaida: [u[0]], mesSaida: [u[1]] } : {}; }
   if (pagina === 'especialidades') return { ano: ultimo(opcoes.anoEsp) };
+  if (pagina === 'taxa-de-evolucao') return { ano: ultimo(opcoes.ano) };
+  if (pagina === 'comparativo') return { anoA: ultimo(opcoes.anoA), anoB: ultimo(opcoes.ano) };
   return {};
 }
 
@@ -56,6 +59,7 @@ export function PainelEstudo({ tipo, estudo, subtela }) {
   const [fonte, setFonte] = useState(null), [resultado, setResultado] = useState(null), [erro, setErro] = useState(''), [progresso, status] = useState('Iniciando…'), [vez, repetir] = useState(0);
   // Aba interna da página (CNES, Comparativo, Taxa de evolução): vem do 5º trecho da URL e muda sem recarregar a página.
   const [abaEscolhida, setAbaEscolhida] = useState(() => location.hash.split('/')[4]);
+  useAlturaLivre(pagina, abaEscolhida, resultado);
   const [filtros, setFiltros] = useState(cfg.inicial), [pronto, setPronto] = useState(''), [ocupado, ocupadoEm] = useState(false);
   // Filtros que produziram o resultado em tela: enquanto diferem dos atuais, os gráficos estão carregando (não redesenham nem animam).
   const [filtrosDoResultado, definirFiltrosDoResultado] = useState(null);
@@ -98,6 +102,12 @@ export function PainelEstudo({ tipo, estudo, subtela }) {
     const proximo = multiplo ? (atual.includes(id) ? atual.filter(x => x !== id) : [...atual, id]) : atual.length === 1 && atual[0] === id ? [] : [id];
     return { ...f, [chave]: proximo };
   });
+  // Filtro composto de estabelecimentos: guarda só os estabelecimentos (marcar um tipo marca todos os seus estabelecimentos).
+  const mudarLista = (chave, lista) => setFiltros(f => {
+    if (chave !== 'unidades') return { ...f, [chave]: lista };
+    if (dadosDe === 'mac') { sincronizados.unidades = lista; sincronizados.tipoUnidade = []; }
+    return { ...f, unidades: lista, ...('tipoUnidade' in f ? { tipoUnidade: [] } : {}) };
+  });
   const limpar = () => { setFiltros(f => ({ ...cfgDados.inicial, ...padroes(dadosDe, pagina, opcoes) })); sincronizados.unidades = []; sincronizados.tipoUnidade = []; };
   const opcoesDe = c => opcoes[c[3] || c[0]] || [];
   // Campos 'cruzado' vêm do clique nos gráficos: aparecem como filtro aplicado, mas não no painel de filtros. c[4] formata o texto do filtro.
@@ -126,13 +136,13 @@ export function PainelEstudo({ tipo, estudo, subtela }) {
   // MAC: as quatro tabelas de detalhe ficam num dropdown "Detalhe" do menu lateral.
   if (tipo === 'mac') paginasMenu.push({ chave: 'detalhe', titulo: 'Detalhe', filhos: DETALHES_MAC.map(rota => ({ chave: rota, titulo: PAGINAS_MAC[rota][0], href: '#/mac/' + estudo.id + '/' + rota, atual: rota === pagina })) });
   return <article className="bi">
-    {tipo === 'mac' && DETALHES_MAC.includes(pagina) && <NavDetalheMAC estudo={estudo} atual={pagina}/>}
-    <CabecalhoPagina eyebrow={def.rotulo + ' · ' + (RESUMOS[tipo]?.[pagina] || titulo)} titulo={titulo} subtitulo={estudo.titulo + ' · ' + estudo.uf}/>
-    {<FiltrosPainel campos={painel} filtros={filtros} opcoesDe={opcoesDe} ativos={ativos} limpar={limpar}
+    <CabecalhoPagina eyebrow={RESUMOS[tipo]?.[pagina] || titulo} titulo={titulo} subtitulo={estudo.titulo + ' · ' + estudo.uf}/>
+    {<FiltrosPainel campos={painel} filtros={filtros} opcoesDe={opcoesDe} mudarLista={mudarLista} ativos={ativos} limpar={limpar}
       escolher={(c, id, ev) => c[2] === 'obrigatorio' ? setFiltros(f => ({ ...f, [c[0]]: [id] })) : c[2] === 'unico' ? mudar(c[0], id, true) : cruzar(c[0], id, { multiplo: ev.ctrlKey || ev.metaKey })}
       remover={x => mudar(x.chave, x.id, x.unico)} menu={<PaginasSidebar itens={paginasMenu} aria={'Páginas do ' + def.rotulo.toLowerCase()}/>}/>}
+    {tipo === 'mac' && DETALHES_MAC.includes(pagina) && <NavDetalheMAC estudo={estudo} atual={pagina}/>}
     {!dadosPaginaPronta && Pagina && entrada[2] ? <p role="status">Calculando indicadores…</p>
-      : <div aria-busy={ocupado || carregando}><CarregandoGraficos.Provider value={carregando}><Pagina {...props}/></CarregandoGraficos.Provider>
+      : <div className="bi-conteudo" aria-busy={ocupado || carregando}><CarregandoGraficos.Provider value={carregando}><Pagina {...props}/></CarregandoGraficos.Provider>
         <p className="bi-credit">Fonte dos dados: {fontes}. Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p></div>}
   </article>;
 }

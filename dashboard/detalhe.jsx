@@ -1,8 +1,10 @@
+import { SeletorHierarquico } from './cartao-estabelecimento.jsx';
 import React, { useEffect, useState } from 'react';
 import { fmt } from './graficos.jsx';
 import { analisarDetalhe } from './data.js';
 import { Cartoes, Seletor, Menu } from './ui.jsx';
 import { TabelaAvancada } from './tabela-avancada.jsx';
+import { Navbar } from './navbar.jsx';
 import { MesesAlta } from './reprocessamentos.jsx';
 import { inicial } from './modelo.js';
 
@@ -48,16 +50,15 @@ function SubTela({ tipo, fonte }) {
   const c = dados?.cartoes?.[0];
   return <>
     <div className="bi-controles bi-detail-filtros">
-      <Seletor titulo="Estabelecimento" opcoes={opcoes.unidades} valor={filtros.unidades} aoMudar={muda('unidades')}/>
-      <Seletor titulo="Tipo de unidade" opcoes={opcoes.tipoUnidade} valor={filtros.tipoUnidade} aoMudar={muda('tipoUnidade')}/>
+      <SeletorHierarquico placeholder="Buscar tipo ou estabelecimento…" opcoes={opcoes.unidades} valor={filtros.unidades} aoMudar={lista => setFiltros(f => ({ ...f, unidades: lista, tipoUnidade: [] }))}/>
     </div>
     {reproc && <MesesAlta opcoes={opcoes.mesAlta} valor={filtros.mesAlta} aoMudar={muda('mesAlta')}/>}
     <section className="bi-box bi-full bi-detail-panel" aria-busy={!dados}>
-      {dados ? <TabelaAvancada key={tipo} nome={tipo} colunas={colunas[tipo]} linhas={dados.linhas} classe="bi-detail-table" vazio="Sem registros para os filtros selecionados."
+      {dados ? <TabelaAvancada ajustarAltura key={tipo} nome={tipo} colunas={colunas[tipo]} linhas={dados.linhas} classe="bi-detail-table" vazio="Sem registros para os filtros selecionados."
         topo={reproc ? filtradas => {
           // Sem filtro de coluna, vale o cálculo da consulta (idêntico ao do relatório); com filtro, os cartões acompanham as linhas filtradas.
           const x = filtradas.length === nTotal && c ? c : cartoesDasLinhas(filtradas);
-          return <Cartoes classe="bi-reprocess-cards" itens={[['Ganhos em reprocessamentos', moeda(x.ganhos)], ['Perdas em reprocessamentos', moeda(x.perdas)], ['Diferença geral (perdas + ganhos em reprocessamentos)', moeda(x.diferenca)]]}/>;
+          return <Cartoes classe="bi-reprocess-cards" itens={[['Ganhos em reprocessamentos', moeda(x.ganhos)], ['Perdas em reprocessamentos', moeda(Math.abs(Number(x.perdas) || 0))], ['Diferença entre perdas e ganhos', moeda(x.diferenca)]]}/>;
         } : undefined}/> : <p role="status">Consultando…</p>}
     </section>
   </>;
@@ -71,9 +72,7 @@ export function TelaDetalhe({ fonte, estudo, pagina }) {
   const tipo = DETALHES_MON.find(d => d[1] === pagina)?.[2];
   const base = '#/mon/' + estudo.id;
   return <>
-    <div className="bi-detail-toolbar"><a className="btn" href={base}>← Voltar</a>
-      <nav className="bi-detail-tabs" aria-label="Tipo de produção">{DETALHES_MON.map(([rota, pg, , rotulo]) => <a key={rota} href={base + '/' + rota} className={'btn' + (pagina === pg ? ' atual' : '')}
-        aria-current={pagina === pg ? 'page' : undefined}>{rotulo}</a>)}</nav></div>
+    <Navbar rotulo="Tipo de produção" itens={DETALHES_MON.map(([rota, pg, , rotulo]) => ({ id: rota, titulo: rotulo, href: base + '/' + rota, atual: pagina === pg }))}/>
     <SubTela key={tipo} tipo={tipo} fonte={fonte}/>
   </>;
 }

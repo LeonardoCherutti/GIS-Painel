@@ -244,7 +244,7 @@ export const PAGINAS_APS = {
   'producao-da-aps': ['Produção da APS', ProducaoAPS, 'producao', [['tipoEquipe', 'Tipo de equipe'], ['catInd', 'Atendimentos individuais realizados por', 'unico'], ['catOdo', 'Atendimentos odontológicos realizados por', 'unico'], X.mes], 'SIAPS (produção) e SISAB (validação)'],
   'produtividade': ['Produtividade', ProdutividadeAPS, 'produtividade', [['tipoEquipeProd', 'Tipo de equipe'], ['categoriaProd', 'Categoria profissional', 'obrigatorio']], 'SIAPS e CNES (vínculos de 40 h)'],
   // CNES: a mesma tela e os mesmos dados do estudo MAC do município (sétimo item = estudo de onde vêm os dados).
-  'cnes': ['CNES', CNESMAC, 'cnes', BASE, 'CNES (DATASUS)', null, 'mac'],
+  'cnes': ['CNES', CNESMAC, 'cnes', [...BASE, ['especialidadeSel', 'Especialidade', 'cruzado']], 'CNES (DATASUS)', null, 'mac'],
   'procedimentos-da-aps': ['Procedimentos da APS', ProcedimentosAPS, 'procedimentos', [X.mes, X.procGrupo, X.procSub, X.proc], 'SIAPS, Ficha de Procedimentos (SIGTAP)'],
   'vinculo-e-qualidade': ['Vínculo e qualidade', VinculoQualidadeAPS, 'vinculo', [], 'Relatório APS (classificação de vínculo e qualidade)'],
   'producao-ambulatorial': ['Produção ambulatorial', AmbulatorialAPS, 'ambulatorial', [['unidades', 'Estabelecimento'], ['tipoUnidade', 'Tipo de unidade'], ['financiamento', 'Fonte de financiamento'], X.mes, X.fin, X.grupo, X.sub, X.proc, X.cbo], 'SIA/SUS (DATASUS)'],

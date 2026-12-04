@@ -3,40 +3,65 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AcoesTopo, Menu } from './ui.jsx';
+import { SeletorHierarquico, resumoDasOpcoes } from './cartao-estabelecimento.jsx';
 
 // A data da última atualização dos dados vem do rodapé do site (data-data) e aparece à direita do município, em tom mais discreto.
 export const CabecalhoPagina = ({ eyebrow, titulo, subtitulo }) => {
   const data = typeof document !== 'undefined' ? document.getElementById('rodape')?.dataset.data : '';
-  return <div className="bi-heading"><div><div className="eyebrow">{eyebrow}</div><h1>{titulo}</h1>
-    <p className="bi-subtitulo">{subtitulo}{data && <span className="bi-atualizado">Atualizado em {data}</span>}</p></div></div>;
+  return <div className="bi-heading"><div>{eyebrow && <div className="eyebrow">{eyebrow}</div>}<h1>{titulo}</h1>
+    <div className="bi-sub-linha"><p className="bi-subtitulo">{subtitulo}{data && <span className="bi-atualizado">Atualizado em {data}</span>}</p>
+      {/* Destino dos filtros aplicados (painel-ui.jsx, FiltrosPainel): na linha do município, à direita. */}
+      <div className="bi-heading-filtros"/></div></div>
+    {/* Destino do navbar da tela (navbar.jsx): fica na linha do título, à direita. */}
+    <div className="bi-heading-nav"/></div>;
 };
 
 // Menu das páginas do relatório: barra lateral oculta, que desliza ao passar o mouse na borda esquerda da tela e fecha quando o mouse sai dela.
 // O botão do cabeçalho também abre (teclado e telas de toque); Esc ou clique fora fecham.
 // itens: [{ chave, titulo, href, externo, atual, indisponivel, filhos? }]; com `filhos` (mesma forma), o item vira um dropdown que expande os links dentro da barra; um filho com `aoClicar` age sem navegar (troca de aba na própria página).
 export function PaginasSidebar({ itens, aria }) {
-  const [aberto, setAberto] = useState(false), botao = useRef(null), painel = useRef(null), espera = useRef(0), entrou = useRef(false);
+  const [aberto, setAberto] = useState(false), painel = useRef(null), espera = useRef(0), entrou = useRef(false);
   const abrirComAtraso = () => { clearTimeout(espera.current); espera.current = setTimeout(() => setAberto(true), 70); };
   const fecharComAtraso = () => { clearTimeout(espera.current); espera.current = setTimeout(() => { setAberto(false); entrou.current = false; }, 160); };
   const manter = () => { clearTimeout(espera.current); entrou.current = true; };
   useEffect(() => () => clearTimeout(espera.current), []);
+  // Zonas que abrem a barra ao passar o mouse (sem cobrir nada, para não bloquear cliques): a faixa da margem esquerda abaixo do cabeçalho do site,
+  // o bloco do título da tela (tag, título e município) e o canto inferior esquerdo.
+  useEffect(() => {
+    if (aberto) return;
+    let dentro = false, quadro = 0, ultimo = null;
+    const naZona = (x, y) => {
+      const topo = document.getElementById('topo')?.getBoundingClientRect().bottom ?? 0;
+      if (y < topo) return false;
+      if (x <= 24) return true;
+      if (x <= 245 && y >= window.innerHeight - 140) return true;
+      const t = document.querySelector('.bi-heading')?.getBoundingClientRect();
+      return !!t && y >= t.top && y <= t.bottom && x >= t.left && x <= Math.min(t.left + 290, t.right);
+    };
+    const checar = () => {
+      quadro = 0; if (!ultimo) return;
+      const z = naZona(ultimo.x, ultimo.y);
+      if (z && !dentro) abrirComAtraso();
+      if (!z && dentro) clearTimeout(espera.current);
+      dentro = z;
+    };
+    const mover = e => { ultimo = { x: e.clientX, y: e.clientY }; if (!quadro) quadro = requestAnimationFrame(checar); };
+    const sair = () => { dentro = false; clearTimeout(espera.current); };
+    window.addEventListener('mousemove', mover, { passive: true }); document.documentElement.addEventListener('mouseleave', sair);
+    return () => { cancelAnimationFrame(quadro); window.removeEventListener('mousemove', mover); document.documentElement.removeEventListener('mouseleave', sair); };
+  }, [aberto]);
   useEffect(() => {
     if (!aberto) return;
-    const fechar = e => { if (e.key === 'Escape') { setAberto(false); botao.current?.focus(); } };
-    const fora = e => { if (!painel.current?.contains(e.target) && !botao.current?.contains(e.target)) setAberto(false); };
+    const fechar = e => { if (e.key === 'Escape') { setAberto(false); } };
+    const fora = e => { if (!painel.current?.contains(e.target)) setAberto(false); };
     document.addEventListener('keydown', fechar); document.addEventListener('pointerdown', fora);
     return () => { document.removeEventListener('keydown', fechar); document.removeEventListener('pointerdown', fora); };
   }, [aberto]);
   const [expandido, setExpandido] = useState({});
   const logo = typeof document !== 'undefined' ? document.querySelector('#topo .marca img')?.getAttribute('src') : null;
   return <>
-    <button ref={botao} className="bi-page-grid-button" type="button" aria-label="Páginas do relatório" title="Páginas do relatório" aria-expanded={aberto} aria-controls="bi-sidebar"
-      onClick={() => setAberto(a => !a)}>
-      <svg viewBox="0 0 24 24" aria-hidden="true">{[3, 9.5, 16].flatMap(y => [3, 9.5, 16].map(x => <rect key={x + '-' + y} x={x} y={y} width="5" height="5" rx="1"/>))}</svg>
-    </button>
     {/* No <body>: o cabeçalho tem backdrop-filter, que prenderia o position:fixed da barra. */}
     {createPortal(<>
-      <div className="bi-sidebar-borda" aria-hidden="true" onMouseEnter={abrirComAtraso} onMouseLeave={() => clearTimeout(espera.current)}/>
       <aside ref={painel} id="bi-sidebar" className={'bi-sidebar' + (aberto ? ' aberta' : '')} aria-label={aria} aria-hidden={!aberto} inert={!aberto ? '' : undefined}
         onMouseEnter={manter} onMouseLeave={fecharComAtraso}>
         <div className="bi-sidebar-topo">{logo && <img src={logo} alt="GIS – Gestão Inteligente em Saúde"/>}<span>Páginas do relatório</span></div>
@@ -71,11 +96,34 @@ export function PaginasSidebar({ itens, aria }) {
 // Botão de filtros no cabeçalho, balões dos filtros aplicados e painel de filtros.
 //  campos: campos do painel ([chave, rótulo, 'unico'?, chave das opções?]); opcoesDe(c): opções do campo; escolher(c, id, evento): clique numa opção;
 //  ativos: [{ chave, id, titulo }] (balões); remover(x): tira um filtro; limpar(): volta ao padrão; menu: botão do menu de páginas (fica ao lado do de filtros).
+// Filtros aplicados numa linha só (sem quebra): se não cabem, viram um contador que abre o painel de filtros.
+function ChipsFiltros({ aparentes, aoLimpar, remover, aoAbrir }) {
+  const caixa = useRef(null), medida = useRef(null), [compacto, definirCompacto] = useState(false);
+  useLayoutEffect(() => {
+    const ajustar = () => definirCompacto(medida.current.getBoundingClientRect().width > caixa.current.clientWidth + 1);
+    ajustar();
+    const obs = new ResizeObserver(ajustar);
+    obs.observe(caixa.current); obs.observe(medida.current);
+    return () => obs.disconnect();
+  }, [aparentes]);
+  const botoes = <><button className="bi-limpar" onClick={aoLimpar}>Remover filtros</button>
+    {aparentes.map(x => <button key={x.chave + x.id} aria-label={'Remover filtro ' + x.titulo} onClick={() => remover(x)}>{x.titulo} ×</button>)}</>;
+  const n = aparentes.length;
+  return <div className="bi-chips-linha" ref={caixa}>
+    <div className="bi-chips bi-chips-medida" ref={medida} aria-hidden="true" inert="">{botoes}</div>
+    <div className="bi-chips">{compacto
+      ? <><button className="bi-limpar" onClick={aoLimpar}>Remover filtros</button>
+        <button className="bi-contador" title={aparentes.map(x => x.titulo).join(' · ')} onClick={aoAbrir}>{n} {n === 1 ? 'filtro selecionado' : 'filtros selecionados'}</button></>
+      : botoes}</div>
+  </div>;
+}
+
+const PLACEHOLDER = { unidades: 'Buscar tipo ou estabelecimento…', procedimento: 'Buscar grupo, subgrupo ou procedimento…', subgrupo: 'Buscar grupo ou subgrupo…' };
 // Os balões ficam na linha de ações da página (à esquerda), quando ela existe; senão, abaixo do título.
-export function FiltrosPainel({ campos, filtros, opcoesDe, escolher, ativos, remover, limpar, menu }) {
+export function FiltrosPainel({ campos, filtros, opcoesDe, escolher, mudarLista, ativos, remover, limpar, menu }) {
   const [aberto, abrir] = useState(false), [slot, setSlot] = useState(null), [visiveis, setVisiveis] = useState(''), controles = useRef(null);
   useLayoutEffect(() => {
-    setSlot(document.querySelector('.bi-acoes-pagina') || document.querySelector('.bi-periodo-barra') || null);
+    setSlot(document.querySelector('.bi-heading-filtros') || document.querySelector('.bi-acoes-pagina') || document.querySelector('.bi-periodo-barra') || null);
     // Filtro com botões visíveis na página (data-filtro) não precisa de balão: o próprio botão mostra a seleção.
     setVisiveis([...document.querySelectorAll('[data-filtro]')].map(el => el.dataset.filtro).join('|'));
   });
@@ -87,9 +135,12 @@ export function FiltrosPainel({ campos, filtros, opcoesDe, escolher, ativos, rem
     return () => { document.removeEventListener('pointerdown', fora); document.removeEventListener('keydown', tecla); };
   }, [aberto]);
   const aoLimpar = () => { limpar(); abrir(false); };
-  const aparentes = ativos.filter(x => !visiveis.split('|').includes(x.chave));
-  const chips = aparentes.length > 0 ? <div className="bi-chips"><button className="bi-limpar" onClick={aoLimpar}>Remover filtros</button>
-    {aparentes.map(x => <button key={x.chave + x.id} aria-label={'Remover filtro ' + x.titulo} onClick={() => remover(x)}>{x.titulo} ×</button>)}</div> : null;
+  // Filtros em árvore (estabelecimento, procedimento…) viram um só balão com o resumo da seleção ("GRUPO: Todos", "GRUPO: 5"), e não um balão por item.
+  const emArvore = campos.filter(c => mudarLista && (c[0] === 'unidades' || c[2] === 'arvore') && opcoesDe(c).some(o => o.length > 2));
+  const chavesArvore = emArvore.map(c => c[0]), mostradas = visiveis.split('|');
+  const aparentes = [...ativos.filter(x => !mostradas.includes(x.chave) && !chavesArvore.includes(x.chave)),
+    ...emArvore.filter(c => (filtros[c[0]] || []).length && !mostradas.includes(c[0])).map(c => ({ chave: c[0], id: '__resumo', arvore: true, titulo: resumoDasOpcoes(filtros[c[0]], opcoesDe(c)) }))];
+  const chips = aparentes.length > 0 ? <ChipsFiltros aparentes={aparentes} aoLimpar={aoLimpar} remover={x => x.arvore ? mudarLista(x.chave, []) : remover(x)} aoAbrir={() => abrir(true)}/> : null;
   return <>
     {slot && chips && createPortal(chips, slot)}
     <AcoesTopo>
@@ -103,6 +154,12 @@ export function FiltrosPainel({ campos, filtros, opcoesDe, escolher, ativos, rem
         <div className="bi-filtros-cabecalho"><h2>Filtros</h2><button aria-label="Fechar filtros" onClick={() => abrir(false)}>×</button></div>
         <p className="bi-dica">Ctrl+clique soma opções; o clique simples escolhe só uma.</p>
         {campos.map(c => {
+          // Filtros em árvore: Estabelecimento + Tipo de unidade viram um só; os marcados como 'arvore' (procedimento: grupo › subgrupo › procedimento) também.
+          const comNiveis = chave => mudarLista && opcoesDe(campos.find(x => x[0] === chave) || [chave]).some(o => o.length > 2);
+          const ehUnidades = c[0] === 'unidades' && comNiveis('unidades'), ehArvore = c[2] === 'arvore' && comNiveis(c[0]);
+          if (c[0] === 'tipoUnidade' && comNiveis('unidades') && campos.some(x => x[0] === 'unidades')) return null;
+          if (ehUnidades || ehArvore) return <div className="bi-campo" key={c[0]}><span>{c[1]}{ehUnidades && campos.some(x => x[0] === 'tipoUnidade') ? ' e tipo de unidade' : ''}</span>
+            <SeletorHierarquico opcoes={opcoesDe(c)} valor={filtros[c[0]] || []} aoMudar={lista => mudarLista(c[0], lista)} placeholder={PLACEHOLDER[c[0]] || 'Buscar…'}/></div>;
           const unico = c[2] === 'unico' || c[2] === 'obrigatorio', valor = filtros[c[0]] || [];
           return <div className="bi-campo" key={c[0]}><span>{c[1]}</span>
             <Menu titulo={valor.length ? (unico ? opcoesDe(c).find(x => x[0] === valor[0])?.[1] ?? valor[0] : valor.length + ' selecionado(s)') : 'Todos'}>

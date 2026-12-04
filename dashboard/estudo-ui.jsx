@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Grafico, fmt } from './graficos.jsx';
 import { Tabela } from './ui.jsx';
+import { Navbar } from './navbar.jsx';
+import { useExtraAltura } from './altura-livre.js';
 
 // Navegação entre níveis de uma hierarquia (ou árvore) guardada nos filtros da tela: chaves[i] guarda o nome escolhido no nível i.
 // Descer filtra os outros visuais pelo item escolhido; subir tira o filtro do nível de que se saiu.
@@ -62,11 +64,9 @@ export function QtdOuValor({ titulo, subtitulo, qtd, valor, inicial = 'qtd', tip
   return <G {...resto} titulo={rotulo} subtitulo={subtitulo} unidade={porValor ? 'moeda' : ''} itens={porValor ? valor : qtd} controle={botao}/>;
 }
 
-// Abas de uma página (botões que alternam telas): opcoes = [[id, rótulo]].
+// Abas de uma página: a barra de navegação padrão, no topo da tela. opcoes = [[id, rótulo]].
 export function Abas({ rotulo, opcoes, valor, aoMudar }) {
-  return <div className="bi-abas" role="tablist" aria-label={rotulo}>
-    {opcoes.map(([id, texto]) => <button key={id} type="button" role="tab" className={'btn' + (valor === id ? ' atual' : '')} aria-selected={valor === id} onClick={() => aoMudar(id)}>{texto}</button>)}
-  </div>;
+  return <Navbar rotulo={rotulo} itens={opcoes.map(([id, titulo]) => ({ id, titulo, atual: valor === id }))} aoSelecionar={aoMudar}/>;
 }
 
 // Soma os campos numéricos de um grupo de linhas; o campo `codigo` fica com o menor valor (MIN).
@@ -90,7 +90,7 @@ const por = (linhas, campo) => {
 // linhas: objetos com os campos de `niveis` (texto) e medidas numéricas. medida(ag) → valor do nível; dica(ag) → linhas do tooltip.
 // controle: botão extra no cabeçalho; medidaId: identifica a medida em uso (recalcula os itens quando muda).
 // No último nível, o clique vira filtro cruzado: aoFolha(item, { multiplo }); idFolha(nome, trilha) dá o id do item; selecionados ficam em evidência.
-export function Hierarquia({ titulo, subtitulo, linhas, niveis, medida = ag => ag.valor, dica, unidade, ordem = 'desc', classe = 'bi-g-alto bi-full', mensagemVazia, permitirZero = false, aoFolha, idFolha, selecionados, controle, medidaId, cor, espelhado, trilha: trilhaExterna, aoTrilha }) {
+export function Hierarquia({ titulo, subtitulo, semSubtitulo = false, linhas, niveis, medida = ag => ag.valor, dica, unidade, ordem = 'desc', classe = 'bi-g-alto bi-full', mensagemVazia, permitirZero = false, aoFolha, idFolha, selecionados, controle, medidaId, cor, espelhado, trilha: trilhaExterna, aoTrilha }) {
   // Trilha própria, ou controlada de fora (trilha + aoTrilha): assim a navegação entre os níveis vira filtro da tela.
   const [trilhaInterna, definirInterna] = useState([]);
   const trilha = trilhaExterna ?? trilhaInterna;
@@ -111,7 +111,7 @@ export function Hierarquia({ titulo, subtitulo, linhas, niveis, medida = ag => a
   const caminho = trilha.length ? trilha.join(' › ') : '';
   const ultimo = nivel === niveis.length - 1;
   const descer = (item, opcoes) => { if (!ultimo) mudarTrilha([...trilha, item.nome]); else aoFolha?.(item, opcoes); };
-  return <Grafico titulos={[titulo]} subtitulo={[subtitulo, caminho].filter(Boolean).join(' · ') || (niveis.length > 1 ? 'Clique em uma barra para detalhar o próximo nível.' : '')} selecionados={ultimo ? selecionados : undefined}
+  return <Grafico titulos={[titulo]} subtitulo={semSubtitulo ? '' : [subtitulo, caminho].filter(Boolean).join(' · ') || (niveis.length > 1 ? 'Clique em uma barra para detalhar o próximo nível.' : '')} selecionados={ultimo ? selecionados : undefined}
     tipo="serie" serie={{ forma: 'barra', legenda: false, cor, espelhado }} unidadeFixa={unidade} alternavel={false} classe={classe}
     itens={itens} controle={controle} selecionar={descer} voltar={trilha.length ? () => mudarTrilha(trilha.slice(0, -1)) : undefined}
     mensagemVazia={mensagemVazia}/>;
@@ -150,9 +150,9 @@ function colunasDaArvore(linhas, niveis, medida, caminho, limites, rotuloRaiz) {
 
 // Cada coluna fica centralizada na altura da maior coluna (até ARV.vista); a coluna mais alta que isso rola sozinha, com o cabeçalho fixo.
 // c.ys: posição de cada nó dentro da própria lista; c.alturaLista: altura da lista inteira; c.vista: altura visível; c.topo: onde a lista começa abaixo do cabeçalho.
-function posicionar(colunas) {
+function posicionar(colunas, vistaMax = ARV.vista) {
   const alturas = colunas.map(c => { const n = c.nos.length; return n * ARV.altura + (n - 1) * ARV.vao + (c.resto ? ARV.mais + ARV.vao : 0); });
-  const vista = Math.min(Math.max(...alturas), ARV.vista);
+  const vista = Math.min(Math.max(...alturas), vistaMax);
   colunas.forEach((c, i) => {
     c.alturaLista = alturas[i]; c.vista = Math.min(alturas[i], vista); c.topo = (vista - c.vista) / 2;
     c.ys = c.nos.map((_, k) => k * (ARV.altura + ARV.vao));
@@ -168,7 +168,8 @@ export function Arvore({ titulo, subtitulo, linhas, niveis, rotulos = [], medida
   const rolagem = useRef(null);
   const [rolados, definirRolados] = useState({}); // scrollTop de cada coluna (os conectores acompanham)
   const { colunas, total } = useMemo(() => colunasDaArvore(linhas, niveis, medida, caminho, limites, rotuloRaiz), [linhas, niveis, caminho, limites, rotuloRaiz]);
-  const fundo = posicionar(colunas);
+  const extraAltura = useExtraAltura();
+  const fundo = posicionar(colunas, ARV.vista + extraAltura);
   const base = ARV.cabecalho + ARV.folga;
   // Posição vertical de um nó na área, descontando a rolagem da coluna; fora da janela da coluna → null (conector some).
   const yDe = (c, k) => { const y = c.topo + c.ys[k] + ARV.altura / 2 - (rolados[c.nivel] || 0); return y < c.topo || y > c.topo + c.vista ? null : base + y; };

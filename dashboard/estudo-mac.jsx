@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Grafico, fmt, compactarTextoMoeda } from './graficos.jsx';
 import { Cartoes, Tabela } from './ui.jsx';
 import { Abas, Hierarquia, Arvore, percentual, agregadoDoCaminho, trilhaNoFiltro, n, moeda, num, um, dividir, G, cruzamento, QtdOuValor } from './estudo-ui.jsx';
-import { MesesAlta } from './reprocessamentos.jsx';
 import { TabelaAvancada } from './tabela-avancada.jsx';
+import { Navbar } from './navbar.jsx';
+import { CartaoEstabelecimento } from './cartao-estabelecimento.jsx';
 import { MESES, rotuloMes } from './modelo-mac.js';
 
 // Estudo MAC: 17 páginas. Medidas e regras: ver modelo-mac.js.
@@ -20,7 +21,8 @@ const plano = (linhas, dica) => linhas.map(x => ({ nome: x.nome, valor: num(x.va
 
 // Eixo do tempo (bookmarks Amb_VerMensal/Anual e Hos_GrafMensal/Anual): anual por padrão; "Ver mensal" abre os meses dos anos escolhidos.
 // Anos: clique escolhe um ano; Ctrl/Cmd+clique soma ou retira anos. Trocar a visão desfaz o período clicado nos gráficos.
-function Periodo({ filtros, setFiltros, opcoes }) {
+// embutido: devolve só o botão e os anos (botão primeiro), para a página colocá-los na sua própria linha de ações.
+function Periodo({ filtros, setFiltros, opcoes, embutido }) {
   const mensal = filtros.gran === 'mes';
   const anos = (opcoes.ano || []).map(x => x[0]);
   const alternar = () => setFiltros(f => f.gran === 'mes' ? { ...f, gran: 'ano', ano: [], periodoSel: [] }
@@ -30,11 +32,12 @@ function Periodo({ filtros, setFiltros, opcoes }) {
     const proximo = varios ? (atual.includes(ano) ? atual.filter(a => a !== ano) : [...atual, ano].sort()) : atual.length === 1 && atual[0] === ano ? [] : [ano];
     return { ...f, ano: proximo, periodoSel: [] };
   });
-  return <div className="bi-periodo-barra">
-    {mensal && <div className="bi-anos" data-filtro="ano" role="group" aria-label="Anos exibidos (Ctrl+clique para escolher vários)" title="Ctrl+clique para escolher vários anos">
-      {anos.map(a => <button key={a} type="button" className={'btn' + (filtros.ano.includes(a) ? ' atual' : '')} aria-pressed={filtros.ano.includes(a)} onClick={ev => escolher(a, ev)}>{a}</button>)}</div>}
-    <button type="button" className="btn bi-ver-periodo" onClick={alternar}>{mensal ? 'Ver anual' : 'Ver mensal'}</button>
-  </div>;
+  const botao = <button type="button" className="btn bi-ver-periodo" onClick={alternar}>{mensal ? 'Ver anual' : 'Ver mensal'}</button>;
+  // Sempre no DOM: os anos deslizam para fora do botão (ou de volta para dentro dele) ao alternar a visão.
+  const botoesAno = <div className={'bi-anos bi-anos-slide' + (embutido ? '' : ' bi-anos-esq') + (mensal ? ' aberto' : '')} data-filtro={mensal ? 'ano' : undefined} role="group" aria-label="Anos exibidos (Ctrl+clique para escolher vários)" title="Ctrl+clique para escolher vários anos" aria-hidden={!mensal} inert={mensal ? undefined : ''}>
+    {anos.map(a => <button key={a} type="button" className={'btn' + (filtros.ano.includes(a) ? ' atual' : '')} aria-pressed={filtros.ano.includes(a)} onClick={ev => escolher(a, ev)}>{a}</button>)}</div>;
+  if (embutido) return <>{botao}{botoesAno}</>;
+  return <div className="bi-periodo-barra">{botoesAno}{botao}</div>;
 }
 const diasDoPeriodo = chave => chave.length === 4 ? (Number(chave) % 4 === 0 && (Number(chave) % 100 !== 0 || Number(chave) % 400 === 0) ? 366 : 365) : new Date(Number(chave.slice(0, 4)), Number(chave.slice(5, 7)), 0).getDate();
 const rotuloPeriodo = chave => chave.length === 4 ? chave : rotuloMes(chave);
@@ -63,12 +66,35 @@ const arvoreCNES = (titulo, subtitulo, linhas, rotulos, rotuloRaiz) =>
 // Abas internas de cada página: o menu lateral as lista como dropdown e a aba atual vai na URL (#/mac/<id>/<página>/<aba>). A primeira é a padrão.
 export const ABAS_PAGINA = {
   'cnes': [['leitos', 'Leitos'], ['instalacoes', 'Instalações'], ['convenios', 'Convênios'], ['servicos', 'Serviços e classificações'], ['especialidades', 'Especialidades'], ['habilitacoes', 'Habilitações']],
-  'comparativo': [['amb', 'Ambulatorial por subgrupo'], ['int', 'Internações por subgrupo'], ['diaria', 'Valor médio da diária'], ['perm', 'Média de permanência'], ['evo', 'História']],
+  'comparativo': [['amb', 'Ambulatorial'], ['int', 'Internações'], ['diaria', 'Valor médio da diária'], ['perm', 'Média de permanência'], ['evo', 'História']],
   'taxa-de-evolucao': [['diaria', 'Valor médio da diária (mês a mês)'], ['sia', 'Faturamento ambulatorial (mês a mês)'], ['sih', 'Faturamento hospitalar (mês a mês)'], ['yoy', 'Valor médio da diária (ano a ano)']]
 };
 const abaAtual = (aba, pagina) => ABAS_PAGINA[pagina].some(a => a[0] === aba) ? aba : ABAS_PAGINA[pagina][0][0];
 
-export function CNESMAC({ dados: e, aba: abaUrl, mudarAba: definirAba }) {
+// Especialidades do CNES: lista em colunas lado a lado (rola na horizontal se não couber), com o número de estabelecimentos de cada uma
+// e um botão que filtra a tela só pelos estabelecimentos que a têm (Ctrl/Cmd+clique restringe aos que têm todas as escolhidas).
+// Com filtro ativo, a lista mostra só as especialidades desses estabelecimentos e os contadores contam só eles.
+function ListaEspecialidades({ linhas, filtros, cruzar }) {
+  const caixa = useRef(null), [porColuna, definirPorColuna] = useState(10);
+  useLayoutEffect(() => {
+    const ajustar = () => definirPorColuna(Math.max(4, Math.floor(caixa.current.clientHeight / 46)));
+    ajustar();
+    const obs = new ResizeObserver(ajustar); obs.observe(caixa.current);
+    return () => obs.disconnect();
+  }, []);
+  const escolhidas = filtros.especialidadeSel || [];
+  return <div className="bi-esp-lista" ref={caixa} style={{ '--linhas': porColuna }}>
+    {linhas.map(x => { const ativa = escolhidas.includes(x.especialidade); return <div key={x.especialidade} className={'bi-esp-item' + (ativa ? ' ativa' : '')}>
+      <span className="bi-esp-nome" title={x.especialidade}>{x.especialidade}</span>
+      <span className="bi-esp-conta" title="Estabelecimentos com esta especialidade">{n(x.estabelecimentos)}</span>
+      <button type="button" aria-pressed={ativa} aria-label={'Filtrar estabelecimentos com ' + x.especialidade} title={ativa ? 'Remover o filtro' : 'Mostrar só os estabelecimentos com esta especialidade (Ctrl+clique: com todas as escolhidas)'}
+        onClick={ev => cruzar('especialidadeSel', x.especialidade, { multiplo: ev.ctrlKey || ev.metaKey })}>
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5h16l-6.5 7.5V19l-3-1.8v-4.7z"/></svg></button>
+    </div>; })}
+  </div>;
+}
+
+export function CNESMAC({ dados: e, filtros, cruzar, aba: abaUrl, mudarAba: definirAba }) {
   const aba = abaAtual(abaUrl, 'cnes');
   const abas = ABAS_PAGINA.cnes;
   return <>
@@ -77,7 +103,7 @@ export function CNESMAC({ dados: e, aba: abaUrl, mudarAba: definirAba }) {
     {aba === 'instalacoes' && arvoreCNES('Instalação', 'Contagem de estruturas. Clique num item para detalhar o próximo nível.', e.estrutura, ['Setor', 'Instalação'], 'Estruturas')}
     {aba === 'convenios' && arvoreCNES('Convênios', 'Contagem de hospitais. Clique num item para detalhar o próximo nível.', e.convenios, ['Convênio', 'Tipo de atendimento'], 'Hospitais')}
     {aba === 'servicos' && arvoreCNES('Serviços', 'Contagem de serviços. Clique num item para detalhar o próximo nível.', e.servicos, ['Prestação', 'Município', 'Nome fantasia', 'Serviço', 'Classificação'], 'Serviços')}
-    {aba === 'especialidades' && <section className="bi-box"><h2>Especialidades</h2><Tabela colunas={[['especialidade', 'Especialidades']]} linhas={e.especialidades}/></section>}
+    {aba === 'especialidades' && <section className="bi-box"><h2>Especialidades</h2><ListaEspecialidades linhas={e.especialidades} filtros={filtros} cruzar={cruzar}/></section>}
     {aba === 'habilitacoes' && <section className="bi-box"><h2>Habilitações</h2>
       <TabelaAvancada nome="Habilitações" colunas={[['codigo', 'Código'], ['descricao', 'Descrição'], ['leitos', 'Leitos SUS'], ['portaria', 'Portaria'], ['data', 'Data Portaria']]} linhas={e.habilitacoes}/></section>}
   </>;
@@ -117,10 +143,10 @@ export function FaturamentoMAC({ dados: e, filtros, cruzar, opcoes }) {
 }
 
 // Grupo de botões de um filtro da página. unico: clique escolhe um item e outro clique no mesmo desfaz; senão Ctrl/Cmd+clique soma itens.
-function BotoesFiltro({ rotulo, itens, filtros, chave, cruzar, unico = true, obrigatorio = false, aoEscolher }) {
+function BotoesFiltro({ rotulo, rotuloAria, itens, filtros, chave, cruzar, unico = true, obrigatorio = false, aoEscolher }) {
   const atual = filtros[chave] || [];
   return <div className="bi-filtro-botoes">{rotulo && <span className="bi-filtro-rotulo">{rotulo}</span>}
-    <div className="bi-anos" data-filtro={chave} role="group" aria-label={rotulo}>
+    <div className="bi-anos" data-filtro={chave} role="group" aria-label={rotulo || rotuloAria}>
       {itens.map(([id, texto]) => <button key={id} type="button" className={'btn' + (atual.includes(id) ? ' atual' : '')} aria-pressed={atual.includes(id)}
         onClick={ev => { if (obrigatorio && atual.includes(id)) return; cruzar(chave, id, { multiplo: !unico && !obrigatorio && (ev.ctrlKey || ev.metaKey) }); aoEscolher?.(id); }}>{texto}</button>)}
     </div></div>;
@@ -179,9 +205,11 @@ export function AmbulatorialMAC({ dados: e, filtros, setFiltros, opcoes, cruzar 
     { id: x.mes, nome: rotuloPeriodo(x.mes), serie: 'Não aprovado', valor: num(x.rejeitado) }]);
   const cor = { 'Não aprovado': '#c4452d' };
   return <>
-    <Periodo filtros={filtros} setFiltros={setFiltros} opcoes={opcoes}/>
-    {(opcoes.docorig || []).length > 0 && <div className="bi-acoes-pagina"><label className="bi-check" title="O BPA consolidado não informa CBO nem residência do paciente">
-      <input type="checkbox" checked={(filtros.bpaC || []).length > 0} onChange={() => setFiltros(f => ({ ...f, bpaC: (f.bpaC || []).length ? [] : ['ignorar'] }))}/>Ignorar BPA consolidado</label></div>}
+    <div className="bi-acoes-pagina bi-acoes-periodo">
+      <Periodo embutido filtros={filtros} setFiltros={setFiltros} opcoes={opcoes}/>
+      {(opcoes.docorig || []).length > 0 && <label className="bi-check" title="O BPA consolidado não informa CBO nem residência do paciente">
+        <input type="checkbox" checked={(filtros.bpaC || []).length > 0} onChange={() => setFiltros(f => ({ ...f, bpaC: (f.bpaC || []).length ? [] : ['ignorar'] }))}/>Ignorar BPA consolidado</label>}
+    </div>
     <Cartoes classe="bi-cards-auto" itens={[['Atendimentos ambulatoriais', n(c.atendimentos)], ['Procedimentos realizados', n(c.procedimentos)], ['Valor total ambulatorial', moeda(c.valor)]]}/>
     <div className="bi-grids">
       <div className="bi-full bi-grids bi-prop-5-2">
@@ -224,7 +252,7 @@ export function InternacoesMAC({ dados: e, filtros, setFiltros, opcoes, cruzar }
   const cor = { Rejeitado: '#c4452d' };
   const flat = (linhas, dica) => linhas.map(x => ({ nome: x.nome, valor: Number(x.qtd), dica: dica(x) }));
   return <>
-    <Periodo filtros={filtros} setFiltros={setFiltros} opcoes={opcoes}/>
+    <div className="bi-acoes-pagina bi-acoes-periodo"><Periodo embutido filtros={filtros} setFiltros={setFiltros} opcoes={opcoes}/></div>
     <Cartoes classe="bi-cards-auto" itens={[['Internações', n(c.aih)], ['Faturamento hospitalar', moeda(c.valor)], ['Valor dos serviços hospitalares', moeda(c.val_sh)], ['Valor dos serviços profissionais', moeda(c.val_sp)]]}/>
     <div className="bi-grids">
       <div className="bi-full"><QtdOuValor titulo="AIHs" subtitulo="Aprovadas e rejeitadas por período: quantidade ou valor total." forma="linha" classe="bi-g-medio" cor={cor} serie={{ area: true }} qtd={qtd} valor={valor} {...sel('periodoSel')}/></div>
@@ -244,7 +272,7 @@ export function HospitalarMAC({ dados: e, filtros, setFiltros, opcoes, cruzar })
   const c = um(e.cartoes), sel = cruzamento(filtros, cruzar);
   const mensal = campo => e.servicos.map(x => ({ id: x.mes, nome: rotuloPeriodo(x.mes), valor: num(x[campo]) }));
   return <>
-    <Periodo filtros={filtros} setFiltros={setFiltros} opcoes={opcoes}/>
+    <div className="bi-acoes-pagina bi-acoes-periodo"><Periodo embutido filtros={filtros} setFiltros={setFiltros} opcoes={opcoes}/></div>
     <Cartoes classe="bi-cards-auto" itens={[['Procedimentos secundários', n(c.secundarios)], ['Valor dos serviços hospitalares', moeda(c.val_sh)], ['Valor dos serviços profissionais', moeda(c.val_sp)]]}/>
     <div className="bi-grids">
       <G titulo="Valor dos serviços profissionais" subtitulo="Honorários dos profissionais (VAL_SP das AIHs aprovadas)." forma="linha" unidade="moeda" classe="bi-g-medio" legenda={false} itens={mensal('val_sp')} {...sel('periodoSel')}/>
@@ -258,57 +286,51 @@ export function HospitalarMAC({ dados: e, filtros, setFiltros, opcoes, cruzar })
 // Comparativo A × B. A = SIA_Comparativo e ✓ SIH_Comparativo; B = ✓ SIA e ✓ SIH (modelos distintos de estabelecimento).
 // Comparativo A × B: A (verde) e B (azul-petróleo) lado a lado, com as barras espelhadas; ano de cada lado em botões e as telas em botões no rodapé.
 const COR_A = { '': '#3a9d5d' }, COR_B = {};
-export function ComparativoMAC({ dados: e, filtros, cruzar, opcoes, aba: abaUrl, mudarAba: definirAba }) {
+export function ComparativoMAC({ dados: e, filtros, setFiltros, cruzar, opcoes, aba: abaUrl, mudarAba: definirAba }) {
   const aba = abaAtual(abaUrl, 'comparativo');
   const abas = ABAS_PAGINA.comparativo;
-  const A = um(e.rotuloA).rotulo, B = um(e.rotuloB).rotulo;
-  const lado = (rotulo, nome, conteudo) => {
-    const a = nome.endsWith('A'), chave = a ? 'anoA' : 'anoB';
-    return <div className={'bi-comparativo-lado ' + (a ? 'lado-a' : 'lado-b')}><div className="bi-box bi-comparativo-rotulo"><span>{nome}</span><strong>{rotulo}</strong></div>
-      <BotoesFiltro rotulo="Ano" itens={opcoes[a ? 'anoA' : 'ano'] || []} filtros={filtros} chave={chave} cruzar={cruzar}/>{conteudo}</div>;
+  const A = um(e.rotuloA), B = um(e.rotuloB);
+  const lado = (contagem, nome, conteudo) => {
+    const a = nome.endsWith('A'), chave = a ? 'anoA' : 'anoB', unidades = a ? 'unidadesA' : 'unidadesB';
+    return <div className={'bi-comparativo-lado ' + (a ? 'lado-a' : 'lado-b')}>
+      <CartaoEstabelecimento nome={nome} lado={a ? 'a' : 'b'} quantidade={contagem.n} pares={opcoes[a ? 'tiposA' : 'tiposB'] || []} valor={filtros[unidades] || []}
+        aoMudar={lista => setFiltros(f => ({ ...f, [unidades]: lista, [a ? 'tipoUnidadeA' : 'tipoUnidadeB']: [] }))}/>
+      <BotoesFiltro rotuloAria="Ano" itens={opcoes[a ? 'anoA' : 'ano'] || []} filtros={filtros} chave={chave} cruzar={cruzar}/>{conteudo}</div>;
   };
   const eA = { cor: COR_A, espelhado: true }, eB = { cor: COR_B };
   const hierA = e.hierA.map(x => ({ ...x, valor_total: Number(x.valor_total), dias: Number(x.dias), diarias: Number(x.diarias), aih: Number(x.aih), proc_rea: Number(x.proc_rea) }));
   const hierB = e.hierB.map(x => ({ ...x, valor_total: Number(x.valor_total), dias: Number(x.dias), aih: Number(x.aih), proc_rea: Number(x.proc_rea) }));
   const N = ['n1', 'n2', 'n3'];
+  // Drill e clique nas barras filtram a tela: o caminho (grupo › subgrupo) é compartilhado pelos dois lados e o clique no procedimento filtra a história.
+  const tri = trilhaNoFiltro(filtros, setFiltros, ['procGrupoSel', 'procSubSel']), triSia = trilhaNoFiltro(filtros, setFiltros, ['siaGrupoSel', 'siaSubSel']), cruz = folha(filtros, cruzar, 'procSel');
   const diaria = ag => dividir(ag.valor_total, ag.dias);
   const media = (ag, campo) => dividir(ag[campo], ag.aih);
   const doB = (caminho, medida) => { const ag = agregadoDoCaminho(hierB, N, caminho); return ag ? medida(ag) : null; };
   const doA = (caminho, medida) => { const ag = agregadoDoCaminho(hierA, N, caminho); return ag ? medida(ag) : null; };
   const evo = linhas => linhas.map(x => ({ nome: rotuloMes(x.mes), valor: dividir(x.valor_total, x.dias) }));
-  const sub = linhas => linhas.map(x => ({ nome: x.nome, valor: Number(x.valor), dica: x.faturamento == null ? undefined : ['Valor total   ' + fmt(x.faturamento, 'moeda')] }));
-  const ambA = e.ambA.map(x => ({ ...x, faturamento: undefined }));
+  const ambHierA = e.ambHierA.map(x => ({ ...x, qtd: Number(x.qtd), valor: Number(x.valor) })), ambHierB = e.ambHierB.map(x => ({ ...x, qtd: Number(x.qtd), valor: Number(x.valor) }));
+  const dicaAmb = ag => ['Valor faturado   ' + fmt(ag.valor, 'moeda')], dicaInt = ag => ['Valor total   ' + fmt(ag.valor_total, 'moeda')];
   return <>
+    <Abas rotulo="Tela do comparativo" opcoes={abas} valor={aba} aoMudar={definirAba}/>
     <div className="bi-comparativo bi-comparar">
-      {aba === 'amb' && <>{lado(A, 'Estabelecimento A', <G titulo="Total de atendimentos" forma="barra" classe="bi-g-topo" legenda={false} serie={eA} itens={sub(ambA)}/>)}
-        {lado(B, 'Estabelecimento B', <G titulo="Total de atendimentos" forma="barra" classe="bi-g-topo" legenda={false} serie={eB} itens={sub(e.ambB)}/>)}</>}
-      {aba === 'int' && <>{lado(A, 'Estabelecimento A', <G titulo="Total de internações" forma="barra" classe="bi-g-topo" legenda={false} serie={eA} itens={sub(e.intA).map((x, i) => ({ ...x, dica: ['Valor   ' + fmt(e.intA[i].faturamento, 'moeda')] }))}/>)}
-        {lado(B, 'Estabelecimento B', <G titulo="Total de internações" forma="barra" classe="bi-g-topo" legenda={false} serie={eB} itens={sub(e.intB).map((x, i) => ({ ...x, dica: ['Valor   ' + fmt(e.intB[i].faturamento, 'moeda')] }))}/>)}</>}
+      {aba === 'amb' && <>{lado(A, 'Estabelecimento A', <Hierarquia titulo="Total de atendimentos" semSubtitulo linhas={ambHierA} niveis={N} unidade="" medida={ag => ag.qtd} classe="bi-g-topo" {...eA} dica={dicaAmb} {...triSia}/>)}
+        {lado(B, 'Estabelecimento B', <Hierarquia titulo="Total de atendimentos" semSubtitulo linhas={ambHierB} niveis={N} unidade="" medida={ag => ag.qtd} classe="bi-g-topo" {...eB} dica={dicaAmb} {...triSia}/>)}</>}
+      {aba === 'int' && <>{lado(A, 'Estabelecimento A', <Hierarquia titulo="Total de internações" semSubtitulo linhas={hierA} niveis={N} unidade="" medida={ag => ag.aih} classe="bi-g-topo" {...eA} dica={dicaInt} {...tri} {...cruz}/>)}
+        {lado(B, 'Estabelecimento B', <Hierarquia titulo="Total de internações" semSubtitulo linhas={hierB} niveis={N} unidade="" medida={ag => ag.aih} classe="bi-g-topo" {...eB} dica={dicaInt} {...tri} {...cruz}/>)}</>}
       {aba === 'diaria' && <>
-        {lado(A, 'Estabelecimento A', <Hierarquia titulo="Valor médio da diária" subtitulo="Grupo › Subgrupo › Procedimento, do menor para o maior valor." linhas={hierA} niveis={N} unidade="moeda" ordem="asc" medida={diaria} classe="bi-g-topo" {...eA}
+        {lado(A, 'Estabelecimento A', <Hierarquia titulo="Valor médio da diária" semSubtitulo linhas={hierA} niveis={N} unidade="moeda" ordem="asc" medida={diaria} classe="bi-g-topo" {...eA} {...tri} {...cruz}
           dica={(ag, caminho) => ['Seu valor médio da diária   ' + fmt(doB(caminho, diaria), 'moeda'), 'Quantidade de AIHs deste grupo   ' + fmt(ag.proc_rea), 'Permanência (dias)   ' + fmt(ag.dias)]}/>)}
-        {lado(B, 'Estabelecimento B', <Hierarquia titulo="Valor médio da diária" subtitulo="Grupo › Subgrupo › Procedimento, do menor para o maior valor." linhas={hierB} niveis={N} unidade="moeda" ordem="asc" medida={diaria} classe="bi-g-topo" {...eB}
+        {lado(B, 'Estabelecimento B', <Hierarquia titulo="Valor médio da diária" semSubtitulo linhas={hierB} niveis={N} unidade="moeda" ordem="asc" medida={diaria} classe="bi-g-topo" {...eB} {...tri} {...cruz}
           dica={ag => ['Permanência (dias)   ' + fmt(ag.dias)]}/>)}</>}
       {aba === 'perm' && <>
-        {lado(A, 'Estabelecimento A', <Hierarquia titulo="Média de permanência" subtitulo="Grupo › Subgrupo › Procedimento. No estabelecimento A, usa o total de diárias (QT_DIARIAS)." linhas={hierA} niveis={N} unidade="dec1" medida={ag => media(ag, 'diarias')} classe="bi-g-topo" {...eA}
+        {lado(A, 'Estabelecimento A', <Hierarquia titulo="Média de permanência" semSubtitulo linhas={hierA} niveis={N} unidade="dec1" medida={ag => media(ag, 'diarias')} classe="bi-g-topo" {...eA} {...tri} {...cruz}
           dica={(ag, caminho) => ['Média de permanência do seu hospital   ' + fmt(doB(caminho, g => media(g, 'dias')), 'dec1'), 'Total de internações   ' + fmt(ag.aih), 'Permanência total   ' + fmt(ag.dias)]}/>)}
-        {lado(B, 'Estabelecimento B', <Hierarquia titulo="Média de permanência" subtitulo="Grupo › Subgrupo › Procedimento." linhas={hierB} niveis={N} unidade="dec1" medida={ag => media(ag, 'dias')} classe="bi-g-topo" {...eB}
+        {lado(B, 'Estabelecimento B', <Hierarquia titulo="Média de permanência" semSubtitulo linhas={hierB} niveis={N} unidade="dec1" medida={ag => media(ag, 'dias')} classe="bi-g-topo" {...eB} {...tri} {...cruz}
           dica={ag => ['Permanência total   ' + fmt(ag.dias), 'Total de internações   ' + fmt(ag.aih)]}/>)}</>}
       {aba === 'evo' && <>{lado(A, 'Estabelecimento A', <G titulo="História · valor médio da diária" subtitulo="Por mês de faturamento." forma="linha" unidade="moeda" classe="bi-g-alto" legenda={false} serie={{ cor: { '': '#3a9d5d' } }} itens={evo(e.evoA)}/>)}
         {lado(B, 'Estabelecimento B', <G titulo="História · valor médio da diária" subtitulo="Por mês de faturamento." forma="linha" unidade="moeda" classe="bi-g-alto" legenda={false} itens={evo(e.evoB)}/>)}</>}
     </div>
-    <div className="bi-abas-rodape"><Abas rotulo="Tela do comparativo" opcoes={abas} valor={aba} aoMudar={definirAba}/></div>
   </>;
-}
-
-// Seletor do procedimento analisado (o mesmo filtro "Análise por procedimento" do painel, direto na página).
-function SeletorProcedimento({ filtros, setFiltros, opcoes }) {
-  const atual = filtros.procedimento?.[0] || '';
-  return <label className="bi-seletor"><span className="bi-filtro-rotulo">Análise por procedimento</span>
-    <select value={atual} onChange={ev => setFiltros(f => ({ ...f, procedimento: ev.target.value ? [ev.target.value] : [] }))}>
-      <option value="">Todos os procedimentos</option>
-      {(opcoes.procedimento || []).map(([id, texto]) => <option key={id} value={id}>{texto}</option>)}
-    </select></label>;
 }
 
 export function EvolucaoMAC({ dados: e, filtros, setFiltros, cruzar, opcoes, aba: abaUrl, mudarAba: definirAba }) {
@@ -319,36 +341,46 @@ export function EvolucaoMAC({ dados: e, filtros, setFiltros, cruzar, opcoes, aba
   const mapa = linhas => new Map(linhas.map(x => [x.mes, x]));
   const dia = mapa(e.diaria), sia = mapa(e.sia);
   // Mês anterior sem linha = vazio; DIVIDE com denominador 0 devolve 0 (diária e SIA) ou vazio (faturamento SIH).
-  const mom = (m, valorDe, zero) => {
-    const meses = [...m.keys()].sort();
+  // Textos das dicas: o valor usado em cada lado da comparação (mês atual e mês anterior).
+  const textoDiaria = x => x ? `${fmt(diariaDe(x), 'moeda')}  (${fmt(Number(x.valor), 'moeda')} ÷ ${fmt(Number(x.dias))} diárias)` : 'sem dados';
+  const textoValor = x => x ? fmt(num(x.valor), 'moeda') : 'sem dados';
+  const mom = (m, valorDe, zero, texto) => {
+    const meses = [...m.keys()].sort().filter(k => !anosSel.length || anosSel.includes(Number(k.slice(0, 4))));
     return meses.map(k => {
       const atual = valorDe(m.get(k)) ?? 0, ant = m.has(anterior(k)) ? valorDe(m.get(anterior(k))) : null;
       let v = null;
       if (ant != null) v = ant === 0 ? (zero ? 0 : null) : 100 * (atual - ant) / ant;
-      return { nome: rotuloMes(k), valor: v };
+      return { nome: rotuloMes(k), valor: v, dica: [`${rotuloMes(k)}   ${texto(m.get(k))}`, `${rotuloMes(anterior(k))}   ${texto(m.get(anterior(k)))}`] };
     });
   };
-  const anos = filtros.ano.length ? filtros.ano.map(Number) : [...new Set(e.anoMes.map(x => Number(x.ano)))];
+  // Os dados trazem todos os anos: o 1º mês do MoM compara com dezembro do ano anterior e o YoY precisa do ano anterior ao escolhido.
+  const anosSel = (filtros.ano || []).map(Number);
+  const anosComDado = [...new Set(e.anoMes.map(x => Number(x.ano)))].sort((x, y) => x - y);
+  // YoY: um único ano, comparado mês a mês com o ano anterior; o ano mais antigo não tem com o que comparar e fica de fora.
+  const anosYoY = anosComDado.slice(1), anoYoY = anosSel.length === 1 && anosYoY.includes(anosSel[0]) ? anosSel[0] : anosYoY.at(-1);
+  useEffect(() => {
+    if (aba === 'yoy' && anoYoY != null && !(anosSel.length === 1 && anosSel[0] === anoYoY)) setFiltros(f => ({ ...f, ano: [String(anoYoY)] }));
+  }, [aba, anoYoY, filtros.ano]);
   const yoy = MESES.map((nome, i) => {
-    const soma = lista => { const ls = e.anoMes.filter(x => Number(x.mes) === i + 1 && lista.includes(Number(x.ano))); return ls.length ? { valor: ls.reduce((s, x) => s + Number(x.valor ?? 0), 0), dias: ls.reduce((s, x) => s + Number(x.dias ?? 0), 0) } : null; };
-    const atual = soma(anos), anterior_ = soma(anos.map(a => a - 1));
+    const doAno = ano => e.anoMes.find(x => Number(x.ano) === ano && Number(x.mes) === i + 1);
+    const atual = doAno(anoYoY), ant = doAno(anoYoY - 1);
     if (!atual) return null;
-    const a = diariaDe(atual), p = diariaDe(anterior_);
-    return { nome, valor: p == null || a == null ? null : p === 0 ? 0 : 100 * (a - p) / p };
+    const a = diariaDe(atual), p = diariaDe(ant);
+    return { nome, valor: p == null || a == null ? null : p === 0 ? 0 : 100 * (a - p) / p, dica: [`${nome} de ${anoYoY}   ${textoDiaria(atual)}`, `${nome} de ${anoYoY - 1}   ${textoDiaria(ant)}`] };
   }).filter(Boolean);
+  // O seletor anual fica no cabeçalho do gráfico, à direita do título.
+  const seletorAno = aba === 'yoy'
+    ? <BotoesFiltro rotuloAria="Ano comparado com o anterior" itens={(opcoes.ano || []).filter(([id]) => anosYoY.includes(Number(id)))} filtros={{ ...filtros, ano: [String(anoYoY)] }} chave="ano" cruzar={cruzar} obrigatorio/>
+    : <BotoesFiltro rotuloAria="Ano (Ctrl+clique soma anos)" itens={opcoes.ano || []} filtros={filtros} chave="ano" cruzar={cruzar} unico={false}/>;
   return <>
-    <div className="bi-filtros-pagina">
-      <BotoesFiltro rotulo="Ano (Ctrl+clique soma anos)" itens={opcoes.ano || []} filtros={filtros} chave="ano" cruzar={cruzar} unico={false}/>
-      <SeletorProcedimento filtros={filtros} setFiltros={setFiltros} opcoes={opcoes}/>
-    </div>
-    {aba === 'diaria' && <G titulo="Valor médio das diárias de internação - evolução em relação ao mês anterior (MoM%)" subtitulo="Linha tracejada: variação zero." forma="linha" unidade="taxa" classe="bi-g-topo bi-full" legenda={false} serie={{ linhaZero: true }}
-      itens={mom(dia, x => diariaDe(x), true)}/>}
-    {aba === 'sia' && <G titulo="Faturamento ambulatorial - evolução em relação ao mês anterior (MoM%)" subtitulo="Linha tracejada: variação zero." forma="linha" unidade="taxa" classe="bi-g-topo bi-full" legenda={false} serie={{ linhaZero: true }}
-      itens={mom(sia, x => num(x.valor), true)}/>}
-    {aba === 'sih' && <G titulo="Faturamento hospitalar - evolução em relação ao mês anterior (MoM%)" subtitulo="Linha tracejada: variação zero." forma="linha" unidade="taxa" classe="bi-g-topo bi-full" legenda={false} serie={{ linhaZero: true }}
-      itens={mom(dia, x => num(x.valor), false)}/>}
-    {aba === 'yoy' && <G titulo="Valor médio das diárias de internação - evolução em relação ao ano anterior (YoY%)" subtitulo="Cada mês do ano contra o mesmo mês do ano anterior. Linha tracejada: variação zero." forma="linha" unidade="taxa" classe="bi-g-topo bi-full" legenda={false} serie={{ linhaZero: true }} itens={yoy}/>}
-    <div className="bi-abas-rodape"><Abas rotulo="Tela da taxa de evolução" opcoes={abas} valor={aba} aoMudar={definirAba}/></div>
+    <Abas rotulo="Tela da taxa de evolução" opcoes={abas} valor={aba} aoMudar={definirAba}/>
+    {aba === 'diaria' && <G controle={seletorAno} titulo="Valor médio das diárias de internação - evolução em relação ao mês anterior (MoM%)" subtitulo="Linha tracejada: variação zero." forma="linha" unidade="taxa" classe="bi-g-topo bi-full" legenda={false} serie={{ linhaZero: true }}
+      itens={mom(dia, x => diariaDe(x), true, textoDiaria)}/>}
+    {aba === 'sia' && <G controle={seletorAno} titulo="Faturamento ambulatorial - evolução em relação ao mês anterior (MoM%)" subtitulo="Linha tracejada: variação zero." forma="linha" unidade="taxa" classe="bi-g-topo bi-full" legenda={false} serie={{ linhaZero: true }}
+      itens={mom(sia, x => num(x.valor), true, textoValor)}/>}
+    {aba === 'sih' && <G controle={seletorAno} titulo="Faturamento hospitalar - evolução em relação ao mês anterior (MoM%)" subtitulo="Linha tracejada: variação zero." forma="linha" unidade="taxa" classe="bi-g-topo bi-full" legenda={false} serie={{ linhaZero: true }}
+      itens={mom(dia, x => num(x.valor), false, textoValor)}/>}
+    {aba === 'yoy' && <G controle={seletorAno} titulo="Valor médio das diárias de internação - evolução em relação ao ano anterior (YoY%)" subtitulo={`Cada mês de ${anoYoY} contra o mesmo mês de ${anoYoY - 1}. Linha tracejada: variação zero.`} forma="linha" unidade="taxa" classe="bi-g-topo bi-full" legenda={false} serie={{ linhaZero: true }} itens={yoy}/>}
   </>;
 }
 
@@ -384,15 +416,15 @@ export function ReprocessamentosMAC({ dados: e, filtros, setFiltros, opcoes }) {
   const c = um(e.cartoes);
   const total = num(c.rejeitadas) || null;
   const taxa = total ? 100 * Number(c.reprocessadas ?? 0) / total : null;
+  const tom = taxa == null ? undefined : taxa < 50 ? 'alerta' : taxa < 80 ? 'atencao' : undefined; // cor da taxa, repetida na diferença
   const vazio = 'Sem AIH rejeitadas para os filtros selecionados.';
   return <>
-    <Cartoes classe="bi-reprocess-cards" itens={[['AIH rejeitadas', n(total)], ['Taxa de reprocessamento', taxa == null ? null : fmt(taxa, 'taxa')], ['Valor rejeitado', moeda(c.valor_rejeitado)], ['Diferença geral', moeda(c.diferenca)]]}/>
-    <MesesAlta opcoes={opcoes.mesAlta} valor={filtros.mesAlta} aoMudar={lista => setFiltros(f => ({ ...f, mesAlta: lista }))}/>
+    <Cartoes classe="bi-reprocess-cards bi-reprocess-tres" itens={[['AIH rejeitadas', n(total)], ['Taxa de reprocessamento', taxa == null ? null : fmt(taxa, 'taxa'), tom], ['Valor rejeitado', moeda(c.valor_rejeitado)],
+      ['Ganhos em reprocessamentos', moeda(c.ganhos)], ['Perdas em reprocessamentos', moeda(Math.abs(Number(c.perdas) || 0))], ['Diferença entre perdas e ganhos', moeda(c.diferenca), tom]]}/>
     <div className="bi-grids bi-reprocess-grid">
-      <G titulo="Erros mais frequentes" subtitulo="Erros das AIH rejeitadas com alta nos últimos 6 meses." forma="barra" classe="bi-g-alto" legenda={false} mensagemVazia={vazio} itens={plano(e.erros)}/>
+      <G titulo="Erros mais frequentes" subtitulo="Erros das AIH rejeitadas com alta nos últimos 6 meses." forma="barra" classe="bi-g-alto" cor={{ '': 'atencao' }} legenda={false} mensagemVazia={vazio} itens={plano(e.erros)}/>
       <Grafico titulos={['Situação geral do processamento das AIHs']} subtitulo="AIH rejeitadas com alta nos últimos 6 meses." tipo="rosca" inicial="valor" alternavel={false} classe="bi-g-alto" mensagemVazia={vazio}
-        itens={e.situacao.map(x => ({ id: x.nome, nome: x.nome, valor: Number(x.valor) }))}/>
-      <div className="bi-box bi-reprocess-total"><strong>{n(total) ?? '(Em branco)'}</strong><span>Total de internações</span></div>
+        itens={e.situacao.map(x => ({ id: x.nome, nome: x.nome, valor: Number(x.valor), cor: x.nome === 'Não reprocessada' ? 'atencao' : undefined }))}/>
     </div>
   </>;
 }
@@ -402,26 +434,26 @@ const mesNome = m => m == null ? '' : MESES[Number(m) - 1];
 export function DetalheSIHMAC({ dados: e }) {
   return <>
     <p className="bi-nota">Ano e mês vêm do SIA (mês de processamento), que não tem relação com o SIH: cada mês repete os totais do SIH.</p>
-    <TabelaAvancada nome="Detalhe SIH" colunas={[['ano', 'Ano', null, 'ano'], ['mes', 'Mês', mesNome, 'mes'], ['codigo', 'Código', null, 'digitos'], ['procedimento', 'Procedimento', null, 'texto'],
+    <TabelaAvancada ajustarAltura nome="Detalhe SIH" colunas={[['ano', 'Ano', null, 'ano'], ['mes', 'Mês', mesNome, 'mes'], ['codigo', 'Código', null, 'digitos'], ['procedimento', 'Procedimento', null, 'texto'],
       ['val_sp', 'Valor SP', moeda, 'numero'], ['val_sh', 'Valor SH', moeda, 'numero'], ['val_tot', 'Valor total', moeda, 'numero'],
       ['aih', 'AIH', n, 'numero'], ['dias', 'Diárias (DIAS_PERM)', n, 'numero'], ['diagnostico', 'Diagnóstico principal', null, 'alfanum']]} linhas={e.tabela}/>
   </>;
 }
 export function DetalheSIAMAC({ dados: e }) {
-  return <TabelaAvancada nome="Detalhe SIA" colunas={[['ano', 'Ano', null, 'ano'], ['mes', 'Mês', mesNome, 'mes'], ['codigo', 'Código', null, 'digitos'], ['procedimento', 'Procedimento', null, 'texto'],
+  return <TabelaAvancada ajustarAltura nome="Detalhe SIA" colunas={[['ano', 'Ano', null, 'ano'], ['mes', 'Mês', mesNome, 'mes'], ['codigo', 'Código', null, 'digitos'], ['procedimento', 'Procedimento', null, 'texto'],
     ['qtdpro', 'Qtd. apres.', n, 'numero'], ['qtdapr', 'Qtd. aprov.', n, 'numero'], ['valpro', 'Vlr. apres.', moeda, 'numero'], ['valapr', 'Vlr. aprov.', moeda, 'numero'],
     ['qtd_nao', 'Qtd. não aprovada', v => Number(v) > 0 ? n(v) : '', 'numero'], ['val_nao', 'Vlr. não aprovado', v => Number(v) > 0 ? moeda(v) : '', 'numero'], ['subgrupo', 'Subgrupo', null, 'texto']]} linhas={e.tabela}/>;
 }
 export function ServicosProfissionaisMAC({ dados: e }) {
-  return <TabelaAvancada nome="Serviços profissionais" colunas={[['competencia', 'Competência', rotuloMes, 'competencia'], ['aih', 'Número da AIH', null, 'digitos'], ['codigo', 'Código', null, 'digitos'],
+  return <TabelaAvancada ajustarAltura nome="Serviços profissionais" colunas={[['competencia', 'Competência', rotuloMes, 'competencia'], ['aih', 'Número da AIH', null, 'digitos'], ['codigo', 'Código', null, 'digitos'],
     ['procedimento', 'Procedimentos secundários', null, 'texto'], ['valor', 'Valor do ato', moeda, 'numero'], ['qtd', 'Qtd. do procedimento', n, 'numero']]} linhas={e.tabela}/>;
 }
 // Os cartões somam as parcelas das linhas que passam pelos filtros das colunas: mudam a cada tecla digitada.
 const somar = (linhas, campo) => linhas.reduce((s, l) => s + (Number(l[campo]) || 0), 0);
 export function ReprocessamentosAIHMAC({ dados: e }) {
-  return <TabelaAvancada nome="Reprocessamentos AIH" vazio="Sem AIH rejeitadas para os filtros selecionados." linhas={e.tabela}
-    topo={linhas => <Cartoes classe="bi-cards-auto" itens={[['Ganhos em reprocessamentos', moeda(somar(linhas, 'ganho'))], ['Perdas em reprocessamentos', moeda(somar(linhas, 'perda'))],
-      ['Diferença geral (perdas + ganhos em reprocessamentos)', moeda(somar(linhas, 'diferenca_geral'))]]}/>}
+  return <TabelaAvancada ajustarAltura nome="Reprocessamentos AIH" vazio="Sem AIH rejeitadas para os filtros selecionados." linhas={e.tabela}
+    topo={linhas => <Cartoes classe="bi-cards-auto" itens={[['Ganhos em reprocessamentos', moeda(somar(linhas, 'ganho'))], ['Perdas em reprocessamentos', moeda(Math.abs(somar(linhas, 'perda')))],
+      ['Diferença entre perdas e ganhos', moeda(somar(linhas, 'diferenca_geral'))]]}/>}
     colunas={[['situacao', 'Situação geral', null, 'texto'], ['aih', 'AIH', null, 'digitos'], ['erro', 'Erro', null, 'texto'], ['rejeicao', 'Mês da rejeição', rotuloMes, 'competencia'],
       ['aprovacao', 'Mês da aprovação', rotuloMes, 'competencia'], ['procedimento', 'Procedimento realizado', null, 'texto'],
       ['rejeitado', 'Valor rejeitado', moeda, 'numero'], ['aprovado', 'Valor aprovado', moeda, 'numero'], ['diferenca', 'Diferença', moeda, 'numero']]}/>;
@@ -431,9 +463,7 @@ export function ReprocessamentosAIHMAC({ dados: e }) {
 export const DETALHES_MAC = ['detalhe-sih', 'detalhe-sia', 'servicos-profissionais', 'reprocessamentos-aih'];
 export function NavDetalheMAC({ estudo, atual }) {
   const base = '#/mac/' + estudo.id + '/';
-  return <div className="bi-detail-toolbar"><a className="btn" href={'#/mac/' + estudo.id}>← Voltar</a>
-    <nav className="bi-detail-tabs" aria-label="Tabelas de detalhe">{DETALHES_MAC.map(rota => <a key={rota} href={base + rota} className={'btn' + (atual === rota ? ' atual' : '')}
-      aria-current={atual === rota ? 'page' : undefined}>{PAGINAS_MAC[rota][0]}</a>)}</nav></div>;
+  return <Navbar rotulo="Tabelas de detalhe" itens={DETALHES_MAC.map(rota => ({ id: rota, titulo: PAGINAS_MAC[rota][0], href: base + rota, atual: atual === rota }))}/>;
 }
 
 // Filtros cruzados de cada página: aparecem como filtro aplicado (chip), não no painel de filtros. [chave, rótulo, 'cruzado', opções, formatador]
@@ -451,7 +481,7 @@ export const BASE = [['unidades', 'Estabelecimento'], ['tipoUnidade', 'Tipo de u
 const SIH_FILTROS = BASE;
 // rota → [título, componente, consulta, campos do painel de filtros ([chave, rótulo, 'unico'?, chave das opções?]), fonte, rótulo no menu (opcional)]
 export const PAGINAS_MAC = {
-  'cnes': ['CNES', CNESMAC, 'cnes', BASE, 'CNES (DATASUS)'],
+  'cnes': ['CNES', CNESMAC, 'cnes', [...BASE, ['especialidadeSel', 'Especialidade', 'cruzado']], 'CNES (DATASUS)'],
   'faturamento': ['Faturamento', FaturamentoMAC, 'faturamento', [['ano', 'Ano', 'fixo'], ...BASE], 'SIA/SIH (DATASUS)'],
   'faturamento-e-saida': ['Defasagem do faturamento · por mês de faturamento', FaturamentoSaidaMAC, 'faturamentoSaida', [['anoFat', 'Ano de faturamento', 'fixo'], ['mesFat', 'Mês de faturamento', 'fixo'], ['carater', 'Caráter de atendimento'], ['resolutividade', 'CIDs sensíveis à APS'], ...BASE], 'SIH/SUS (DATASUS)', 'Defasagem do faturamento'],
   'saida-e-faturamento': ['Defasagem do faturamento · por mês de alta', SaidaFaturamentoMAC, 'saidaFaturamento', [['anoSaida', 'Ano de alta', 'fixo'], ['mesSaida', 'Mês de alta', 'fixo'], ['carater', 'Caráter de atendimento'], ['resolutividade', 'CIDs sensíveis à APS'], ...BASE], 'SIH/SUS (DATASUS)'],
@@ -460,8 +490,8 @@ export const PAGINAS_MAC = {
   'internacoes': ['Internações', InternacoesMAC, 'internacoes', [['ano', 'Ano'], ['carater', 'Caráter de atendimento'], ['leito', 'Leito'], ['resolutividade', 'CID principal sensível à Atenção Básica?', 'unico'], ['complexidade', 'Complexidade'], ...BASE,
     X.periodo, X.procGrupo, X.procSub, X.proc, X.estab], 'SIH/SUS (DATASUS)'],
   'producao-hospitalar': ['Produção hospitalar', HospitalarMAC, 'hospitalar', [['ano', 'Ano'], ...BASE, X.periodo, X.spGrupo, X.spSub, X.spProc], 'SIH/SUS (DATASUS)'],
-  'comparativo': ['Comparativo', ComparativoMAC, 'comparativo', [['procedimento', 'Procedimento', 'unico'], ['unidadesA', 'Estabelecimento A'], ['tipoUnidadeA', 'Tipo de unidade A'], ['anoA', 'Ano A', 'fixo'], ['unidadesB', 'Estabelecimento B'], ['tipoUnidadeB', 'Tipo de unidade B'], ['anoB', 'Ano B', 'fixo', 'ano']], 'SIA/SIH (DATASUS)'],
-  'taxa-de-evolucao': ['Taxa de evolução', EvolucaoMAC, 'evolucao', [['procedimento', 'Análise por procedimento', 'unico'], ['ano', 'Ano', 'fixo'], ...BASE], 'SIA/SIH (DATASUS)'],
+  'comparativo': ['Comparativo', ComparativoMAC, 'comparativo', [['anoA', 'Ano A', 'fixo'], ['anoB', 'Ano B', 'fixo', 'ano'], X.procGrupo, X.procSub, X.proc, X.siaGrupo, X.siaSub], 'SIA/SIH (DATASUS)'],
+  'taxa-de-evolucao': ['Taxa de evolução', EvolucaoMAC, 'evolucao', [['procedimento', 'Análise por procedimento', 'arvore'], ['ano', 'Ano', 'fixo'], ...BASE], 'SIA/SIH (DATASUS)'],
   'especialidades': ['Especialidades', EspecialidadesMAC, 'especialidades', [['ano', 'Ano', 'cruzado', 'anoEsp'], ...BASE, X.procGrupo, X.procSub], 'SIA/SIH (DATASUS)'],
   'reprocessamentos': ['Reprocessamentos', ReprocessamentosMAC, 'reprocessamentos', [['mesAlta', 'Mês da alta'], ...BASE], 'SIH/SUS (DATASUS)'],
   'detalhe-sih': ['SIH', DetalheSIHMAC, 'detalheSIH', SIH_FILTROS, 'SIH/SUS (DATASUS)'],

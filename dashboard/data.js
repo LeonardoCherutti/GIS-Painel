@@ -134,11 +134,13 @@ async function iniciar(estudo, ibge6, signal, progresso) {
   };
   let opcoes;
   try {
-    opcoes = await cache.obter('opcoes', async () => {
+    // A chave das opções inclui o SQL delas: mudou uma consulta de opções, o resultado guardado deixa de valer sem precisar mexer em versão.
+    const consultasOpc = cfg.opcoes();
+    opcoes = await cache.obter('opcoes|' + (await sha256(JSON.stringify(consultasOpc))).slice(0, 16), async () => {
       const { con } = await motor;
       progresso('Preparando os filtros…');
       const lista = {};
-      for (const [nome, consulta] of Object.entries(cfg.opcoes())) lista[nome] = (await executar(con, consulta)).map(x => [x.id, x.texto]);
+      for (const [nome, consulta] of Object.entries(consultasOpc)) lista[nome] = (await executar(con, consulta)).map(x => 'tipo' in x ? [x.id, x.texto, x.tipo, ...('tipo2' in x ? [x.tipo2] : [])] : [x.id, x.texto]);
       return lista;
     });
   } catch (erro) {

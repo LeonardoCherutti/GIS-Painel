@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { compactarTextoMoeda } from './graficos.jsx';
 
@@ -11,13 +11,19 @@ export function AcoesTopo({ children }) {
   return alvo ? createPortal(children, alvo) : <>{children}</>;
 }
 
+const semAcento = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const textoDoNo = no => no == null || typeof no === 'boolean' ? '' : typeof no === 'string' || typeof no === 'number' ? String(no) : Array.isArray(no) ? no.map(textoDoNo).join(' ') : textoDoNo(no.props?.children);
+
+// Lista suspensa (details): a lista abre por cima do conteúdo (posição absoluta, sem mexer na altura do que há em volta)
+// e traz um campo de busca que filtra as opções (children) enquanto se digita.
 export function Menu({ titulo, resumo, children }) {
-  const ref = useRef(null);
+  const ref = useRef(null), busca = useRef(null), [consulta, definirConsulta] = useState('');
   function aoAbrir() {
-    if (!ref.current?.open) return;
+    if (!ref.current?.open) { definirConsulta(''); return; }
     ref.current.closest('.bi').querySelectorAll('details.bi-select[open]').forEach(outro => {
       if (outro !== ref.current) outro.open = false;
     });
+    busca.current?.focus();
   }
   useEffect(() => {
     const fecharFora = e => {
@@ -26,6 +32,8 @@ export function Menu({ titulo, resumo, children }) {
     document.addEventListener('pointerdown', fecharFora);
     return () => document.removeEventListener('pointerdown', fecharFora);
   }, []);
+  const q = semAcento(consulta.trim());
+  const itens = React.Children.toArray(children), visiveis = (q ? itens.filter(c => semAcento(textoDoNo(c)).includes(q)) : itens).map(c => React.isValidElement(c) && c.props.title == null && c.type === 'label' ? React.cloneElement(c, { title: textoDoNo(c) }) : c);
   return <details ref={ref} className="bi-select" onToggle={aoAbrir} onKeyDown={e => {
     if (e.key === 'Escape') {
       ref.current.open = false;
@@ -33,7 +41,10 @@ export function Menu({ titulo, resumo, children }) {
     }
   }}>
     <summary>{titulo}{resumo && <b>{resumo}</b>}</summary>
-    <div className="bi-opcoes">{children}</div>
+    <div className="bi-opcoes">
+      <input ref={busca} type="search" className="bi-opcoes-busca" placeholder="Buscar…" aria-label="Buscar nas opções" autoComplete="off" value={consulta} onChange={e => definirConsulta(e.target.value)}/>
+      <div className="bi-opcoes-lista">{visiveis.length ? visiveis : <p className="bi-opcoes-vazio">Nenhuma opção encontrada.</p>}</div>
+    </div>
   </details>;
 }
 
