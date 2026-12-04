@@ -42,7 +42,9 @@ a{color:inherit}
 header{display:flex;align-items:center;gap:16px;padding:18px var(--page-gutter);position:sticky;top:0;z-index:5;
   backdrop-filter:saturate(1.4) blur(14px);background:color-mix(in srgb,var(--bg) 78%,transparent);border-bottom:1px solid transparent;transition:border-color .2s}
 header.rolou{border-color:var(--line)}
-.marca{display:flex;align-items:center;flex:none}
+.marca{display:flex;align-items:center;flex:none;transition:opacity .16s ease}
+.marca:hover{opacity:.8}
+.marca:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:6px}
 .marca picture{display:block;width:145px;height:auto;line-height:0}
 .marca img{display:block;width:100%;height:auto;object-fit:contain}
 .crumbs{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--ink-3);margin-left:12px;min-width:0;overflow:hidden}
@@ -132,7 +134,7 @@ footer{padding:8px 16px;text-align:center;font-size:12.5px;color:var(--ink-3)}
 </head>
 <body>
 <header id="topo">
-  <div class="marca"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/gis-branco.webp" id="logo-auto-escuro"><img src="./assets/gis-cor.webp" alt="GIS – Gestão Inteligente em Saúde"></picture></div>
+  <a class="marca" href="#/" aria-label="Ir para o início" title="Início"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/gis-branco.webp" id="logo-auto-escuro"><img src="./assets/gis-cor.webp" alt="GIS – Gestão Inteligente em Saúde"></picture></a>
   <nav class="crumbs" id="crumbs" aria-label="Navegação"></nav>
   <div class="sp"></div>
   <div id="acoes-topo"></div>
@@ -162,7 +164,8 @@ const iniciais = s => s.split(/\s+/).filter(w => w.length>2).slice(0,2).map(w =>
 const estado = { uf: 'Todos', q: '', ordem: 'desc' };
 
 function crumbs(partes){
-  $('#crumbs').innerHTML = partes.map((p,i) => {
+  // Na tela inicial só haveria o próprio "Início": a trilha fica vazia.
+  $('#crumbs').innerHTML = partes.length < 2 ? '' : partes.map((p,i) => {
     const ult = i === partes.length-1;
     return (i? ICO.chev : '') + (ult ? `<span class="atual">${esc(p.t)}</span>` : `<button data-go="${p.h}">${esc(p.t)}</button>`);
   }).join('');
