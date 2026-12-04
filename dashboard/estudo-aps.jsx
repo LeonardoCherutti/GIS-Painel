@@ -88,10 +88,6 @@ export function RedeAPS({ dados: e, filtros, cruzar }) {
         itens={barras(e.menorVinculo, x => ['Código CBO   ' + x.codigo])} legenda={false} {...sel('cboSel')}/>
       <G titulo="Profissionais SUS por estabelecimento (10 maiores)" forma="barra" classe="bi-g-medio" itens={barras(e.estabelecimentos, x => ['CNES   ' + x.codigo])} legenda={false} {...sel('estabSel')}/>
       <G titulo="Equipes ativas nos estabelecimentos selecionados" forma="barra" classe="bi-g-medio" itens={barras(e.equipes)} legenda={false}/>
-      <div className="bi-grids" style={{ gridTemplateColumns: '1fr' }}>
-        <Cartoes classe="bi-cards-auto" itens={[['Ocupação com mais profissionais SUS', linhas1(e.maisSus).nome]]}/>
-        <Cartoes classe="bi-cards-auto" itens={[['Ocupação com maior carga horária SUS', linhas1(e.maisCh).nome]]}/>
-      </div>
     </div>
   </>;
 }
