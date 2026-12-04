@@ -147,9 +147,9 @@ export function ProcedimentosAPS({ dados: e, filtros, setFiltros, cruzar }) {
       <div className="bi-full"><Hierarquia titulo="Procedimentos da APS por grupo, subgrupo e procedimento" linhas={hierarquia} {...trilhaNoFiltro(filtros, setFiltros, ['procGrupoSel', 'procSubSel'])} niveis={['grupo', 'subgrupo', 'procedimento']}
         dica={ag => ag.codigo ? ['Código do procedimento   ' + ag.codigo] : undefined} classe="bi-g-topo bi-full"
         aoFolha={(x, o) => cruzar('procSel', x.nome, o)} selecionados={filtros.procSel}/></div>
-      <div className="bi-full"><G titulo="Procedimentos da APS por mês e grupo" forma="coluna" empilhado classe="bi-g-alto" itens={serie(e.porMes)} rotulos={false} {...sel('competenciaSel')}/></div>
+      <div className="bi-full"><G titulo="Procedimentos da APS por mês e grupo" forma="coluna" empilhado classe="bi-g-alto" itens={serie(e.porMes)} {...sel('competenciaSel')}/></div>
       <G titulo="Procedimentos mais realizados (15)" subtitulo="Somente procedimentos com código SIGTAP." forma="barra" classe="bi-g-alto" legenda={false} itens={barras(e.topo, x => ['Código do procedimento   ' + x.codigo])} {...sel('procSel')}/>
-      <G titulo="Procedimentos SIGTAP diferentes por mês" forma="linha" classe="bi-g-alto" legenda={false} itens={barras(e.distintosMes)} {...sel('competenciaSel')}/>
+      <G titulo="Procedimentos registrados por mês" forma="linha" classe="bi-g-alto" legenda={false} itens={barras(e.registradosMes)} {...sel('competenciaSel')}/>
     </div>
   </>;
 }
@@ -178,8 +178,10 @@ export function AmbulatorialAPS({ dados: e, filtros, setFiltros, cruzar }) {
   return <>
     <Cartoes classe="bi-cards-auto" itens={[['Valor aprovado', moeda(c.aprovado)], ['Valor apresentado', moeda(c.apresentado)], ['Aprovado sobre apresentado', taxa(razao)], ['Procedimentos aprovados', n(c.quantidade)]]}/>
     <div className="bi-grids">
-      <G titulo="Valor aprovado e rejeitado por mês" forma="linha" unidade="moeda" classe="bi-g-medio" cor={{ 'Valor rejeitado': '#c4452d' }} itens={meses} {...sel('competenciaSel')}/>
+      <div className="bi-full bi-grids bi-prop-5-2">
+      <G titulo="Valor aprovado e rejeitado por mês" forma="linha" unidade="moeda" classe="bi-g-medio" serie={{ area: true }} cor={{ 'Valor rejeitado': '#c4452d' }} itens={meses} {...sel('competenciaSel')}/>
       <QtdOuValor inicial="valor" titulo="Fonte de financiamento" tipo="rosca" classe="bi-g-medio" valor={barras(e.financiamento).map(x => ({ ...x, id: x.nome }))} qtd={barras(e.financiamentoQtd).map(x => ({ ...x, id: x.nome }))} {...sel('finSel')}/>
+      </div>
       <QtdOuValor inicial="valor" titulo="Aprovado por grupo de procedimentos" forma="barra" classe="bi-g-medio" legenda={false} serie={{ forma: 'barra' }} valor={barras(e.grupos)} qtd={barras(e.gruposQtd)} {...sel('grupoSel')}/>
       <QtdOuValor inicial="valor" titulo="Procedimentos de maior aprovação (10)" classe="bi-g-medio" legenda={false} serie={{ forma: 'barra' }} valor={barras(e.procedimentos, dicaCodigo)} qtd={barras(e.procedimentosQtd, dicaCodigo)} {...sel('procSel')}/>
       <QtdOuValor inicial="valor" titulo="Ocupações do executante de maior aprovação (10)" classe="bi-g-medio" legenda={false} serie={{ forma: 'barra' }} valor={barras(e.ocupacoes, dicaCbo)} qtd={barras(e.ocupacoesQtd, dicaCbo)} {...sel('cboSel')}/>
@@ -202,8 +204,10 @@ export function MacAPS({ dados: e }) {
       <Tabela colunas={[['documento', 'Portaria'], ['data', 'Data'], ['tipo', 'Tipo'], ['assunto', 'Assunto'], ['recurso', 'Recurso'], ['parcela', 'Efeito financeiro (parcela)'], ['valor', 'Valor anual da portaria', moeda]]} linhas={e.portarias}/></BotaoModal></div>
     <div className="bi-grids" style={{ marginTop: '1rem' }}>
       <div className="bi-full"><G titulo="Produção MAC aprovada por mês" subtitulo="A série hospitalar mostra o total do período em todos os meses." forma="coluna" unidade="moeda" classe="bi-g-alto" itens={meses}/></div>
-      <G titulo="Composição do teto MAC" forma="barra" unidade="moeda" classe="bi-g-medio" legenda={false} itens={barras(e.componentes)}/>
-      <G titulo="Evolução anual do teto MAC" forma="linha" unidade="moeda" classe="bi-g-medio" legenda={false} itens={barras(e.evolucao)}/>
+      <div className="bi-full bi-grids bi-prop-2-5">
+        <G titulo="Composição do teto MAC" forma="barra" unidade="moeda" classe="bi-g-medio" legenda={false} itens={barras(e.componentes)}/>
+        <G titulo="Evolução anual do teto MAC" forma="linha" unidade="moeda" classe="bi-g-medio" legenda={false} itens={barras(e.evolucao)}/>
+      </div>
       <div className="bi-full"><G titulo="Repasses do FNS ao MAC por mês (sem FAEC)" forma="coluna" unidade="moeda" classe="bi-g-medio" legenda={false} itens={barras(e.fns)}/></div>
     </div>
   </>;

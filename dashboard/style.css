@@ -413,3 +413,14 @@ html{scrollbar-gutter:stable}
 .bi-controles.bi-controles-reservado{display:flex;min-height:2rem;align-items:center;justify-content:flex-start}
 .bi-controles.bi-controles-solto{display:block;margin:0;height:0;min-height:0}
 .bi-controles-reservado .bi-chips{margin:0}
+
+/* Árvore de decomposição: cada coluna rola sozinha quando passa da altura máxima; o cabeçalho e as outras colunas ficam parados */
+.bi-decomp-lista{position:absolute;left:0;right:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
+
+/* Município (principal) e data de atualização (secundária, mais leve e menor, separada por um traço) abaixo do título */
+.bi-subtitulo{display:flex;align-items:baseline;flex-wrap:wrap;gap:.2rem 0}
+.bi-atualizado{margin-left:.75rem;padding-left:.75rem;border-left:1px solid var(--line);font-size:.8rem;color:var(--ink-3)}
+body.bi-aberto #rodape{display:none}
+.bi-prop-5-2{grid-template-columns:minmax(0,5fr) minmax(0,2fr)}
+.bi-prop-2-5{grid-template-columns:minmax(0,2fr) minmax(0,5fr)}
+@media(max-width:900px){.bi-prop-5-2,.bi-prop-2-5{grid-template-columns:1fr}}

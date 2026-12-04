@@ -300,7 +300,10 @@ $('#tema').onclick = () => {
   sincronizarLogo();
   try{ localStorage.setItem('gis-tema', raiz.dataset.theme); }catch(_){}
 };
-$('#rodape').textContent = `Atualizado em ${DADOS.gerado_em}`;
+// Só a data (sem a hora). Dentro de um painel, o rodapé some e a data aparece ao lado do município, abaixo do título.
+const atualizadoEm = String(DADOS.gerado_em).split(' ')[0];
+$('#rodape').textContent = `Atualizado em ${atualizadoEm}`;
+$('#rodape').dataset.data = atualizadoEm;
 rota();
 </script>
 </body>

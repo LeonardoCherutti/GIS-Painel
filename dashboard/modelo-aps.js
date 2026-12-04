@@ -180,7 +180,7 @@ export const consultasAPS = {
       ['s.procedimento IN (SELECT procedimento FROM dim_procedimento WHERE COALESCE(grupo_desc, \'(Em branco)\')', g.procGrupoSel, ')'],
       ['s.procedimento IN (SELECT procedimento FROM dim_procedimento WHERE COALESCE(subgrupo_desc, \'(Em branco)\')', g.procSubSel, ')']);
     const w = W([]), wMes = W([], sem(f, 'competenciaSel')), wProc = W([], sem(f, 'procSel', 'procGrupoSel', 'procSubSel'));
-    const wTopo = W(['s.com_codigo'], sem(f, 'procSel')), wDistintos = W(['s.com_codigo'], sem(f, 'competenciaSel'));
+    const wTopo = W(['s.com_codigo'], sem(f, 'procSel')), wRegistrados = W([], sem(f, 'competenciaSel'));
     return {
       cartoes: consulta(`SELECT SUM(quantidade) AS registrados, COUNT(DISTINCT procedimento) FILTER (WHERE com_codigo) AS distintos,
         SUM(quantidade) FILTER (WHERE com_codigo) AS com_codigo, ${populacao} AS populacao FROM fato_aps_sigtap s${w.sql}`, w.valores),
@@ -192,8 +192,8 @@ export const consultasAPS = {
         GROUP BY c.competencia, c.rotulo, c.ordem, 3 ORDER BY c.ordem, 3`, wMes.valores),
       topo: consulta(topo(`SELECT COALESCE(d.descricao, '(Em branco)') AS nome, MIN(s.procedimento) AS codigo, SUM(s.quantidade) AS valor FROM fato_aps_sigtap s
         LEFT JOIN dim_procedimento d ON d.procedimento = s.procedimento${wTopo.sql} GROUP BY d.descricao`, 15), wTopo.valores),
-      distintosMes: consulta(`SELECT c.competencia AS id, c.rotulo AS nome, COUNT(DISTINCT s.procedimento) AS valor FROM fato_aps_sigtap s JOIN dim_competencia_APS c ON c.competencia = s.competencia
-        ${wDistintos.sql} GROUP BY c.competencia, c.rotulo, c.ordem ORDER BY c.ordem`, wDistintos.valores)
+      registradosMes: consulta(`SELECT c.competencia AS id, c.rotulo AS nome, SUM(s.quantidade) AS valor FROM fato_aps_sigtap s JOIN dim_competencia_APS c ON c.competencia = s.competencia
+        ${wRegistrados.sql} GROUP BY c.competencia, c.rotulo, c.ordem ORDER BY c.ordem`, wRegistrados.valores)
     };
   },
   vinculo: () => {

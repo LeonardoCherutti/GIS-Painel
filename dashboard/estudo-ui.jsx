@@ -124,7 +124,7 @@ export function Hierarquia({ titulo, subtitulo, linhas, niveis, medida = ag => a
 // linhas: objetos com os campos de `niveis` (texto) e medidas numéricas. rotulos: nome de cada nível (cabeçalhos).
 // medida(ag) → valor do nó (null some); texto(ag, total) → texto do valor; dica(ag) → linhas extras do tooltip do nó.
 // Os nós começam folga px abaixo da linha do cabeçalho da coluna.
-const ARV = { largura: 264, espaco: 72, altura: 62, vao: 8, cabecalho: 40, folga: 16, passo: 10, mais: 34 };
+const ARV = { largura: 264, espaco: 72, altura: 62, vao: 8, cabecalho: 40, folga: 16, passo: 10, mais: 34, vista: 410 };
 
 function colunasDaArvore(linhas, niveis, medida, caminho, limites, rotuloRaiz) {
   const raizAg = agregar(linhas), total = medida(raizAg);
@@ -148,17 +148,16 @@ function colunasDaArvore(linhas, niveis, medida, caminho, limites, rotuloRaiz) {
   return { colunas, total };
 }
 
-// Posições: cada coluna fica centrada na altura do nó pai (sem passar do topo).
+// Cada coluna fica centralizada na altura da maior coluna (até ARV.vista); a coluna mais alta que isso rola sozinha, com o cabeçalho fixo.
+// c.ys: posição de cada nó dentro da própria lista; c.alturaLista: altura da lista inteira; c.vista: altura visível; c.topo: onde a lista começa abaixo do cabeçalho.
 function posicionar(colunas) {
-  let paiY = ARV.altura / 2, fundo = 0;
-  for (const c of colunas) {
-    const n = c.nos.length, alturaLista = n * ARV.altura + (n - 1) * ARV.vao + (c.resto ? ARV.mais + ARV.vao : 0);
-    c.topo = Math.max(0, paiY - alturaLista / 2);
-    c.ys = c.nos.map((_, i) => c.topo + i * (ARV.altura + ARV.vao));
-    fundo = Math.max(fundo, c.topo + alturaLista);
-    if (c.escolhido >= 0) paiY = c.ys[c.escolhido] + ARV.altura / 2;
-  }
-  return fundo;
+  const alturas = colunas.map(c => { const n = c.nos.length; return n * ARV.altura + (n - 1) * ARV.vao + (c.resto ? ARV.mais + ARV.vao : 0); });
+  const vista = Math.min(Math.max(...alturas), ARV.vista);
+  colunas.forEach((c, i) => {
+    c.alturaLista = alturas[i]; c.vista = Math.min(alturas[i], vista); c.topo = (vista - c.vista) / 2;
+    c.ys = c.nos.map((_, k) => k * (ARV.altura + ARV.vao));
+  });
+  return vista;
 }
 
 export function Arvore({ titulo, subtitulo, linhas, niveis, rotulos = [], medida = ag => ag.valor, texto, dica, vazio = 'Sem dados para os filtros selecionados.', rotuloRaiz, caminho: caminhoExterno, aoCaminho }) {
@@ -167,8 +166,12 @@ export function Arvore({ titulo, subtitulo, linhas, niveis, rotulos = [], medida
   const caminho = caminhoExterno ?? caminhoInterno;
   const [limites, definirLimites] = useState({});
   const rolagem = useRef(null);
+  const [rolados, definirRolados] = useState({}); // scrollTop de cada coluna (os conectores acompanham)
   const { colunas, total } = useMemo(() => colunasDaArvore(linhas, niveis, medida, caminho, limites, rotuloRaiz), [linhas, niveis, caminho, limites, rotuloRaiz]);
   const fundo = posicionar(colunas);
+  const base = ARV.cabecalho + ARV.folga;
+  // Posição vertical de um nó na área, descontando a rolagem da coluna; fora da janela da coluna → null (conector some).
+  const yDe = (c, k) => { const y = c.topo + c.ys[k] + ARV.altura / 2 - (rolados[c.nivel] || 0); return y < c.topo || y > c.topo + c.vista ? null : base + y; };
   const x = i => i * (ARV.largura + ARV.espaco);
   const largura = x(colunas.length - 1) + ARV.largura;
   const altura = (ARV.cabecalho + ARV.folga) + fundo;
@@ -185,9 +188,11 @@ export function Arvore({ titulo, subtitulo, linhas, niveis, rotulos = [], medida
   colunas.forEach((c, i) => {
     const prox = colunas[i + 1];
     if (!prox || c.escolhido < 0) return;
-    const x1 = x(i) + ARV.largura, y1 = (ARV.cabecalho + ARV.folga) + c.ys[c.escolhido] + ARV.altura / 2, x2 = x(i + 1), meio = (x1 + x2) / 2;
-    prox.ys.forEach((y, j) => {
-      const y2 = (ARV.cabecalho + ARV.folga) + y + ARV.altura / 2;
+    const x1 = x(i) + ARV.largura, y1 = yDe(c, c.escolhido), x2 = x(i + 1), meio = (x1 + x2) / 2;
+    if (y1 == null) return;
+    prox.ys.forEach((_, j) => {
+      const y2 = yDe(prox, j);
+      if (y2 == null) return;
       conectores.push(<path key={i + '-' + j} d={`M${x1} ${y1}C${meio} ${y1} ${meio} ${y2} ${x2} ${y2}`} className={j === prox.escolhido ? 'ativo' : ''}/>);
     });
   });
@@ -203,6 +208,8 @@ export function Arvore({ titulo, subtitulo, linhas, niveis, rotulos = [], medida
                 <strong>{c.nivel < 0 ? 'Total' : (rotulos[c.nivel] || niveis[c.nivel])}</strong>
                 {c.nivel >= 0 && <span>{c.total.toLocaleString('pt-BR')} {c.total === 1 ? 'item' : 'itens'}</span>}
               </div>
+              <div className="bi-decomp-lista" style={{ top: base + c.topo, height: c.vista }} onScroll={ev => { const t = ev.currentTarget.scrollTop; definirRolados(r => r[c.nivel] === t ? r : { ...r, [c.nivel]: t }); }}>
+              <div style={{ position: 'relative', height: c.alturaLista }}>
               {c.nos.map((no, j) => {
                 const aberto = j === c.escolhido && c.nivel >= 0, raiz = c.nivel < 0;
                 const conteudo = <>
@@ -210,15 +217,16 @@ export function Arvore({ titulo, subtitulo, linhas, niveis, rotulos = [], medida
                   <span className="bi-decomp-valor">{texto(no.ag, total)}</span>
                   <span className="bi-decomp-barra"><i style={{ width: Math.max(0, Math.min(1, no.parte)) * 100 + '%' }}/></span>
                 </>;
-                const estilo = { top: (ARV.cabecalho + ARV.folga) + c.ys[j], height: ARV.altura };
+                const estilo = { top: c.ys[j], height: ARV.altura };
                 const ajuda = [no.nome, texto(no.ag, total), raiz ? '' : percentual(no.valor, colunas[i - 1].nos[colunas[i - 1].escolhido]?.valor) + ' do item anterior', ...(dica?.(no.ag) || []), raiz || folha ? '' : aberto ? 'Clique para fechar este nível.' : 'Clique para detalhar por ' + (rotulos[c.nivel + 1] || 'próximo nível').toLowerCase() + '.'].filter(Boolean).join(String.fromCharCode(10));
                 const classe = 'bi-decomp-no' + (aberto ? ' aberto' : '') + (raiz ? ' raiz' : '') + (folha ? ' folha' : '');
                 return raiz || folha ? <div key={no.nome} className={classe} style={estilo} title={ajuda}>{conteudo}</div>
                   : <button key={no.nome} type="button" className={classe} style={estilo} aria-expanded={aberto}
                     title={ajuda} onClick={() => clicar(c.nivel, no.nome)}>{conteudo}</button>;
               })}
-              {c.resto > 0 && <button type="button" className="btn bi-decomp-mais" style={{ top: (ARV.cabecalho + ARV.folga) + c.ys.at(-1) + ARV.altura + ARV.vao, height: ARV.mais }}
+              {c.resto > 0 && <button type="button" className="btn bi-decomp-mais" style={{ top: c.ys.at(-1) + ARV.altura + ARV.vao, height: ARV.mais }}
                 onClick={() => mais(c.nivel)}>Mostrar mais ({c.resto.toLocaleString('pt-BR')})</button>}
+              </div></div>
             </div>;
           })}
         </div>

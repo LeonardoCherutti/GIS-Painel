@@ -4,8 +4,12 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AcoesTopo, Menu } from './ui.jsx';
 
-export const CabecalhoPagina = ({ eyebrow, titulo, subtitulo }) =>
-  <div className="bi-heading"><div><div className="eyebrow">{eyebrow}</div><h1>{titulo}</h1><p>{subtitulo}</p></div></div>;
+// A data da última atualização dos dados vem do rodapé do site (data-data) e aparece à direita do município, em tom mais discreto.
+export const CabecalhoPagina = ({ eyebrow, titulo, subtitulo }) => {
+  const data = typeof document !== 'undefined' ? document.getElementById('rodape')?.dataset.data : '';
+  return <div className="bi-heading"><div><div className="eyebrow">{eyebrow}</div><h1>{titulo}</h1>
+    <p className="bi-subtitulo">{subtitulo}{data && <span className="bi-atualizado">Atualizado em {data}</span>}</p></div></div>;
+};
 
 // Menu das páginas do relatório: botão no cabeçalho + janela sobreposta (clique fora ou Esc fecham).
 // itens: [{ chave, titulo, href, externo, atual, indisponivel }]

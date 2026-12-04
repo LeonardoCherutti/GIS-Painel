@@ -63,7 +63,7 @@ export function CNESMAC({ dados: e }) {
   return <>
     <Abas rotulo="Cadastro CNES" opcoes={abas} valor={aba} aoMudar={definirAba}/>
     {aba === 'leitos' && <section className="bi-box"><h2>Leitos</h2><Tabela colunas={[['leito', 'Leito'], ['existentes', 'Existentes', n], ['sus', 'SUS', n]]} linhas={e.leitos}/></section>}
-    {aba === 'instalacoes' && arvoreCNES('Instalação', 'Contagem de estruturas. Clique num item para detalhar o próximo nível.', e.estrutura, ['Setor', 'Instalação', 'Consultórios'], 'Estruturas')}
+    {aba === 'instalacoes' && arvoreCNES('Instalação', 'Contagem de estruturas. Clique num item para detalhar o próximo nível.', e.estrutura, ['Setor', 'Instalação'], 'Estruturas')}
     {aba === 'convenios' && arvoreCNES('Convênios', 'Contagem de hospitais. Clique num item para detalhar o próximo nível.', e.convenios, ['Convênio', 'Tipo de atendimento'], 'Hospitais')}
     {aba === 'servicos' && arvoreCNES('Serviços', 'Contagem de serviços. Clique num item para detalhar o próximo nível.', e.servicos, ['Prestação', 'Município', 'Nome fantasia', 'Serviço', 'Classificação'], 'Serviços')}
     {aba === 'especialidades' && <section className="bi-box"><h2>Especialidades</h2><Tabela colunas={[['especialidade', 'Especialidades']]} linhas={e.especialidades}/></section>}
@@ -173,7 +173,7 @@ export function AmbulatorialMAC({ dados: e, filtros, setFiltros, opcoes, cruzar 
       <input type="checkbox" checked={(filtros.bpaC || []).length > 0} onChange={() => setFiltros(f => ({ ...f, bpaC: (f.bpaC || []).length ? [] : ['ignorar'] }))}/>Ignorar BPA consolidado</label></div>}
     <Cartoes classe="bi-cards-auto" itens={[['Atendimentos ambulatoriais', n(c.atendimentos)], ['Procedimentos realizados', n(c.procedimentos)], ['Valor total ambulatorial', moeda(c.valor)]]}/>
     <div className="bi-grids">
-      <div className="bi-full bi-grids" style={{ gridTemplateColumns: 'minmax(0, 5fr) minmax(0, 2fr)' }}>
+      <div className="bi-full bi-grids bi-prop-5-2">
         <QtdOuValor titulo="Produção ambulatorial" subtitulo="Aprovado e não aprovado por período: faturamento (valor) ou procedimentos realizados (quantidade)." forma="linha" inicial="valor" classe="bi-g-medio" cor={cor} serie={{ area: true }}
           qtd={linhaQtd} valor={linhaFat} {...sel('periodoSel')}/>
         <QtdOuValor titulo="Procedimentos realizados - por gênero" tipo="rosca" classe="bi-g-medio" qtd={e.sexo.map(x => ({ id: x.nome, nome: x.nome, valor: Number(x.valor) }))}

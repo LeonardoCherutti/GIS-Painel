@@ -169,8 +169,8 @@ export const consultasMAC = {
     const l = q('l'), e = q('e'), v = q('v'), s = q('s'), h = q('h'), sp_ = q('sp');
     return {
       leitos: consulta(`SELECT l.Leito AS leito, SUM(l.Existentes) AS existentes, SUM(l.SUS) AS sus FROM cnes_leitos l${l.sql} GROUP BY l.Leito ORDER BY l.Leito`, l.v),
-      estrutura: consulta(`SELECT COALESCE(e.Setor, '(Em branco)') AS n1, COALESCE(e."Instalação", '(Em branco)') AS n2, COALESCE(e."Consultórios", '(Em branco)') AS n3, COUNT(e.Estrutura) AS valor
-        FROM cnes_estrutura e${e.sql} GROUP BY 1, 2, 3`, e.v),
+      estrutura: consulta(`SELECT COALESCE(e.Setor, '(Em branco)') AS n1, COALESCE(e."Instalação", '(Em branco)') AS n2, COUNT(e.Estrutura) AS valor
+        FROM cnes_estrutura e${e.sql} GROUP BY 1, 2`, e.v),
       convenios: consulta(`SELECT COALESCE(v."Convênio", '(Em branco)') AS n1, COALESCE(v."Tipo de atendimento", '(Em branco)') AS n2, COUNT(v.Hospital) AS valor
         FROM cnes_convenios v${v.sql} GROUP BY 1, 2`, v.v),
       // Município e nome fantasia são do prestador terceiro; no serviço próprio não há terceiro (rótulo explícito em vez de "(Em branco)").

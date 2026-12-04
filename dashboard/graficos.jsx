@@ -275,6 +275,9 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
   const series = [...new Set(itens.map(x => x.serie ?? ''))];
   const valor = new Map(itens.map(x => [x.nome + SEP + (x.serie ?? ''), x.valor]));
   const horizontal = forma === 'barra';
+  // Segmentos: cada fatia tem um comprimento mínimo (5% da maior barra) para caber o próprio valor; rótulos e dicas seguem mostrando o valor real.
+  const maiorTotal = Math.max(0, ...cats.map(c => series.filter(n => !eixo2.includes(n)).reduce((soma, n) => soma + Number(valor.get(c + SEP + n) || 0), 0)));
+  const visual = v => segmentos && horizontal && empilhado && empilhado !== '100' && Number(v) > 0 ? Math.max(Number(v), maiorTotal * .05) : v;
   // Poucas colunas = barras largas e espaço de sobra: o valor cresce. Muitas colunas: fonte compacta.
   const fonteRotulo = horizontal || forma === 'linha' ? 11 : cats.length <= 4 ? 16 : cats.length <= 8 ? 14 : cats.length <= 14 ? 12 : 11;
   const total = c => series.filter(n => !eixo2.includes(n)).reduce((soma, n) => soma + Number(valor.get(c + SEP + n) || 0), 0);
@@ -304,7 +307,7 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
       markLine: linha && linhaZero ? { silent: true, symbol: 'none', label: { show: false }, lineStyle: { type: 'dashed', width: 1.2, color: cores.texto, opacity: .55 }, data: [{ yAxis: 0 }] } : undefined,
       areaStyle: linha && areaUnica ? areaGradiente(cd) : linha && areaMultipla ? areaGradiente(cd, .4, .24) : undefined,
       label: { show: linha ? rotulos : comRotulo, position: dentro && !linha ? 'inside' : horizontal ? (espelhado ? 'left' : 'right') : 'top', distance: 5, color: dentro && !linha ? '#fff' : texto, fontSize: fonteRotulo, fontWeight: 600,
-        formatter: p => segmentos && !p.value ? '' : rotulo(p.value, nome) },
+        formatter: p => segmentos && !p.value ? '' : rotulo(p.data?.real ?? p.value, nome) },
       labelLayout: { hideOverlap: true },
       data: cats.map(c => {
         const v = valor.get(c + SEP + nome);
@@ -312,7 +315,7 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
         // Seleção do filtro cruzado: o item escolhido fica em evidência e os demais esmaecem.
         const apagado = destaque.size > 0 && !destaque.has(String(c));
         const realce = destaque.size === 0 ? {} : linha ? (apagado ? { opacity: .35 } : { borderColor: '#fff', borderWidth: 2 }) : apagado ? { opacity: .3 } : {};
-        const ponto = { name: c, value: empilhado === '100' && !eixo2.includes(nome) ? (total(c) ? 100 * v / total(c) : null) : v,
+        const ponto = { name: c, value: empilhado === '100' && !eixo2.includes(nome) ? (total(c) ? 100 * v / total(c) : null) : visual(v), real: v,
           ...(destaque.size ? { itemStyle: realce, symbolSize: linha && !apagado ? 12 : undefined } : {}) };
         if (!empilhado || linha || topo.get(c) !== nome) return ponto;
         return { ...ponto, itemStyle: { ...realce, borderRadius: raio }, label: somaNoTopo && rotulos ? { show: true, position: horizontal ? (espelhado ? 'left' : 'right') : 'top', distance: 5, color: texto, fontSize: fonteRotulo, fontWeight: 600,
