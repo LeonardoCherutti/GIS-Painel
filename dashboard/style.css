@@ -380,6 +380,7 @@ html{scrollbar-gutter:stable}
 /* Cartões colados na base de dois blocos acima (classes bi-acopla-baixo e bi-cards-acoplados, usadas só em Cobertura e equipes): sem arredondar o encontro; o fundo sai da cor do gráfico e chega à cor do tom do cartão */
 .bi-grids:has(+ .bi-cards-acoplados){margin-bottom:0}
 .bi-acopla-baixo{border-bottom-left-radius:0;border-bottom-right-radius:0}
+.bi-acopla-baixo.bi-g-medio{height:auto;min-height:max(360px,22cqw);align-self:stretch}
 .bi-cards-acoplados{margin-top:0}
 .bi-cards-acoplados .bi-box{border-top:0;border-top-left-radius:0;border-top-right-radius:0}
 .bi-cards-acoplados .bi-tom-alerta{background:linear-gradient(to bottom,var(--surface),color-mix(in srgb,var(--c-alerta) 16%,var(--surface)))}
