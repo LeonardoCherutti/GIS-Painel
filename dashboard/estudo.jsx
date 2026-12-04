@@ -102,7 +102,7 @@ export function PainelEstudo({ tipo, estudo, subtela }) {
   // Campos 'cruzado' vêm do clique nos gráficos: aparecem como filtro aplicado, mas não no painel de filtros. c[4] formata o texto do filtro.
   const painel = campos.filter(c => c[2] !== 'cruzado' && c[2] !== 'fixo');
   // Campos 'fixo' (seleção única e obrigatória, escolhida em botões na própria página) não viram filtro aplicado nem saem do chip.
-  const ativos = campos.filter(c => c[2] !== 'fixo').flatMap(c => (filtros[c[0]] || []).map(id => ({ chave: c[0], id, unico: c[2] === 'unico',
+  const ativos = campos.filter(c => c[2] !== 'fixo' && c[2] !== 'obrigatorio').flatMap(c => (filtros[c[0]] || []).map(id => ({ chave: c[0], id, unico: c[2] === 'unico',
     titulo: (c[2] === 'cruzado' ? c[1] + ': ' : '') + (opcoesDe(c).find(x => x[0] === id)?.[1] || (c[4] ? c[4](id) : id)) })));
   const falha = <div role="alert">Falha ao abrir o painel: {erro} <button onClick={() => { setFonte(null); setResultado(null); setErro(''); repetir(v => v + 1); }}>Tentar novamente</button></div>;
   const dadosPaginaPronta = resultado && pronto === pagina;
@@ -118,7 +118,7 @@ export function PainelEstudo({ tipo, estudo, subtela }) {
   return <article className="bi">
     <CabecalhoPagina eyebrow={def.rotulo + ' · ' + (RESUMOS[tipo]?.[pagina] || titulo)} titulo={titulo} subtitulo={estudo.titulo + ' · ' + estudo.uf}/>
     {<FiltrosPainel campos={painel} filtros={filtros} opcoesDe={opcoesDe} ativos={ativos} limpar={limpar}
-      escolher={(c, id, ev) => c[2] === 'unico' ? mudar(c[0], id, true) : cruzar(c[0], id, { multiplo: ev.ctrlKey || ev.metaKey })}
+      escolher={(c, id, ev) => c[2] === 'obrigatorio' ? setFiltros(f => ({ ...f, [c[0]]: [id] })) : c[2] === 'unico' ? mudar(c[0], id, true) : cruzar(c[0], id, { multiplo: ev.ctrlKey || ev.metaKey })}
       remover={x => mudar(x.chave, x.id, x.unico)} menu={<PaginasModal itens={paginasMenu} aria={'Páginas do ' + def.rotulo.toLowerCase()}/>}/>}
     {!dadosPaginaPronta && Pagina && entrada[2] ? <p role="status">Calculando indicadores…</p>
       : <div aria-busy={ocupado || carregando}><CarregandoGraficos.Provider value={carregando}><Pagina {...props}/></CarregandoGraficos.Provider>

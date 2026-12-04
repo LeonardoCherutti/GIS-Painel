@@ -400,3 +400,9 @@ html{scrollbar-gutter:stable}
 .bi-cards-acoplados .bi-tom-alerta{background:linear-gradient(to bottom,var(--surface),color-mix(in srgb,var(--c-alerta) 16%,var(--surface)))}
 .bi-cards-acoplados .bi-tom-atencao{background:linear-gradient(to bottom,var(--surface),color-mix(in srgb,var(--warn) 16%,var(--surface)))}
 .bi-cards-acoplados .bi-tom-ok{background:linear-gradient(to bottom,var(--surface),color-mix(in srgb,var(--ok) 14%,var(--surface)))}
+
+/* Ícone de informação ao lado do título do gráfico: o texto abre ao passar o mouse ou focar */
+.bi-info{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;margin-left:.5rem;border:1px solid var(--line);border-radius:50%;font:600 .68rem/1 Georgia,serif;font-style:italic;color:var(--ink-2);vertical-align:middle;cursor:help;transition:border-color .16s ease,color .16s ease}
+.bi-info:hover,.bi-info:focus-visible{border-color:var(--accent);color:var(--accent);outline:0}
+.bi-info-texto{position:absolute;z-index:6;top:calc(100% + 8px);left:-8px;width:min(420px,80vw);padding:.7rem .85rem;border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:var(--shadow-h);font:400 .8rem/1.45 Inter,system-ui,sans-serif;font-style:normal;color:var(--ink-2);opacity:0;visibility:hidden;transform:translateY(-3px);transition:opacity .16s ease,transform .16s ease,visibility .16s}
+.bi-info:hover .bi-info-texto,.bi-info:focus .bi-info-texto{opacity:1;visibility:visible;transform:none}

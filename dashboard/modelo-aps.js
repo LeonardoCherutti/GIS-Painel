@@ -20,7 +20,8 @@ export const OPCIONAIS_APS = {
 };
 // Regra de produtividade (metodologia do estudo, não dado do município):
 // atendimentos esperados no mês = (22 dias úteis × 8 h × 4 atendimentos/h) × (carga horária semanal por CBO e CNES ÷ 40), isto é, × vinculos_40h.
-export const REGRA_PRODUTIVIDADE = { diasUteis: 22, horasDia: 8, atendimentosHora: 4 };
+// horasSemanaVinculo: carga horária semanal de um vínculo integral (a coluna vinculos_40h do CNES já vem dividida por ela).
+export const REGRA_PRODUTIVIDADE = { diasUteis: 22, horasDia: 8, atendimentosHora: 4, horasSemanaVinculo: 40 };
 
 export const inicialAPS = { unidades: [], tipoUnidade: [], financiamento: [], tipoEquipe: [], catInd: [], catOdo: [], tipoEquipeProd: [], categoriaProd: [],
   // Filtros cruzados (clique nos gráficos).

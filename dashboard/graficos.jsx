@@ -268,7 +268,7 @@ function dadosDaMedida(linhas, medida, tipo, limite) {
 
 // Gráfico genérico de séries (colunas, linhas ou barras; agrupado, empilhado ou 100%). Itens: { nome (categoria), serie, valor }.
 function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
-  const { forma = 'coluna', empilhado = false, eixo2 = [], unidade2 = '', rotulos = true, cor = {}, legenda = true, area = false, espelhado = false, linhaZero = false, segmentos = false } = cfg;
+  const { forma = 'coluna', empilhado = false, eixo2 = [], unidade2 = '', rotulos = true, cor = {}, legenda = true, area = false, espelhado = false, linhaZero = false, segmentos = false, linhas: nomesLinha = [] } = cfg; // linhas: séries desenhadas como linha no mesmo eixo das colunas
   const destaque = new Set((cfg.destaque || []).map(String));
   const texto = cores.texto, SEP = '\u0000';
   const cats = [...new Set(itens.map(x => x.nome))];
@@ -291,7 +291,7 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
   const areaUnica = forma === 'linha' && !horizontal && series.length === 1;
   const areaMultipla = area && forma === 'linha' && !horizontal && series.length > 1;
   const lista = series.map((nome, i) => {
-    const linha = eixo2.includes(nome) || (forma === 'linha' && !horizontal);
+    const linha = eixo2.includes(nome) || nomesLinha.includes(nome) || (forma === 'linha' && !horizontal);
     const cd = cor[nome] ?? paleta[i % paleta.length];
     const raio = horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0];
     const espessura = linha ? {} : empilhado || barras.length === 1 ? (horizontal ? BARRA : COLUNA)
@@ -349,7 +349,7 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
 }
 
 // selecionar(item, { multiplo }) recebe o clique (filtro cruzado; multiplo = Ctrl/Cmd pressionado). selecionados: ids (ou nomes) em evidência.
-export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, inicial = 'valor', limite, classe, selecionar, selecionados, voltar, controle, unidadeFixa, alternavel = true, mensagemVazia, serie }) {
+export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, inicial = 'valor', limite, classe, selecionar, selecionados, voltar, controle, unidadeFixa, alternavel = true, mensagemVazia, serie, info }) {
   const ref = useRef(null), atualizar = useRef(null), atual = useRef(null);
   const [medida, setMedida] = useState(inicial);
   const moeda = medida === 'valor';
@@ -448,7 +448,7 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
     style={rolagem ? { minWidth: nCats * porCategoria + 28 } :
       barrasVert ? { minHeight: Math.max(230, nCats * (serie?.empilhado ? 1 : nSeries) * 26 + 32) } : undefined}/>;
   return <section className={'bi-box bi-chart '+classe+(carregando?' bi-chart-carregando':'')} aria-label={titulo} aria-busy={carregando||undefined}>
-    <div className="bi-chart-head"><div><h2>{titulo}</h2>{subtitulo && <p>{subtitulo}</p>}</div>
+    <div className="bi-chart-head"><div><h2>{titulo}{info && <span className="bi-info" tabIndex={0} role="note" aria-label={info}>i<span className="bi-info-texto">{info}</span></span>}</h2>{subtitulo && <p>{subtitulo}</p>}</div>
       <div className="bi-actions">{controle}{voltar && <button onClick={voltar}>Subir um nível</button>}
         {alternavel && <button aria-label={proxima + ' neste gráfico'} onClick={() => setMedida(moeda ? 'qtd' : 'valor')}>{proxima}</button>}
       </div>

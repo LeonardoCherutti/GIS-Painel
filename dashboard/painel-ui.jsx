@@ -74,7 +74,7 @@ export function FiltrosPainel({ campos, filtros, opcoesDe, escolher, ativos, rem
         <div className="bi-filtros-cabecalho"><h2>Filtros</h2><button aria-label="Fechar filtros" onClick={() => abrir(false)}>×</button></div>
         <p className="bi-dica">Ctrl+clique soma opções; o clique simples escolhe só uma.</p>
         {campos.map(c => {
-          const unico = c[2] === 'unico', valor = filtros[c[0]] || [];
+          const unico = c[2] === 'unico' || c[2] === 'obrigatorio', valor = filtros[c[0]] || [];
           return <div className="bi-campo" key={c[0]}><span>{c[1]}</span>
             <Menu titulo={valor.length ? (unico ? opcoesDe(c).find(x => x[0] === valor[0])?.[1] ?? valor[0] : valor.length + ' selecionado(s)') : 'Todos'}>
               {opcoesDe(c).map(([id, texto]) => <label key={id}><input type={unico ? 'radio' : 'checkbox'} name={c[0]} checked={valor.includes(id)} onChange={() => {}} onClick={ev => escolher(c, id, ev)}/>{texto}</label>)}

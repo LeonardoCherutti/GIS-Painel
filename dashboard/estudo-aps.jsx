@@ -112,20 +112,24 @@ export function ProducaoAPS({ dados: e, filtros, cruzar }) {
   </>;
 }
 
-export function ProdutividadeAPS({ dados: e }) {
+export function ProdutividadeAPS({ dados: e, filtros }) {
   const ESPERADA = 'Média diária esperada de atendimentos';
-  const { diasUteis, horasDia, atendimentosHora } = REGRA_PRODUTIVIDADE;
+  const { diasUteis, horasDia, atendimentosHora, horasSemanaVinculo } = REGRA_PRODUTIVIDADE;
   const itens = e.serie.flatMap(x => {
     const media = x.atendimentos == null || !Number(x.dias_uteis) ? null : Number(x.atendimentos) / Number(x.dias_uteis);
     // Esperado no mês = (22 × 8 × 4) × vínculos de 40 h; por dia útil, divide-se pelos mesmos 22 dias.
     const esperada = x.vinculos == null ? null : diasUteis * horasDia * atendimentosHora * Number(x.vinculos) / diasUteis;
-    const tempo = x.vinculos != null && media ? Number(x.vinculos) * horasDia * 60 / media : null;
-    const linha = { nome: x.nome, serie: x.serie, valor: media, dica: tempo == null ? undefined : ['Tempo médio por atendimento (min)   ' + fmt(tempo, 'dec1')] };
+    // Variáveis das duas fórmulas: atendimentos e dias úteis do mês (média realizada); carga horária semanal da categoria na competência do CNES (média esperada).
+    const dica = [x.atendimentos == null ? null : 'Atendimentos da categoria no mês   ' + fmt(Number(x.atendimentos)), x.dias_uteis == null ? null : 'Dias úteis do mês   ' + fmt(Number(x.dias_uteis)),
+      x.vinculos == null ? null : 'Carga horária semanal na competência CNES   ' + fmt(Number(x.vinculos) * horasSemanaVinculo, 'dec1') + ' h',
+      ].filter(Boolean);
+    const linha = { nome: x.nome, serie: x.serie, valor: media, dica: dica.length ? dica : undefined };
     return [linha, { nome: x.nome, serie: ESPERADA, valor: esperada }];
   });
-  return <G titulo="Média diária de atendimentos (colunas) e média diária esperada (linha)"
-    subtitulo={'Média diária = atendimentos ÷ dias úteis do mês (segunda a sexta). Esperada = (' + diasUteis + ' dias × ' + horasDia + ' h × ' + atendimentosHora + ' atendimentos/h) × (carga horária semanal por CBO e CNES ÷ 40), dividida por ' + diasUteis + ' dias.'}
-    forma="coluna" unidade="dec1" classe="bi-g-topo bi-full" eixo2={[ESPERADA]} unidade2="dec1" cor={{ [ESPERADA]: '#946800' }} itens={itens}/>;
+  const categoria = (filtros.categoriaProd || [])[0];
+  return <G titulo={'Média diária de atendimentos (colunas) e média diária esperada (linha)' + (categoria ? ' · ' + categoria : '')}
+    info={'Média diária = atendimentos ÷ dias úteis do mês (segunda a sexta). Esperada = (' + diasUteis + ' dias × ' + horasDia + ' h × ' + atendimentosHora + ' atendimentos/h) × (carga horária semanal da categoria na competência do CNES ÷ ' + horasSemanaVinculo + '), dividida por ' + diasUteis + ' dias.'}
+    forma="coluna" unidade="dec1" classe="bi-g-topo bi-full" serie={{ linhas: [ESPERADA] }} cor={{ [ESPERADA]: '#946800' }} itens={itens}/>;
 }
 
 export function ProcedimentosAPS({ dados: e, filtros, setFiltros, cruzar }) {
@@ -233,7 +237,7 @@ export const PAGINAS_APS = {
   'cobertura-e-equipes': ['Cobertura e equipes', CoberturaEquipesAPS, 'cobertura', [X.cobertura], 'Relatório APS (cobertura, credenciamento e pagamento), CNES e indicadores do estudo'],
   'rede-e-profissionais': ['Rede e profissionais', RedeAPS, 'rede', [['unidades', 'Estabelecimento'], ['tipoUnidade', 'Tipo de unidade'], X.cbo, X.estab], 'CNES (estabelecimentos, equipes e vínculos)'],
   'producao-da-aps': ['Produção da APS', ProducaoAPS, 'producao', [['tipoEquipe', 'Tipo de equipe'], ['catInd', 'Atendimentos individuais realizados por', 'unico'], ['catOdo', 'Atendimentos odontológicos realizados por', 'unico'], X.mes], 'SIAPS (produção) e SISAB (validação)'],
-  'produtividade': ['Produtividade', ProdutividadeAPS, 'produtividade', [['tipoEquipeProd', 'Tipo de equipe'], ['categoriaProd', 'Categoria profissional', 'unico']], 'SIAPS e CNES (vínculos de 40 h)'],
+  'produtividade': ['Produtividade', ProdutividadeAPS, 'produtividade', [['tipoEquipeProd', 'Tipo de equipe'], ['categoriaProd', 'Categoria profissional', 'obrigatorio']], 'SIAPS e CNES (vínculos de 40 h)'],
   // CNES: a mesma tela e os mesmos dados do estudo MAC do município (sétimo item = estudo de onde vêm os dados).
   'cnes': ['CNES', CNESMAC, 'cnes', BASE, 'CNES (DATASUS)', null, 'mac'],
   'procedimentos-da-aps': ['Procedimentos da APS', ProcedimentosAPS, 'procedimentos', [X.mes, X.procGrupo, X.procSub, X.proc], 'SIAPS, Ficha de Procedimentos (SIGTAP)'],
