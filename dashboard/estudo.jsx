@@ -29,8 +29,7 @@ const RESUMOS = {
     'saida-e-faturamento': 'Tempo entre a alta e o faturamento das internações', 'producao-ambulatorial': 'Atendimentos ambulatoriais, origem do paciente e resultados das categorias profissionais',
     'internacoes': 'Internações por caráter, leito, complexidade e situação da AIH', 'producao-hospitalar': 'Produção hospitalar por procedimento e estabelecimento',
     'comparativo': 'Comparação lado a lado entre estabelecimentos e anos', 'taxa-de-evolucao': 'Evolução da produção ao longo dos anos',
-    'especialidades': 'Produção por especialidade e procedimento', 'reprocessamentos': 'AIHs rejeitadas e reapresentadas, por mês da alta',
-    'detalhe': 'Registros detalhados das bases do SIH e SIA'
+    'especialidades': 'Produção por especialidade e procedimento', 'reprocessamentos': 'AIHs rejeitadas e reapresentadas, por mês da alta'
   }
 };
 const OCULTAS = new Set(['detalhe-sih', 'detalhe-sia', 'servicos-profissionais', 'reprocessamentos-aih', 'saida-e-faturamento']);
@@ -114,7 +113,9 @@ export function PainelEstudo({ tipo, estudo, subtela }) {
   if (pagina === 'inicio') return <article className="bi">{dadosPaginaPronta ? (tipo === 'mac' ? <InicioMAC dados={resultado} estudo={estudo} paginas={listaPaginas('mac').filter(([r]) => r !== 'inicio')}/> : <InicioAPS dados={resultado} estudo={estudo} paginas={listaPaginas('aps').filter(([r]) => r !== 'inicio')}/>) : <p role="status">Carregando…</p>}</article>;
   const [titulo, Pagina, , , fontes] = entrada;
   const props = { dados: resultado, filtros, setFiltros, mudar, cruzar, opcoes, estudo, paginas: todasPaginas(tipo) };
-  const paginasMenu = listaPaginas(tipo).map(([rota, t]) => ({ chave: rota, titulo: t, href: '#/' + tipo + '/' + estudo.id + '/' + rota, atual: rota === pagina }));
+  const paginasMenu = listaPaginas(tipo).filter(([rota]) => rota !== 'inicio').map(([rota, t]) => ({ chave: rota, titulo: t, href: '#/' + tipo + '/' + estudo.id + '/' + rota, atual: rota === pagina }));
+  // MAC: as quatro tabelas de detalhe ficam num dropdown "Detalhe" do menu lateral.
+  if (tipo === 'mac') paginasMenu.push({ chave: 'detalhe', titulo: 'Detalhe', filhos: DETALHES_MAC.map(rota => ({ chave: rota, titulo: PAGINAS_MAC[rota][0], href: '#/mac/' + estudo.id + '/' + rota, atual: rota === pagina })) });
   return <article className="bi">
     {tipo === 'mac' && DETALHES_MAC.includes(pagina) && <NavDetalheMAC estudo={estudo} atual={pagina}/>}
     <CabecalhoPagina eyebrow={def.rotulo + ' · ' + (RESUMOS[tipo]?.[pagina] || titulo)} titulo={titulo} subtitulo={estudo.titulo + ' · ' + estudo.uf}/>

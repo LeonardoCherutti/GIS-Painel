@@ -485,3 +485,30 @@ body.bi-aberto #rodape{display:none}
 .bi-sidebar-texto{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bi-sidebar-rodape{padding:.7rem .6rem .1rem;border-top:1px solid var(--line);font-size:.7rem;color:var(--ink-2);text-align:center}
 @media (prefers-reduced-motion:reduce){.bi-sidebar,.bi-sidebar-item{transition-duration:.01ms!important;transition-delay:0s!important}}
+
+/* Dropdown "Detalhe" na barra lateral: filhos com a linha de árvore da referência */
+.bi-sidebar-grupo>.bi-sidebar-item{width:100%;font:inherit;background:none;cursor:pointer;text-align:left;font-size:.9rem;font-weight:500}
+.bi-sidebar-grupo>.bi-sidebar-item:hover{background:var(--accent-soft)}
+.bi-sidebar-grupo>.bi-sidebar-item.atual{background:color-mix(in srgb,var(--accent) 14%,var(--surface))}
+.bi-sidebar-seta{flex:none;margin-left:auto;width:18px;height:18px;fill:currentColor;opacity:.6;transition:transform 300ms cubic-bezier(.22,1,.36,1)}
+.bi-sidebar-grupo.expandido .bi-sidebar-seta{transform:rotate(180deg)}
+.bi-sidebar-filhos{display:grid;grid-template-rows:0fr;transition:grid-template-rows 320ms cubic-bezier(.22,1,.36,1)}
+.bi-sidebar-grupo.expandido .bi-sidebar-filhos{grid-template-rows:1fr}
+.bi-sidebar-filhos>div{overflow:hidden;min-height:0;margin-left:1.35rem;padding-left:.5rem;border-left:2px solid color-mix(in srgb,var(--accent) 40%,var(--line));display:flex;flex-direction:column;gap:.15rem}
+.bi-sidebar-filho{display:block;padding:.45rem .65rem;border:1px solid transparent;border-radius:10px;color:var(--ink-2);font-size:.85rem;text-decoration:none;transition:background 160ms ease,color 160ms ease,border-color 160ms ease}
+.bi-sidebar-filho:first-child{margin-top:.2rem}.bi-sidebar-filho:last-child{margin-bottom:.2rem}
+.bi-sidebar-filho:hover{background:var(--accent-soft);color:var(--ink)}
+.bi-sidebar-filho:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.bi-sidebar-filho.atual{background:color-mix(in srgb,var(--accent) 14%,var(--surface));border-color:color-mix(in srgb,var(--accent) 55%,transparent);color:var(--accent);font-weight:650}
+.bi-sidebar-grupo{opacity:0;transform:translateX(-10px);transition:opacity 300ms ease 190ms,transform 380ms cubic-bezier(.22,1,.36,1) 190ms}
+.bi-sidebar.aberta .bi-sidebar-grupo{opacity:1;transform:none}
+.bi-sidebar-grupo>.bi-sidebar-item{opacity:1;transform:none}
+
+/* Tela Início: tabelas de detalhe numa faixa própria, de hierarquia menor que as páginas principais */
+.bi-inicio-detalhe{width:min(100%,1120px);margin:clamp(1.4rem,3.5vh,2.4rem) auto 0;padding-top:1rem;border-top:1px dashed var(--line)}
+.bi-inicio-detalhe h2{margin:0 0 .65rem;font-size:.72rem;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+.bi-inicio-detalhe nav{display:flex;flex-wrap:wrap;gap:.5rem}
+.bi-inicio-detalhe a{display:inline-flex;align-items:center;gap:.5rem;padding:.5rem .95rem;border:1px solid var(--line);border-radius:999px;background:var(--surface-2);color:var(--ink-2);font-size:.84rem;font-weight:550;text-decoration:none;transition:background 180ms ease,border-color 180ms ease,color 180ms ease}
+.bi-inicio-detalhe a::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent);opacity:.7}
+.bi-inicio-detalhe a:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
+.bi-inicio-detalhe a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}

@@ -6,12 +6,6 @@ import { TabelaAvancada } from './tabela-avancada.jsx';
 import { MesesAlta } from './reprocessamentos.jsx';
 import { inicial } from './modelo.js';
 
-const tipos = [
-  ['SIH', 'Relatório resumido das internações'],
-  ['SIA', 'Relatório dos atendimentos ambulatoriais'],
-  ['Serviços profissionais', 'Atos profissionais executados em cada internação'],
-  ['Reprocessamentos AIH', 'AIHs rejeitadas e situação do reprocessamento']
-];
 const moeda = v => fmt(v, 'moeda'), inteiro = v => fmt(v), pct = (casas) => v => (100 * v).toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas }) + '%';
 const dec = casas => v => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
 
@@ -69,15 +63,18 @@ function SubTela({ tipo, fonte }) {
   </>;
 }
 
-export function TelaDetalhe({ fonte }) {
-  const [tipo, selecionar] = useState('');
-  return tipo ? <>
-    <div className="bi-detail-toolbar"><button className="btn" onClick={() => selecionar('')}>← Voltar aos tipos de produção</button>
-      <nav className="bi-detail-tabs" aria-label="Tipo de produção">{tipos.map(([nome]) => <button key={nome} className={'btn' + (tipo === nome ? ' atual' : '')}
-        aria-current={tipo === nome ? 'page' : undefined} onClick={() => selecionar(nome)}>{nome}</button>)}</nav></div>
-    <h2 className="bi-detail-titulo">{tipo}</h2>
+// Tabelas de detalhe do Monitoramento: [rota, página, tipo da consulta, rótulo]. Abrem pelo menu lateral (grupo Detalhe) e pelos botões do Início.
+export const DETALHES_MON = [['detalhe-sih', 'detalhe_sih', 'SIH', 'SIH'], ['detalhe-sia', 'detalhe_sia', 'SIA', 'SIA'],
+  ['detalhe-servicos', 'detalhe_servicos', 'Serviços profissionais', 'Serviços profissionais'], ['detalhe-reprocessamentos', 'detalhe_reproc', 'Reprocessamentos AIH', 'Reprocessamentos AIH']];
+
+export function TelaDetalhe({ fonte, estudo, pagina }) {
+  const tipo = DETALHES_MON.find(d => d[1] === pagina)?.[2];
+  const base = '#/mon/' + estudo.id;
+  return <>
+    <div className="bi-detail-toolbar"><a className="btn" href={base}>← Voltar</a>
+      <nav className="bi-detail-tabs" aria-label="Tipo de produção">{DETALHES_MON.map(([rota, pg, , rotulo]) => <a key={rota} href={base + '/' + rota} className={'btn' + (pagina === pg ? ' atual' : '')}
+        aria-current={pagina === pg ? 'page' : undefined}>{rotulo}</a>)}</nav></div>
     <SubTela key={tipo} tipo={tipo} fonte={fonte}/>
-  </> : <nav className="bi-detail-choice" aria-label="Escolha o tipo de produção">{tipos.map(([nome, descricao]) => <button key={nome} className="bi-inicio-tile"
-    onClick={() => selecionar(nome)}><strong>{nome}</strong><span>{descricao}</span></button>)}</nav>;
+  </>;
 }
 export { Menu };

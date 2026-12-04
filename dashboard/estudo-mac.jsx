@@ -50,6 +50,8 @@ export function InicioMAC({ dados: e, estudo, paginas }) {
     <nav className="bi-inicio-grid" aria-label="Páginas do estudo">
       {paginas.map(([rota, titulo]) => <a className="bi-inicio-tile" key={rota} href={'#/mac/' + estudo.id + '/' + rota}>{titulo}</a>)}
     </nav>
+    <div className="bi-inicio-detalhe"><h2>Tabelas de detalhe</h2><nav aria-label="Tabelas de detalhe">
+      {DETALHES_MAC.map(rota => <a key={rota} href={'#/mac/' + estudo.id + '/' + rota}>{PAGINAS_MAC[rota][0]}</a>)}</nav></div>
     <p className="bi-inicio-credit">Fontes: SIA/SUS, SIH/SUS e CNES (DATASUS). Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p>
   </section>;
 }
@@ -387,13 +389,6 @@ export function ReprocessamentosMAC({ dados: e, filtros, setFiltros, opcoes }) {
   </>;
 }
 
-export function DetalheMAC({ estudo, paginas }) {
-  const itens = paginas.filter(([rota]) => ['detalhe-sih', 'detalhe-sia', 'servicos-profissionais', 'reprocessamentos-aih'].includes(rota));
-  return <nav className="bi-inicio-grid" aria-label="Tabelas de detalhe">
-    {itens.map(([rota, titulo]) => <a className="bi-inicio-tile" key={rota} href={'#/mac/' + estudo.id + '/' + rota}>{titulo}</a>)}
-  </nav>;
-}
-
 const mesNome = m => m == null ? '' : MESES[Number(m) - 1];
 // Tabelas de detalhe: filtro por coluna, ordenação composta e cartões calculados sobre TODAS as linhas (ver tabela-avancada.jsx).
 export function DetalheSIHMAC({ dados: e }) {
@@ -424,11 +419,11 @@ export function ReprocessamentosAIHMAC({ dados: e }) {
       ['rejeitado', 'Valor rejeitado', moeda, 'numero'], ['aprovado', 'Valor aprovado', moeda, 'numero'], ['diferenca', 'Diferença', moeda, 'numero']]}/>;
 }
 
-// Navegação entre as tabelas de detalhe: "Voltar" reabre a camada inicial da tela Detalhe.
+// Navegação entre as tabelas de detalhe: "Voltar" leva ao Início (os botões das quatro tabelas ficam lá e no grupo Detalhe do menu lateral).
 export const DETALHES_MAC = ['detalhe-sih', 'detalhe-sia', 'servicos-profissionais', 'reprocessamentos-aih'];
 export function NavDetalheMAC({ estudo, atual }) {
   const base = '#/mac/' + estudo.id + '/';
-  return <div className="bi-detail-toolbar"><a className="btn" href={base + 'detalhe'}>← Voltar</a>
+  return <div className="bi-detail-toolbar"><a className="btn" href={'#/mac/' + estudo.id}>← Voltar</a>
     <nav className="bi-detail-tabs" aria-label="Tabelas de detalhe">{DETALHES_MAC.map(rota => <a key={rota} href={base + rota} className={'btn' + (atual === rota ? ' atual' : '')}
       aria-current={atual === rota ? 'page' : undefined}>{PAGINAS_MAC[rota][0]}</a>)}</nav></div>;
 }
@@ -461,7 +456,6 @@ export const PAGINAS_MAC = {
   'taxa-de-evolucao': ['Taxa de evolução', EvolucaoMAC, 'evolucao', [['procedimento', 'Análise por procedimento', 'unico'], ['ano', 'Ano', 'fixo'], ...BASE], 'SIA/SIH (DATASUS)'],
   'especialidades': ['Especialidades', EspecialidadesMAC, 'especialidades', [['ano', 'Ano', 'cruzado', 'anoEsp'], ...BASE, X.procGrupo, X.procSub], 'SIA/SIH (DATASUS)'],
   'reprocessamentos': ['Reprocessamentos', ReprocessamentosMAC, 'reprocessamentos', [['mesAlta', 'Mês da alta'], ...BASE], 'SIH/SUS (DATASUS)'],
-  'detalhe': ['Detalhe', DetalheMAC, null, [], 'DATASUS'],
   'detalhe-sih': ['SIH', DetalheSIHMAC, 'detalheSIH', SIH_FILTROS, 'SIH/SUS (DATASUS)'],
   'detalhe-sia': ['SIA', DetalheSIAMAC, 'detalheSIA', SIH_FILTROS, 'SIA/SUS (DATASUS)'],
   'servicos-profissionais': ['Serviços profissionais', ServicosProfissionaisMAC, 'detalheSP', SIH_FILTROS, 'SIH/SUS (DATASUS), serviços profissionais'],

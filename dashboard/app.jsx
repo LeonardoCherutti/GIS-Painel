@@ -7,7 +7,7 @@ import { paginas } from './paginas.js';
 import { rotasNativas, ordemInicio, PaginasRelatorio } from './pages-menu.jsx';
 import { TelaCNES } from './cnes.jsx';
 import { TelaReprocessamentos } from './reprocessamentos.jsx';
-import { TelaDetalhe } from './detalhe.jsx';
+import { TelaDetalhe, DETALHES_MON } from './detalhe.jsx';
 import { TelaMetas } from './metas.jsx';
 import { Ambulatorial, Hospitalar, Regional, Financeiro } from './paginas-mac.jsx';
 import { APS, ProcedimentosAPS } from './paginas-aps.jsx';
@@ -27,21 +27,21 @@ const filtrosPagina = {
   aps_procedimentos: [['meses','Mês'],['grupo','Grupo de procedimentos'],['subgrupo','Subgrupo de procedimentos']],
   cnes: [['meses','Mês'],['unidades','Estabelecimento'],['componente','Componente da mudança'],['severidade','Severidade']],
   reprocessamentos: [['unidades','Estabelecimento'],['tipoUnidade','Tipo de unidade']],
-  detalhe: [], inicio: []
+  inicio: [], detalhe_sih: [], detalhe_sia: [], detalhe_servicos: [], detalhe_reproc: []
 };
 const titulos = {
   painel:['SIA/SIH · CNES · SIAPS · SISAB','Painel de monitoramento'], metas:['Indicadores · metas · problemas','Metas e problemas do município'],
   financeiro:['SISMAC · SIA/SIH · FNS','Financiamento e teto MAC'], ambulatorial:['SIA/SUS','Produção ambulatorial'], hospitalar:['SIH/SUS','Produção hospitalar'],
   regional:['SIH/SUS e SIA/SUS','Regionalização e acesso'], aps:['APS · SIAPS · SISAB','Atenção Primária à Saúde'],
   aps_procedimentos:['APS · SIAPS · SIGTAP','Procedimentos da Atenção Primária (SIGTAP)'], cnes:['CNES · DATASUS','CNES: capacidade instalada e mudanças'],
-  reprocessamentos:['SIH/SUS · DATASUS','Reprocessamentos'], detalhe:['DATASUS','Detalhe da produção']
+  reprocessamentos:['SIH/SUS · DATASUS','Reprocessamentos'], detalhe_sih:['DATASUS · Detalhe','SIH'], detalhe_sia:['DATASUS · Detalhe','SIA'], detalhe_servicos:['DATASUS · Detalhe','Serviços profissionais'], detalhe_reproc:['DATASUS · Detalhe','Reprocessamentos AIH']
 };
 const fontes = {
   painel:'SIA, SIH e CNES (DATASUS), SIAPS, SISAB, Relatório APS, SISMAC, FNS, IBGE e secretaria', metas:'Secretaria municipal e indicadores do monitoramento',
   financeiro:'SISMAC (teto), SIA/SIH (produção aprovada) e FNS (repasses)', ambulatorial:'SIA/SUS (DATASUS)', hospitalar:'SIH/SUS (DATASUS)',
   regional:'SIH/SUS e SIA/SUS (residência × atendimento) e secretaria', aps:'Relatório APS (cobertura, equipes e pagamento), SIAPS (produção), SISAB (validação) e SIH (ICSAP)',
   aps_procedimentos:'SIAPS, Ficha de Procedimentos (quantidade por código SIGTAP)', cnes:'CNES (DATASUS) e indicadores do monitoramento',
-  reprocessamentos:'SIH/SUS (DATASUS)', detalhe:'SIH/SUS e SIA/SUS (DATASUS)'
+  reprocessamentos:'SIH/SUS (DATASUS)', detalhe_sih:'SIH/SUS (DATASUS)', detalhe_sia:'SIA/SUS (DATASUS)', detalhe_servicos:'SIH/SUS (DATASUS), serviços profissionais', detalhe_reproc:'SIH/SUS (DATASUS)'
 };
 const fmtPainel = (valor, unidade) => valor == null ? 'Sem dado' : unidade === 'moeda' ? fmt(valor,'moeda') :
   unidade === 'taxa' ? fmt(valor,'taxa') : unidade === 'dias' ? fmt(valor,'dias') : fmt(valor);
@@ -118,6 +118,7 @@ function InicioMonitoramento({estudo,dados}) {
           : <span className="bi-inicio-tile indisponivel" key={id} aria-disabled="true">{nome}</span>;
       })}
     </nav>
+    <div className="bi-inicio-detalhe"><h2>Tabelas de detalhe</h2><nav aria-label="Tabelas de detalhe">{DETALHES_MON.map(([rota,,,rotulo])=><a key={rota} href={'#/mon/'+estudo.id+'/'+rota}>{rotulo}</a>)}</nav></div>
     <p className="bi-inicio-credit">Fontes: SIA/SUS, SIH/SUS, CNES, SIAPS, SISAB, SISMAC e FNS. Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p>
   </section>;
 }
@@ -129,13 +130,14 @@ function Painel({estudo,pagina}){
   // Filtros que produziram o resultado em tela: enquanto diferem dos atuais, os gráficos estão carregando (não redesenham nem animam).
   const [filtrosDoResultado,definirFiltrosDoResultado]=useState(null);
   const campos=filtrosPagina[pagina]||[];
+  const ehDetalhe=pagina.startsWith('detalhe_');
   useEffect(()=>{
     const ctrl=new AbortController();setErro('');
     abrirDados('mon',ibge,ctrl.signal,status).then(setFonte).catch(e=>{if(!ctrl.signal.aborted)setErro(e.message||String(e));});
     return()=>ctrl.abort();
   },[vez,ibge]);
   useEffect(()=>{
-    if(!fonte||pagina==='detalhe')return;
+    if(!fonte||ehDetalhe)return;
     let ativo=true;ocupadoEm(true);
     const pedidos=filtros;
     analisar(fonte.con,pedidos,pagina).then(r=>{if(ativo){setResultado(r);definirFiltrosDoResultado(pedidos);ocupadoEm(false);}}).catch(e=>{if(ativo){setErro(e.message||String(e));ocupadoEm(false);}});
@@ -157,13 +159,14 @@ function Painel({estudo,pagina}){
   if(erro)return <article className="bi">{falha}</article>;
   if(pagina==='inicio')return <article className="bi"><InicioMonitoramento estudo={estudo} dados={e}/></article>;
   if(!fonte)return <article className="bi"><p role="status">{progresso}</p></article>;
-  if(pagina==='detalhe')return <article className="bi"><TelaDetalhe fonte={fonte}/></article>;
   const [eyebrow,titulo]=titulos[pagina];
   const props={dados:e,filtros,setFiltros,mudar,subir,opcoes};
   const telas={
     painel:()=><PainelExecutivo dados={e} estudo={estudo}/>, metas:()=><TelaMetas {...props}/>, cnes:()=><TelaCNES {...props}/>,
     reprocessamentos:()=><TelaReprocessamentos {...props}/>, ambulatorial:()=><Ambulatorial {...props}/>, hospitalar:()=><Hospitalar {...props}/>,
-    regional:()=><Regional {...props}/>, financeiro:()=><Financeiro {...props}/>, aps:()=><APS {...props}/>, aps_procedimentos:()=><ProcedimentosAPS {...props}/>
+    regional:()=><Regional {...props}/>, financeiro:()=><Financeiro {...props}/>, aps:()=><APS {...props}/>, aps_procedimentos:()=><ProcedimentosAPS {...props}/>,
+    detalhe_sih:()=><TelaDetalhe fonte={fonte} estudo={estudo} pagina={pagina}/>, detalhe_sia:()=><TelaDetalhe fonte={fonte} estudo={estudo} pagina={pagina}/>,
+    detalhe_servicos:()=><TelaDetalhe fonte={fonte} estudo={estudo} pagina={pagina}/>, detalhe_reproc:()=><TelaDetalhe fonte={fonte} estudo={estudo} pagina={pagina}/>
   };
   return <article className="bi">
     <CabecalhoPagina eyebrow={'Monitoramento · '+eyebrow} titulo={titulo} subtitulo={estudo.titulo+' · '+estudo.uf+(referencia?'　|　'+referencia:'')}/>
@@ -171,14 +174,14 @@ function Painel({estudo,pagina}){
       escolher={([chave],id,ev)=>setFiltros(f=>({...f,[chave]:ev.ctrlKey||ev.metaKey?alternar(f[chave],id):f[chave].length===1&&f[chave][0]===id?[]:[id]}))}
       remover={x=>x.chave==='grupo'?setFiltros(f=>({...f,grupo:[],subgrupo:[],procedimento:[]})):x.chave==='subgrupo'?setFiltros(f=>({...f,subgrupo:[],procedimento:[]})):mudar(x.chave,x.id)}
       menu={<PaginasRelatorio estudo={estudo} pagina={pagina}/>}/>
-    {!e?<p role="status">Calculando indicadores…</p>:<div aria-busy={ocupado||carregando}><CarregandoGraficos.Provider value={carregando}>{telas[pagina]()}</CarregandoGraficos.Provider>
+    {!e&&!ehDetalhe?<p role="status">Calculando indicadores…</p>:<div aria-busy={ocupado||carregando}><CarregandoGraficos.Provider value={carregando}>{telas[pagina]()}</CarregandoGraficos.Provider>
       <p className="bi-credit">Fonte dos dados: {fontes[pagina]}. Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p></div>}
   </article>;
 }
 export function montar(alvo,estudo,caminho){
   if(!document.querySelector('link[data-painel-css]')){const link=document.createElement('link');link.rel='stylesheet';const versao=(/app-([0-9a-f]+)[.]js/.exec(import.meta.url)||[])[1]||'';link.href=new URL('./app.css'+(versao?'?v='+versao:''),import.meta.url);link.dataset.painelCss='';document.head.append(link);}
   const subtela = location.hash.split('/')[3];
-  const pagina = !subtela || subtela === 'inicio' ? 'inicio' : subtela === 'painel' ? 'painel' : subtela === 'metas' ? 'metas' : subtela === 'aps-procedimentos' ? 'aps_procedimentos' : subtela === 'aps' ? 'aps' : subtela === 'financeiro' ? 'financeiro' : subtela === 'regional' ? 'regional' : subtela === 'hospitalar' ? 'hospitalar' : subtela === 'cnes' ? 'cnes' : subtela === 'reprocessamentos' ? 'reprocessamentos' : subtela === 'detalhe' ? 'detalhe' : 'ambulatorial';
+  const pagina = !subtela || subtela === 'inicio' ? 'inicio' : subtela === 'painel' ? 'painel' : subtela === 'metas' ? 'metas' : subtela === 'aps-procedimentos' ? 'aps_procedimentos' : subtela === 'aps' ? 'aps' : subtela === 'financeiro' ? 'financeiro' : subtela === 'regional' ? 'regional' : subtela === 'hospitalar' ? 'hospitalar' : subtela === 'cnes' ? 'cnes' : subtela === 'reprocessamentos' ? 'reprocessamentos' : subtela === 'detalhe-sih' ? 'detalhe_sih' : subtela === 'detalhe-sia' ? 'detalhe_sia' : subtela === 'detalhe-servicos' ? 'detalhe_servicos' : subtela === 'detalhe-reprocessamentos' ? 'detalhe_reproc' : 'ambulatorial';
   const [, tipo] = location.hash.split('/');
   if (tipo === 'aps' || tipo === 'mac') { document.body.classList.add('bi-aberto'); const raiz = createRoot(alvo); raiz.render(<PainelEstudo tipo={tipo} estudo={estudo} subtela={subtela}/>); return () => { document.body.classList.remove('bi-aberto'); raiz.unmount(); }; }
   document.body.classList.add('bi-aberto');const root=createRoot(alvo);root.render(<Painel estudo={estudo} caminho={caminho} pagina={pagina}/>);return ()=>{document.body.classList.remove('bi-aberto');root.unmount();};

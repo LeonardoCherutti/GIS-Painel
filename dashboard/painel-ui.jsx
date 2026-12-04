@@ -13,7 +13,7 @@ export const CabecalhoPagina = ({ eyebrow, titulo, subtitulo }) => {
 
 // Menu das páginas do relatório: barra lateral oculta, que desliza ao passar o mouse na borda esquerda da tela e fecha quando o mouse sai dela.
 // O botão do cabeçalho também abre (teclado e telas de toque); Esc ou clique fora fecham.
-// itens: [{ chave, titulo, href, externo, atual, indisponivel }]
+// itens: [{ chave, titulo, href, externo, atual, indisponivel, filhos? }]; com `filhos` (mesma forma), o item vira um dropdown que expande os links dentro da barra.
 export function PaginasSidebar({ itens, aria }) {
   const [aberto, setAberto] = useState(false), botao = useRef(null), painel = useRef(null), espera = useRef(0), entrou = useRef(false);
   const abrirComAtraso = () => { clearTimeout(espera.current); espera.current = setTimeout(() => setAberto(true), 70); };
@@ -27,6 +27,7 @@ export function PaginasSidebar({ itens, aria }) {
     document.addEventListener('keydown', fechar); document.addEventListener('pointerdown', fora);
     return () => { document.removeEventListener('keydown', fechar); document.removeEventListener('pointerdown', fora); };
   }, [aberto]);
+  const [expandido, setExpandido] = useState({});
   const logo = typeof document !== 'undefined' ? document.querySelector('#topo .marca img')?.getAttribute('src') : null;
   return <>
     <button ref={botao} className="bi-page-grid-button" type="button" aria-label="Páginas do relatório" title="Páginas do relatório" aria-expanded={aberto} aria-controls="bi-sidebar"
@@ -41,6 +42,20 @@ export function PaginasSidebar({ itens, aria }) {
         <div className="bi-sidebar-topo">{logo && <img src={logo} alt="GIS – Gestão Inteligente em Saúde"/>}<span>Páginas do relatório</span></div>
         <nav className="bi-sidebar-lista">
           {itens.map(i => {
+            if (i.filhos?.length) {
+              const ativo = i.filhos.some(f => f.atual), aberta = expandido[i.chave] ?? ativo;
+              return <div key={i.chave} className={'bi-sidebar-grupo' + (aberta ? ' expandido' : '')}>
+                <button type="button" className={'bi-sidebar-item' + (ativo ? ' atual' : '')} aria-expanded={aberta} aria-controls={'bi-sg-' + i.chave}
+                  onClick={() => setExpandido(e => ({ ...e, [i.chave]: !aberta }))}>
+                  <span className="bi-sidebar-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>
+                  <span className="bi-sidebar-texto">{i.titulo}</span>
+                  <svg className="bi-sidebar-seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>
+                </button>
+                <div className="bi-sidebar-filhos" id={'bi-sg-' + i.chave} inert={!aberta ? '' : undefined}><div>
+                  {i.filhos.map(f => <a key={f.chave} href={f.href} className={'bi-sidebar-filho' + (f.atual ? ' atual' : '')} aria-current={f.atual ? 'page' : undefined} onClick={() => setAberto(false)}>{f.titulo}</a>)}
+                </div></div>
+              </div>;
+            }
             const props = { key: i.chave, className: 'bi-sidebar-item' + (i.atual ? ' atual' : ''), 'aria-current': i.atual ? 'page' : undefined, onClick: () => setAberto(false) };
             const conteudo = <><span className="bi-sidebar-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z" opacity=".35"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg></span><span className="bi-sidebar-texto">{i.titulo}</span></>;
             return i.href ? <a {...props} href={i.href} target={i.externo ? '_blank' : undefined} rel={i.externo ? 'noopener' : undefined}>{conteudo}</a>
