@@ -11,35 +11,45 @@ export const CabecalhoPagina = ({ eyebrow, titulo, subtitulo }) => {
     <p className="bi-subtitulo">{subtitulo}{data && <span className="bi-atualizado">Atualizado em {data}</span>}</p></div></div>;
 };
 
-// Menu das páginas do relatório: botão no cabeçalho + janela sobreposta (clique fora ou Esc fecham).
+// Menu das páginas do relatório: barra lateral oculta, que desliza ao passar o mouse na borda esquerda da tela e fecha quando o mouse sai dela.
+// O botão do cabeçalho também abre (teclado e telas de toque); Esc ou clique fora fecham.
 // itens: [{ chave, titulo, href, externo, atual, indisponivel }]
-export function PaginasModal({ itens, aria }) {
-  const [aberto, setAberto] = useState(false), botao = useRef(null);
+export function PaginasSidebar({ itens, aria }) {
+  const [aberto, setAberto] = useState(false), botao = useRef(null), painel = useRef(null), espera = useRef(0), entrou = useRef(false);
+  const abrirComAtraso = () => { clearTimeout(espera.current); espera.current = setTimeout(() => setAberto(true), 70); };
+  const fecharComAtraso = () => { clearTimeout(espera.current); espera.current = setTimeout(() => { setAberto(false); entrou.current = false; }, 160); };
+  const manter = () => { clearTimeout(espera.current); entrou.current = true; };
+  useEffect(() => () => clearTimeout(espera.current), []);
   useEffect(() => {
     if (!aberto) return;
     const fechar = e => { if (e.key === 'Escape') { setAberto(false); botao.current?.focus(); } };
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.addEventListener('keydown', fechar);
-    return () => { document.body.style.overflow = overflow; document.removeEventListener('keydown', fechar); };
+    const fora = e => { if (!painel.current?.contains(e.target) && !botao.current?.contains(e.target)) setAberto(false); };
+    document.addEventListener('keydown', fechar); document.addEventListener('pointerdown', fora);
+    return () => { document.removeEventListener('keydown', fechar); document.removeEventListener('pointerdown', fora); };
   }, [aberto]);
+  const logo = typeof document !== 'undefined' ? document.querySelector('#topo .marca img')?.getAttribute('src') : null;
   return <>
-    <button ref={botao} className="bi-page-grid-button" type="button" aria-label="Abrir páginas do relatório" title="Páginas do relatório" aria-expanded={aberto} onClick={() => setAberto(true)}>
+    <button ref={botao} className="bi-page-grid-button" type="button" aria-label="Páginas do relatório" title="Páginas do relatório" aria-expanded={aberto} aria-controls="bi-sidebar"
+      onClick={() => setAberto(a => !a)}>
       <svg viewBox="0 0 24 24" aria-hidden="true">{[3, 9.5, 16].flatMap(y => [3, 9.5, 16].map(x => <rect key={x + '-' + y} x={x} y={y} width="5" height="5" rx="1"/>))}</svg>
     </button>
-    {/* No <body>: o cabeçalho tem backdrop-filter, que prenderia o position:fixed da janela. */}
-    {aberto && createPortal(<div className="bi-page-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setAberto(false); }}>
-      <section className="bi-page-modal" role="dialog" aria-modal="true" aria-labelledby="bi-page-modal-title">
-        <div className="bi-page-modal-head"><h2 id="bi-page-modal-title">Páginas do relatório</h2></div>
-        <nav className="bi-page-modal-grid" aria-label={aria}>
+    {/* No <body>: o cabeçalho tem backdrop-filter, que prenderia o position:fixed da barra. */}
+    {createPortal(<>
+      <div className="bi-sidebar-borda" aria-hidden="true" onMouseEnter={abrirComAtraso} onMouseLeave={() => clearTimeout(espera.current)}/>
+      <aside ref={painel} id="bi-sidebar" className={'bi-sidebar' + (aberto ? ' aberta' : '')} aria-label={aria} aria-hidden={!aberto} inert={!aberto ? '' : undefined}
+        onMouseEnter={manter} onMouseLeave={fecharComAtraso}>
+        <div className="bi-sidebar-topo">{logo && <img src={logo} alt="GIS – Gestão Inteligente em Saúde"/>}<span>Páginas do relatório</span></div>
+        <nav className="bi-sidebar-lista">
           {itens.map(i => {
-            const props = { key: i.chave, className: 'bi-inicio-tile bi-page-modal-tile' + (i.atual ? ' atual' : ''), 'aria-current': i.atual ? 'page' : undefined, onClick: () => setAberto(false) };
-            return i.href ? <a {...props} href={i.href} target={i.externo ? '_blank' : undefined} rel={i.externo ? 'noopener' : undefined}>{i.titulo}</a>
-              : <span {...props} aria-disabled="true">{i.titulo}</span>;
+            const props = { key: i.chave, className: 'bi-sidebar-item' + (i.atual ? ' atual' : ''), 'aria-current': i.atual ? 'page' : undefined, onClick: () => setAberto(false) };
+            const conteudo = <><span className="bi-sidebar-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z" opacity=".35"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg></span><span className="bi-sidebar-texto">{i.titulo}</span></>;
+            return i.href ? <a {...props} href={i.href} target={i.externo ? '_blank' : undefined} rel={i.externo ? 'noopener' : undefined}>{conteudo}</a>
+              : <span {...props} aria-disabled="true">{conteudo}</span>;
           })}
         </nav>
-      </section>
-    </div>, document.body)}
+        <div className="bi-sidebar-rodape">GIS – Gestão Inteligente em Saúde</div>
+      </aside>
+    </>, document.body)}
   </>;
 }
 

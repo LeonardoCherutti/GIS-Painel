@@ -2,8 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { abrirDados, analisarEstudo } from './data.js';
 import { ESTUDOS } from './estudos.js';
 import { PAGINAS_APS, InicioAPS } from './estudo-aps.jsx';
-import { PAGINAS_MAC, InicioMAC } from './estudo-mac.jsx';
-import { CabecalhoPagina, FiltrosPainel, PaginasModal } from './painel-ui.jsx';
+import { PAGINAS_MAC, InicioMAC, NavDetalheMAC, DETALHES_MAC } from './estudo-mac.jsx';
+import { CabecalhoPagina, FiltrosPainel, PaginasSidebar } from './painel-ui.jsx';
 import { CarregandoGraficos } from './graficos.jsx';
 
 // Casca dos estudos APS e MAC: abre os dados do município, aplica os segmentadores de cada página e desenha a página escolhida.
@@ -116,10 +116,11 @@ export function PainelEstudo({ tipo, estudo, subtela }) {
   const props = { dados: resultado, filtros, setFiltros, mudar, cruzar, opcoes, estudo, paginas: todasPaginas(tipo) };
   const paginasMenu = listaPaginas(tipo).map(([rota, t]) => ({ chave: rota, titulo: t, href: '#/' + tipo + '/' + estudo.id + '/' + rota, atual: rota === pagina }));
   return <article className="bi">
+    {tipo === 'mac' && DETALHES_MAC.includes(pagina) && <NavDetalheMAC estudo={estudo} atual={pagina}/>}
     <CabecalhoPagina eyebrow={def.rotulo + ' · ' + (RESUMOS[tipo]?.[pagina] || titulo)} titulo={titulo} subtitulo={estudo.titulo + ' · ' + estudo.uf}/>
     {<FiltrosPainel campos={painel} filtros={filtros} opcoesDe={opcoesDe} ativos={ativos} limpar={limpar}
       escolher={(c, id, ev) => c[2] === 'obrigatorio' ? setFiltros(f => ({ ...f, [c[0]]: [id] })) : c[2] === 'unico' ? mudar(c[0], id, true) : cruzar(c[0], id, { multiplo: ev.ctrlKey || ev.metaKey })}
-      remover={x => mudar(x.chave, x.id, x.unico)} menu={<PaginasModal itens={paginasMenu} aria={'Páginas do ' + def.rotulo.toLowerCase()}/>}/>}
+      remover={x => mudar(x.chave, x.id, x.unico)} menu={<PaginasSidebar itens={paginasMenu} aria={'Páginas do ' + def.rotulo.toLowerCase()}/>}/>}
     {!dadosPaginaPronta && Pagina && entrada[2] ? <p role="status">Calculando indicadores…</p>
       : <div aria-busy={ocupado || carregando}><CarregandoGraficos.Provider value={carregando}><Pagina {...props}/></CarregandoGraficos.Provider>
         <p className="bi-credit">Fonte dos dados: {fontes}. Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p></div>}

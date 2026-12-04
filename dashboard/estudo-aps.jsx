@@ -1,6 +1,7 @@
 import React from 'react';
 import { Grafico, fmt } from './graficos.jsx';
 import { Cartoes, Tabela } from './ui.jsx';
+import { TabelaAvancada } from './tabela-avancada.jsx';
 import { useState } from 'react';
 import { CNESMAC, BASE } from './estudo-mac.jsx';
 import { Hierarquia, Arvore, percentual, BotaoModal, QtdOuValor, trilhaNoFiltro, n, moeda, taxa, num, G, cruzamento } from './estudo-ui.jsx';
@@ -201,7 +202,7 @@ export function MacAPS({ dados: e }) {
     <Cartoes classe="bi-cards-auto" itens={[['Teto MAC anual', moeda(c.teto)], ['Ambulatorial MAC aprovado', moeda(c.ambulatorial)], ['Hospitalar MAC aprovado', moeda(c.hospitalar)],
       ['Produção sobre o teto MAC', taxa(c.razao)], ['Repasses do FNS ao MAC', moeda(c.fns)]]}/>
     <div className="bi-acoes-pagina"><BotaoModal rotulo="Ver portarias do teto" titulo="Portarias que compõem o teto MAC">
-      <Tabela colunas={[['documento', 'Portaria'], ['data', 'Data'], ['tipo', 'Tipo'], ['assunto', 'Assunto'], ['recurso', 'Recurso'], ['parcela', 'Efeito financeiro (parcela)'], ['valor', 'Valor anual da portaria', moeda]]} linhas={e.portarias}/></BotaoModal></div>
+      <TabelaAvancada nome="Portarias do teto" colunas={[['documento', 'Portaria'], ['data', 'Data'], ['tipo', 'Tipo'], ['assunto', 'Assunto'], ['recurso', 'Recurso'], ['parcela', 'Efeito financeiro (parcela)'], ['valor', 'Valor anual da portaria', moeda]]} linhas={e.portarias}/></BotaoModal></div>
     <div className="bi-grids" style={{ marginTop: '1rem' }}>
       <div className="bi-full"><G titulo="Produção MAC aprovada por mês" subtitulo="A série hospitalar mostra o total do período em todos os meses." forma="coluna" unidade="moeda" classe="bi-g-alto" itens={meses}/></div>
       <div className="bi-full bi-grids bi-prop-2-5">
@@ -218,7 +219,7 @@ export function FragilidadesAPS({ dados: e, filtros, cruzar }) {
   return <>
     <Cartoes classe="bi-cards-auto" itens={[['Fragilidades', n(c.fragilidades), 'alerta'], ['Equipes sujeitas a suspensão', n(c.suspensoes), 'atencao'], ['ACS sem financiamento federal', n(c.acs), 'atencao']]}/>
     <div className="bi-acoes-pagina"><BotaoModal rotulo="Ver lista de fragilidades" titulo="Lista de fragilidades">
-      <Tabela colunas={[['fragilidade', 'Fragilidade'], ['estabelecimento', 'Estabelecimento'], ['evidencia', 'Evidência']]} linhas={e.lista} vazio="Nenhuma fragilidade registrada."/></BotaoModal></div>
+      <TabelaAvancada nome="Lista de fragilidades" colunas={[['fragilidade', 'Fragilidade'], ['estabelecimento', 'Estabelecimento'], ['evidencia', 'Evidência']]} linhas={e.lista} vazio="Nenhuma fragilidade registrada."/></BotaoModal></div>
     <div className="bi-grids" style={{ marginTop: '1rem' }}>
       <G titulo="Fragilidades por tipo" forma="barra" classe="bi-g-medio" legenda={false} cor={{ '': '#c4452d' }} itens={barras(e.tipos)} {...sel('fragSel')}/>
       <G titulo="Equipes sujeitas à suspensão, por motivo e tempo" forma="barra" empilhado classe="bi-g-medio" itens={serie(e.suspensao)} mensagemVazia="Nenhuma equipe sujeita à suspensão."/>

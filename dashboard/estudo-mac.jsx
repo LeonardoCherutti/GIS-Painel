@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Grafico, fmt, compactarTextoMoeda } from './graficos.jsx';
 import { Cartoes, Tabela } from './ui.jsx';
-import { Abas, Hierarquia, Arvore, TabelaLonga, percentual, agregadoDoCaminho, trilhaNoFiltro, n, moeda, num, um, dividir, G, cruzamento, QtdOuValor } from './estudo-ui.jsx';
+import { Abas, Hierarquia, Arvore, percentual, agregadoDoCaminho, trilhaNoFiltro, n, moeda, num, um, dividir, G, cruzamento, QtdOuValor } from './estudo-ui.jsx';
 import { MesesAlta } from './reprocessamentos.jsx';
+import { TabelaAvancada } from './tabela-avancada.jsx';
 import { MESES, rotuloMes } from './modelo-mac.js';
 
 // Estudo MAC: 17 páginas. Medidas e regras: ver modelo-mac.js.
@@ -68,7 +69,7 @@ export function CNESMAC({ dados: e }) {
     {aba === 'servicos' && arvoreCNES('Serviços', 'Contagem de serviços. Clique num item para detalhar o próximo nível.', e.servicos, ['Prestação', 'Município', 'Nome fantasia', 'Serviço', 'Classificação'], 'Serviços')}
     {aba === 'especialidades' && <section className="bi-box"><h2>Especialidades</h2><Tabela colunas={[['especialidade', 'Especialidades']]} linhas={e.especialidades}/></section>}
     {aba === 'habilitacoes' && <section className="bi-box"><h2>Habilitações</h2>
-      <Tabela colunas={[['codigo', 'Código'], ['descricao', 'Descrição'], ['leitos', 'Leitos SUS'], ['portaria', 'Portaria'], ['data', 'Data Portaria']]} linhas={e.habilitacoes}/></section>}
+      <TabelaAvancada nome="Habilitações" colunas={[['codigo', 'Código'], ['descricao', 'Descrição'], ['leitos', 'Leitos SUS'], ['portaria', 'Portaria'], ['data', 'Data Portaria']]} linhas={e.habilitacoes}/></section>}
   </>;
 }
 
@@ -394,28 +395,42 @@ export function DetalheMAC({ estudo, paginas }) {
 }
 
 const mesNome = m => m == null ? '' : MESES[Number(m) - 1];
+// Tabelas de detalhe: filtro por coluna, ordenação composta e cartões calculados sobre TODAS as linhas (ver tabela-avancada.jsx).
 export function DetalheSIHMAC({ dados: e }) {
   return <>
     <p className="bi-nota">Ano e mês vêm do SIA (mês de processamento), que não tem relação com o SIH: cada mês repete os totais do SIH.</p>
-    <TabelaLonga colunas={[['ano', 'Ano'], ['mes', 'Mês', mesNome], ['codigo', 'Código'], ['procedimento', 'Procedimento'], ['val_sp', 'Valor SP', moeda], ['val_sh', 'Valor SH', moeda], ['val_tot', 'Valor total', moeda],
-      ['aih', 'AIH', n], ['dias', 'Diárias (DIAS_PERM)', n], ['diagnostico', 'Diagnóstico principal']]}
-      linhas={e.tabela.map(x => ({ ...x, vmd: dividir(x.val_tot, x.dias) }))}/>
+    <TabelaAvancada nome="Detalhe SIH" colunas={[['ano', 'Ano', null, 'ano'], ['mes', 'Mês', mesNome, 'mes'], ['codigo', 'Código', null, 'digitos'], ['procedimento', 'Procedimento', null, 'texto'],
+      ['val_sp', 'Valor SP', moeda, 'numero'], ['val_sh', 'Valor SH', moeda, 'numero'], ['val_tot', 'Valor total', moeda, 'numero'],
+      ['aih', 'AIH', n, 'numero'], ['dias', 'Diárias (DIAS_PERM)', n, 'numero'], ['diagnostico', 'Diagnóstico principal', null, 'alfanum']]} linhas={e.tabela}/>
   </>;
 }
 export function DetalheSIAMAC({ dados: e }) {
-  return <TabelaLonga colunas={[['ano', 'Ano'], ['mes', 'Mês', mesNome], ['codigo', 'Código'], ['procedimento', 'Procedimento'], ['qtdpro', 'Qtd. apres.', n], ['qtdapr', 'Qtd. aprov.', n], ['valpro', 'Vlr. apres.', moeda], ['valapr', 'Vlr. aprov.', moeda],
-    ['qtd_nao', 'Qtd. não aprovada', v => Number(v) > 0 ? n(v) : ''], ['val_nao', 'Vlr. não aprovado', v => Number(v) > 0 ? moeda(v) : ''], ['subgrupo', 'Subgrupo']]} linhas={e.tabela}/>;
+  return <TabelaAvancada nome="Detalhe SIA" colunas={[['ano', 'Ano', null, 'ano'], ['mes', 'Mês', mesNome, 'mes'], ['codigo', 'Código', null, 'digitos'], ['procedimento', 'Procedimento', null, 'texto'],
+    ['qtdpro', 'Qtd. apres.', n, 'numero'], ['qtdapr', 'Qtd. aprov.', n, 'numero'], ['valpro', 'Vlr. apres.', moeda, 'numero'], ['valapr', 'Vlr. aprov.', moeda, 'numero'],
+    ['qtd_nao', 'Qtd. não aprovada', v => Number(v) > 0 ? n(v) : '', 'numero'], ['val_nao', 'Vlr. não aprovado', v => Number(v) > 0 ? moeda(v) : '', 'numero'], ['subgrupo', 'Subgrupo', null, 'texto']]} linhas={e.tabela}/>;
 }
 export function ServicosProfissionaisMAC({ dados: e }) {
-  return <TabelaLonga colunas={[['competencia', 'Competência', rotuloMes], ['aih', 'Número da AIH'], ['codigo', 'Código'], ['procedimento', 'Procedimentos secundários'], ['valor', 'Valor do ato', moeda], ['qtd', 'Qtd. do procedimento', n]]} linhas={e.tabela}/>;
+  return <TabelaAvancada nome="Serviços profissionais" colunas={[['competencia', 'Competência', rotuloMes, 'competencia'], ['aih', 'Número da AIH', null, 'digitos'], ['codigo', 'Código', null, 'digitos'],
+    ['procedimento', 'Procedimentos secundários', null, 'texto'], ['valor', 'Valor do ato', moeda, 'numero'], ['qtd', 'Qtd. do procedimento', n, 'numero']]} linhas={e.tabela}/>;
 }
+// Os cartões somam as parcelas das linhas que passam pelos filtros das colunas: mudam a cada tecla digitada.
+const somar = (linhas, campo) => linhas.reduce((s, l) => s + (Number(l[campo]) || 0), 0);
 export function ReprocessamentosAIHMAC({ dados: e }) {
-  const c = um(e.cartoes);
-  return <>
-    <Cartoes classe="bi-cards-auto" itens={[['Ganhos em reprocessamentos', moeda(c.ganhos)], ['Perdas em reprocessamentos', moeda(c.perdas)], ['Diferença geral (perdas + ganhos em reprocessamentos)', moeda(c.diferenca)]]}/>
-    <TabelaLonga vazio="Sem AIH rejeitadas para os filtros selecionados." colunas={[['situacao', 'Situação geral'], ['aih', 'AIH'], ['erro', 'Erro'], ['rejeicao', 'Mês da rejeição', rotuloMes], ['aprovacao', 'Mês da aprovação', rotuloMes],
-      ['procedimento', 'Procedimento realizado'], ['rejeitado', 'Valor rejeitado', moeda], ['aprovado', 'Valor aprovado', moeda], ['diferenca', 'Diferença', moeda]]} linhas={e.tabela}/>
-  </>;
+  return <TabelaAvancada nome="Reprocessamentos AIH" vazio="Sem AIH rejeitadas para os filtros selecionados." linhas={e.tabela}
+    topo={linhas => <Cartoes classe="bi-cards-auto" itens={[['Ganhos em reprocessamentos', moeda(somar(linhas, 'ganho'))], ['Perdas em reprocessamentos', moeda(somar(linhas, 'perda'))],
+      ['Diferença geral (perdas + ganhos em reprocessamentos)', moeda(somar(linhas, 'diferenca_geral'))]]}/>}
+    colunas={[['situacao', 'Situação geral', null, 'texto'], ['aih', 'AIH', null, 'digitos'], ['erro', 'Erro', null, 'texto'], ['rejeicao', 'Mês da rejeição', rotuloMes, 'competencia'],
+      ['aprovacao', 'Mês da aprovação', rotuloMes, 'competencia'], ['procedimento', 'Procedimento realizado', null, 'texto'],
+      ['rejeitado', 'Valor rejeitado', moeda, 'numero'], ['aprovado', 'Valor aprovado', moeda, 'numero'], ['diferenca', 'Diferença', moeda, 'numero']]}/>;
+}
+
+// Navegação entre as tabelas de detalhe: "Voltar" reabre a camada inicial da tela Detalhe.
+export const DETALHES_MAC = ['detalhe-sih', 'detalhe-sia', 'servicos-profissionais', 'reprocessamentos-aih'];
+export function NavDetalheMAC({ estudo, atual }) {
+  const base = '#/mac/' + estudo.id + '/';
+  return <div className="bi-detail-toolbar"><a className="btn" href={base + 'detalhe'}>← Voltar</a>
+    <nav className="bi-detail-tabs" aria-label="Tabelas de detalhe">{DETALHES_MAC.map(rota => <a key={rota} href={base + rota} className={'btn' + (atual === rota ? ' atual' : '')}
+      aria-current={atual === rota ? 'page' : undefined}>{PAGINAS_MAC[rota][0]}</a>)}</nav></div>;
 }
 
 // Filtros cruzados de cada página: aparecem como filtro aplicado (chip), não no painel de filtros. [chave, rótulo, 'cruzado', opções, formatador]
@@ -428,8 +443,9 @@ const X = {
   uf: ['ufSel', 'UF de residência', 'cruzado'], tipo: ['tipoSel', 'Tipo de unidade', 'cruzado'], siaGrupo: ['siaGrupoSel', 'Grupo', 'cruzado'], siaSub: ['siaSubSel', 'Subgrupo', 'cruzado'],
   procGrupo: ['procGrupoSel', 'Grupo', 'cruzado'], procSub: ['procSubSel', 'Subgrupo', 'cruzado'], spGrupo: ['spGrupoSel', 'Grupo', 'cruzado'], spSub: ['spSubSel', 'Subgrupo', 'cruzado']
 };
-const SIH_FILTROS = [['procedimento', 'Procedimento', 'unico'], ['ano', 'Ano', 'unico'], ['unidades', 'Estabelecimento'], ['tipoUnidade', 'Tipo de unidade']];
 export const BASE = [['unidades', 'Estabelecimento'], ['tipoUnidade', 'Tipo de unidade']];
+// Nas tabelas de detalhe, Procedimento, Ano e Erro são filtrados pelas próprias colunas; o painel fica só com o que a tabela não mostra.
+const SIH_FILTROS = BASE;
 // rota → [título, componente, consulta, campos do painel de filtros ([chave, rótulo, 'unico'?, chave das opções?]), fonte, rótulo no menu (opcional)]
 export const PAGINAS_MAC = {
   'cnes': ['CNES', CNESMAC, 'cnes', BASE, 'CNES (DATASUS)'],
@@ -449,5 +465,5 @@ export const PAGINAS_MAC = {
   'detalhe-sih': ['SIH', DetalheSIHMAC, 'detalheSIH', SIH_FILTROS, 'SIH/SUS (DATASUS)'],
   'detalhe-sia': ['SIA', DetalheSIAMAC, 'detalheSIA', SIH_FILTROS, 'SIA/SUS (DATASUS)'],
   'servicos-profissionais': ['Serviços profissionais', ServicosProfissionaisMAC, 'detalheSP', SIH_FILTROS, 'SIH/SUS (DATASUS), serviços profissionais'],
-  'reprocessamentos-aih': ['Reprocessamentos AIH', ReprocessamentosAIHMAC, 'detalheReproc', [['mesAlta', 'Mês da alta'], ['erro', 'Erro'], ...BASE], 'SIH/SUS (DATASUS)']
+  'reprocessamentos-aih': ['Reprocessamentos AIH', ReprocessamentosAIHMAC, 'detalheReproc', [['mesAlta', 'Mês da alta'], ...BASE], 'SIH/SUS (DATASUS)']
 };

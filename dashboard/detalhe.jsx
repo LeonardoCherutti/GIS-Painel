@@ -1,33 +1,49 @@
 import React, { useEffect, useState } from 'react';
 import { fmt } from './graficos.jsx';
 import { analisarDetalhe } from './data.js';
-import { Cartoes, Seletor, Tabela, Menu } from './ui.jsx';
+import { Cartoes, Seletor, Menu } from './ui.jsx';
+import { TabelaAvancada } from './tabela-avancada.jsx';
 import { MesesAlta } from './reprocessamentos.jsx';
 import { inicial } from './modelo.js';
 
 const tipos = [
-  ['SIH', 'Relatório resumido das internações', 'procedimentoSih'],
-  ['SIA', 'Relatório dos atendimentos ambulatoriais', 'procedimentoSia'],
-  ['Serviços profissionais', 'Atos profissionais executados em cada internação', 'procedimentoServico'],
-  ['Reprocessamentos AIH', 'AIHs rejeitadas e situação do reprocessamento', null]
+  ['SIH', 'Relatório resumido das internações'],
+  ['SIA', 'Relatório dos atendimentos ambulatoriais'],
+  ['Serviços profissionais', 'Atos profissionais executados em cada internação'],
+  ['Reprocessamentos AIH', 'AIHs rejeitadas e situação do reprocessamento']
 ];
 const moeda = v => fmt(v, 'moeda'), inteiro = v => fmt(v), pct = (casas) => v => (100 * v).toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas }) + '%';
 const dec = casas => v => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
 
 const colunas = {
-  SIH: [['ano', 'Ano'], ['mes', 'Mês'], ['codigo', 'Código'], ['procedimento', 'Procedimento'], ['valor_sp', 'Valor SP', moeda], ['valor_sh', 'Valor SH', moeda], ['valor_total', 'Valor total', moeda],
-    ['valor_medio_diaria', 'Valor médio da diária', moeda], ['valor_medio_aih', 'Valor médio de AIH', moeda], ['media_permanencia', 'Média de permanência', dec(0)], ['diarias', 'Diárias', inteiro], ['cid', 'CID Principal']],
-  SIA: [['ano', 'Ano'], ['mes', 'Mês'], ['codigo', 'Código'], ['procedimento', 'Procedimento'], ['qtd_apresentada', 'Qtd. apres.', inteiro], ['qtd_aprovada', 'Qtd. aprov.', inteiro],
-    ['valor_apresentado', 'Vlr. apres.', moeda], ['valor_aprovado', 'Vlr. aprov.', moeda], ['qtd_rejeitada', 'Qtd. rej.', inteiro], ['valor_rejeitado', 'Vlr. rej.', moeda],
-    ['rejeicao_qtd', '% de rejeição - QTD', pct(1)], ['rejeicao_valor', '% de rejeição - R$', pct(2)], ['cod_subgrupo', 'Cód. SubGrupo'], ['subgrupo', 'SubGrupo']],
-  'Serviços profissionais': [['competencia', 'Competência'], ['aih', 'Número da AIH'], ['codigo', 'Código'], ['procedimento', 'Procedimentos secundários'], ['valor_ato', 'Valor do ato', moeda], ['qtd_procedimento', 'Qtd. do procedimento', inteiro]],
-  'Reprocessamentos AIH': [['situacao', 'Situação geral'], ['aih', 'AIH'], ['erro', 'Erro'], ['mes_rejeicao', 'Mês da rejeição'], ['mes_aprovacao', 'Mês da aprovação'],
-    ['procedimento_realizado', 'Procedimento realizado'], ['valor_rejeitado', 'Valor rejeitado', moeda], ['valor_aprovado', 'Valor aprovado', moeda], ['diferenca', 'Diferença', moeda]]
+  SIH: [['ano', 'Ano', null, 'ano'], ['mes', 'Mês', null, 'mes'], ['codigo', 'Código', null, 'digitos'], ['procedimento', 'Procedimento', null, 'texto'], ['valor_sp', 'Valor SP', moeda, 'numero'], ['valor_sh', 'Valor SH', moeda, 'numero'],
+    ['valor_total', 'Valor total', moeda, 'numero'], ['valor_medio_diaria', 'Valor médio da diária', moeda, 'numero'], ['valor_medio_aih', 'Valor médio de AIH', moeda, 'numero'],
+    ['media_permanencia', 'Média de permanência', dec(0), { tipo: 'numero', casas: 0 }], ['diarias', 'Diárias', inteiro, 'numero'], ['cid', 'CID Principal', null, 'alfanum']],
+  SIA: [['ano', 'Ano', null, 'ano'], ['mes', 'Mês', null, 'mes'], ['codigo', 'Código', null, 'digitos'], ['procedimento', 'Procedimento', null, 'texto'], ['qtd_apresentada', 'Qtd. apres.', inteiro, 'numero'], ['qtd_aprovada', 'Qtd. aprov.', inteiro, 'numero'],
+    ['valor_apresentado', 'Vlr. apres.', moeda, 'numero'], ['valor_aprovado', 'Vlr. aprov.', moeda, 'numero'], ['qtd_rejeitada', 'Qtd. rej.', inteiro, 'numero'], ['valor_rejeitado', 'Vlr. rej.', moeda, 'numero'],
+    ['rejeicao_qtd', '% de rejeição - QTD', pct(1), { tipo: 'percentual', casas: 1 }], ['rejeicao_valor', '% de rejeição - R$', pct(2), { tipo: 'percentual', casas: 2 }], ['cod_subgrupo', 'Cód. SubGrupo', null, 'digitos'], ['subgrupo', 'SubGrupo', null, 'texto']],
+  'Serviços profissionais': [['competencia', 'Competência', null, { tipo: 'competencia', chave: 'ordem_competencia' }], ['aih', 'Número da AIH', null, 'digitos'], ['codigo', 'Código', null, 'digitos'], ['procedimento', 'Procedimentos secundários', null, 'texto'],
+    ['valor_ato', 'Valor do ato', moeda, 'numero'], ['qtd_procedimento', 'Qtd. do procedimento', inteiro, 'numero']],
+  'Reprocessamentos AIH': [['situacao', 'Situação geral', null, 'texto'], ['aih', 'AIH', null, 'digitos'], ['erro', 'Erro', null, 'texto'], ['mes_rejeicao', 'Mês da rejeição', null, { tipo: 'competencia', chave: 'ordem_mes' }],
+    ['mes_aprovacao', 'Mês da aprovação', null, 'competencia'], ['procedimento_realizado', 'Procedimento realizado', null, 'texto'],
+    ['valor_rejeitado', 'Valor rejeitado', moeda, 'numero'], ['valor_aprovado', 'Valor aprovado', moeda, 'numero'], ['diferenca', 'Diferença', moeda, 'numero']]
 };
+
+// Ganhos, perdas e diferença das AIH que passam pelos filtros das colunas: cada AIH conta uma vez (a linha repete a AIH por erro).
+function cartoesDasLinhas(linhas) {
+  const vistas = new Set(); let ganhos = 0, perdas = 0;
+  for (const l of linhas) {
+    if (vistas.has(l.aih)) continue; vistas.add(l.aih);
+    const d = Number(l.diferenca) || 0;
+    if (d > 0) ganhos += d; else if (d < 0) perdas += d;
+  }
+  return { ganhos, perdas, diferenca: ganhos + perdas };
+}
 
 function SubTela({ tipo, fonte }) {
   const [filtros, setFiltros] = useState(inicial), [dados, setDados] = useState(null), [erro, setErro] = useState('');
   const opcoes = fonte.opcoes, reproc = tipo === 'Reprocessamentos AIH';
+  const nTotal = dados?.linhas?.length;
   useEffect(() => {
     let ativo = true; setDados(null);
     analisarDetalhe(fonte.con, tipo, filtros).then(r => { if (ativo) setDados(r); }).catch(e => { if (ativo) setErro(e.message); });
@@ -38,17 +54,17 @@ function SubTela({ tipo, fonte }) {
   const c = dados?.cartoes?.[0];
   return <>
     <div className="bi-controles bi-detail-filtros">
-      {!reproc && <label className="bi-chart-filter">Procedimento<select value={filtros.procedimento[0] || ''} onChange={ev => muda('procedimento')(ev.target.value ? [ev.target.value] : [])}>
-        <option value="">Todos</option>{(opcoes[tipos.find(t => t[0] === tipo)[2]] || []).map(([id, texto]) => <option key={id} value={id}>{texto}</option>)}</select></label>}
-      {!reproc && <Seletor titulo="Ano" opcoes={opcoes.ano} valor={filtros.ano} aoMudar={muda('ano')}/>}
       <Seletor titulo="Estabelecimento" opcoes={opcoes.unidades} valor={filtros.unidades} aoMudar={muda('unidades')}/>
       <Seletor titulo="Tipo de unidade" opcoes={opcoes.tipoUnidade} valor={filtros.tipoUnidade} aoMudar={muda('tipoUnidade')}/>
-      {reproc && <Seletor titulo="Erro" opcoes={opcoes.erro} valor={filtros.erro} aoMudar={muda('erro')}/>}
     </div>
-    {reproc && <><Cartoes classe="bi-reprocess-cards" itens={c ? [['Ganhos em reprocessamentos', moeda(c.ganhos)], ['Perdas em reprocessamentos', moeda(c.perdas)], ['Diferença geral (perdas + ganhos em reprocessamentos)', moeda(c.diferenca)]] : []}/>
-      <MesesAlta opcoes={opcoes.mesAlta} valor={filtros.mesAlta} aoMudar={muda('mesAlta')}/></>}
+    {reproc && <MesesAlta opcoes={opcoes.mesAlta} valor={filtros.mesAlta} aoMudar={muda('mesAlta')}/>}
     <section className="bi-box bi-full bi-detail-panel" aria-busy={!dados}>
-      {dados ? <Tabela colunas={colunas[tipo]} linhas={dados.linhas} classe="bi-detail-table" vazio="Sem registros para os filtros selecionados."/> : <p role="status">Consultando…</p>}
+      {dados ? <TabelaAvancada key={tipo} nome={tipo} colunas={colunas[tipo]} linhas={dados.linhas} classe="bi-detail-table" vazio="Sem registros para os filtros selecionados."
+        topo={reproc ? filtradas => {
+          // Sem filtro de coluna, vale o cálculo da consulta (idêntico ao do relatório); com filtro, os cartões acompanham as linhas filtradas.
+          const x = filtradas.length === nTotal && c ? c : cartoesDasLinhas(filtradas);
+          return <Cartoes classe="bi-reprocess-cards" itens={[['Ganhos em reprocessamentos', moeda(x.ganhos)], ['Perdas em reprocessamentos', moeda(x.perdas)], ['Diferença geral (perdas + ganhos em reprocessamentos)', moeda(x.diferenca)]]}/>;
+        } : undefined}/> : <p role="status">Consultando…</p>}
     </section>
   </>;
 }

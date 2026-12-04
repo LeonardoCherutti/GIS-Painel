@@ -424,3 +424,64 @@ body.bi-aberto #rodape{display:none}
 .bi-prop-5-2{grid-template-columns:minmax(0,5fr) minmax(0,2fr)}
 .bi-prop-2-5{grid-template-columns:minmax(0,2fr) minmax(0,5fr)}
 @media(max-width:900px){.bi-prop-5-2,.bi-prop-2-5{grid-template-columns:1fr}}
+
+/* Tabela com filtro por coluna, ordenação composta e colunas redimensionáveis (tabela-avancada.jsx) */
+.bi-tav{min-width:0}
+.bi-tav-barra{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap;margin:.2rem 0 .6rem;font-size:.82rem;color:var(--ink-2)}
+.bi-tav-acoes{display:flex;gap:.4rem;flex-wrap:wrap}
+.bi-tav-acoes .btn{min-height:32px;padding:.25rem .65rem;font-size:.78rem}
+.bi-tav-acoes .btn:disabled{opacity:.45;cursor:default}
+.bi-tav-scroll{max-height:min(70vh,720px);border:1px solid var(--line);border-radius:10px}
+.bi .bi-tav table{font-size:.8rem;border-collapse:separate;border-spacing:0;min-width:0;width:auto}
+.bi .bi-tav th,.bi .bi-tav td{text-align:left;padding:.42rem .55rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid var(--line)}
+.bi .bi-tav th.bi-tav-num,.bi .bi-tav td.bi-tav-num{text-align:right}
+.bi .bi-tav thead th{position:sticky;top:0;z-index:2;background:var(--surface-2);padding:.4rem .55rem .5rem;overflow:visible;vertical-align:top}
+.bi-tav-cab{display:flex;align-items:center;justify-content:space-between;gap:.3rem;margin-bottom:.3rem}
+.bi-tav-tit{overflow:hidden;text-overflow:ellipsis;font-weight:600;color:var(--ink)}
+.bi-tav-ord{flex:none;min-width:30px;padding:.12rem .3rem;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink-2);font-size:.68rem;font-weight:600;line-height:1.2;cursor:pointer;white-space:nowrap}
+.bi-tav-ord:hover{border-color:var(--accent);color:var(--accent)}
+.bi-tav-ord.ativo{background:var(--accent);border-color:var(--accent);color:#fff}
+.bi-tav-ord sup{font-size:.6rem;margin-left:.15rem}
+.bi-tav-filtro{width:100%;box-sizing:border-box;padding:.28rem .4rem;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);font:inherit;font-size:.75rem;font-weight:400;font-variant-numeric:tabular-nums}
+.bi-tav-filtro.bi-tav-num{text-align:right}
+.bi-tav-filtro:focus{outline:2px solid var(--accent);outline-offset:0;border-color:var(--accent)}
+.bi-tav-filtro.invalido{border-color:#c0392b}
+.bi-tav-filtro::placeholder{color:var(--ink-2);opacity:.55}
+.bi-tav-alca{position:absolute;top:0;right:-4px;bottom:0;width:9px;cursor:col-resize;touch-action:none;z-index:3}
+.bi-tav-alca::after{content:"";position:absolute;top:22%;bottom:22%;left:4px;width:2px;border-radius:1px;background:var(--line)}
+.bi-tav-alca:hover::after,.bi-tav-alca:focus-visible::after{background:var(--accent)}
+.bi-tav-alca:focus-visible{outline:none}
+.bi .bi-tav thead th{position:sticky}
+.bi-tav tbody tr:hover td{background:var(--accent-soft)}
+.bi .bi-tav td.bi-tav-vazio{text-align:center;color:var(--ink-2);padding:1.2rem;white-space:normal}
+.bi-tav .bi-reprocess-cards,.bi-tav .bi-cards{margin-bottom:.8rem}
+.bi-tav-fim{height:1px}
+
+/* Barra lateral de navegação: oculta, abre ao passar o mouse na borda esquerda (painel-ui.jsx). Referência: "design reference.mp4". */
+.bi-sidebar-borda{position:fixed;z-index:900;top:0;bottom:0;left:0;width:14px}
+.bi-sidebar{position:fixed;z-index:1001;top:12px;bottom:12px;left:12px;width:min(300px,calc(100vw - 24px));display:flex;flex-direction:column;gap:.6rem;padding:1rem .8rem .8rem;overflow:hidden;
+  background:color-mix(in srgb,var(--surface) 84%,var(--accent) 7%);backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);
+  border:1px solid color-mix(in srgb,var(--line) 70%,var(--accent) 30%);border-radius:22px;box-shadow:0 18px 50px rgb(20 30 60 / 22%);
+  transform:translateX(calc(-100% - 24px));opacity:0;visibility:hidden;
+  transition:transform 380ms cubic-bezier(.22,1,.36,1),opacity 240ms ease,visibility 0s linear 380ms}
+.bi-sidebar.aberta{transform:translateX(0);opacity:1;visibility:visible;transition:transform 380ms cubic-bezier(.22,1,.36,1),opacity 240ms ease,visibility 0s}
+.bi-sidebar-topo{display:flex;align-items:center;gap:.7rem;padding:.2rem .5rem .8rem;border-bottom:1px solid var(--line)}
+.bi-sidebar-topo img{height:34px;width:auto}
+.bi-sidebar-topo span{margin-left:auto;font-size:.72rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2)}
+.bi-sidebar-lista{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:.2rem;padding:.2rem 0;scrollbar-width:thin}
+.bi-sidebar-item{display:flex;align-items:center;gap:.75rem;padding:.55rem .6rem;border:1px solid transparent;border-radius:12px;color:var(--ink);font-size:.9rem;font-weight:500;text-decoration:none;
+  opacity:0;transform:translateX(-10px);transition:background 160ms ease,border-color 160ms ease,color 160ms ease,opacity 300ms ease,transform 380ms cubic-bezier(.22,1,.36,1)}
+.bi-sidebar.aberta .bi-sidebar-item{opacity:1;transform:none}
+.bi-sidebar.aberta .bi-sidebar-item:nth-child(1){transition-delay:0s,0s,0s,40ms,40ms}.bi-sidebar.aberta .bi-sidebar-item:nth-child(2){transition-delay:0s,0s,0s,70ms,70ms}
+.bi-sidebar.aberta .bi-sidebar-item:nth-child(3){transition-delay:0s,0s,0s,100ms,100ms}.bi-sidebar.aberta .bi-sidebar-item:nth-child(4){transition-delay:0s,0s,0s,130ms,130ms}
+.bi-sidebar.aberta .bi-sidebar-item:nth-child(5){transition-delay:0s,0s,0s,160ms,160ms}.bi-sidebar.aberta .bi-sidebar-item:nth-child(n+6){transition-delay:0s,0s,0s,190ms,190ms}
+.bi-sidebar-item:hover{background:var(--accent-soft)}
+.bi-sidebar-item:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.bi-sidebar-item.atual{background:color-mix(in srgb,var(--accent) 14%,var(--surface));border-color:color-mix(in srgb,var(--accent) 55%,transparent);color:var(--accent);font-weight:650}
+.bi-sidebar-item[aria-disabled=true]{opacity:.5;cursor:default}
+.bi-sidebar-icone{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:var(--surface-2);color:var(--ink-2);transition:background 160ms ease,color 160ms ease}
+.bi-sidebar-icone svg{width:18px;height:18px;fill:currentColor}
+.bi-sidebar-item.atual .bi-sidebar-icone{background:var(--accent);color:#fff}
+.bi-sidebar-texto{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bi-sidebar-rodape{padding:.7rem .6rem .1rem;border-top:1px solid var(--line);font-size:.7rem;color:var(--ink-2);text-align:center}
+@media (prefers-reduced-motion:reduce){.bi-sidebar,.bi-sidebar-item{transition-duration:.01ms!important;transition-delay:0s!important}}

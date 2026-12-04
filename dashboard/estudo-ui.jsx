@@ -238,17 +238,6 @@ export function Arvore({ titulo, subtitulo, linhas, niveis, rotulos = [], medida
 export const percentual = (valor, total) => total ? (100 * valor / total).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%' : '';
 export { fmt };
 
-// Tabela com muitas linhas: mostra de 200 em 200.
-export function TabelaLonga({ colunas, linhas, vazio, classe = '', passo = 200 }) {
-  const [ate, definirAte] = useState(passo);
-  const visiveis = linhas.slice(0, ate);
-  return <>
-    <Tabela colunas={colunas} linhas={visiveis} vazio={vazio} classe={classe}/>
-    {linhas.length > passo && <div className="bi-tabela-mais"><span>Mostrando {Math.min(ate, linhas.length).toLocaleString('pt-BR')} de {linhas.length.toLocaleString('pt-BR')} linhas</span>
-      {ate < linhas.length && <button className="btn" onClick={() => definirAte(a => a + passo)}>Mostrar mais</button>}</div>}
-  </>;
-}
-
 // Agregado das linhas que passam por um caminho de nomes (um por nível, do primeiro ao n-ésimo).
 export function agregadoDoCaminho(linhas, niveis, caminho) {
   let atuais = linhas;

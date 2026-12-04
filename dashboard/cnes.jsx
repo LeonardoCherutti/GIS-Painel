@@ -1,6 +1,7 @@
 import React from 'react';
 import { Grafico } from './graficos.jsx';
-import { Cartoes, Tabela } from './ui.jsx';
+import { Cartoes } from './ui.jsx';
+import { TabelaAvancada } from './tabela-avancada.jsx';
 
 const vazio = 'Sem registros para esta visualização na base CNES publicada.';
 const cor = severidade => severidade === 'Crítico' ? 'bi-sev-critico' : severidade === 'Atenção' ? 'bi-sev-atencao' : 'bi-sev-informativo';
@@ -15,9 +16,9 @@ export function TelaCNES({ dados: e }) {
     <div className="bi-grids bi-cnes-grid">
       <section className="bi-box bi-full bi-cnes-changes"><h2>O que mudou no CNES</h2>
         <p>Mudanças em relação ao mês anterior: equipes, habilitações, serviços, leitos, equipamentos e médicos. Críticas e de atenção também viram alertas.</p>
-        <Tabela vazio={vazio} linhas={e.mudancas} classeCelula={(campo, l) => campo === 'severidade' ? cor(l.severidade) : ''}
-          colunas={[['mes', 'Mês'], ['severidade', 'Severidade'], ['categoria', 'Componente'], ['tipo', 'Mudança'], ['estabelecimento', 'Estabelecimento'], ['item', 'Detalhe'],
-            ['variacao', 'Variação', v => (v > 0 ? '+' : '') + Number(v).toLocaleString('pt-BR')]]}/>
+        <TabelaAvancada nome="O que mudou no CNES" vazio={vazio} linhas={e.mudancas} classeCelula={(campo, l) => campo === 'severidade' ? cor(l.severidade) : ''}
+          colunas={[['mes', 'Mês', null, 'competencia'], ['severidade', 'Severidade', null, 'texto'], ['categoria', 'Componente', null, 'texto'], ['tipo', 'Mudança', null, 'texto'], ['estabelecimento', 'Estabelecimento', null, 'texto'], ['item', 'Detalhe', null, 'texto'],
+            ['variacao', 'Variação', v => (v > 0 ? '+' : '') + Number(v).toLocaleString('pt-BR'), 'numero']]}/>
       </section>
       <Grafico inicial="qtd" alternavel={false} tipo="linha" classe="bi-pair bi-middle" titulos={['Profissionais SUS']} subtitulo="Pessoas distintas com vínculo SUS no município."
         itens={como(e.profissionais, x => ({ qtd: x.profissionais }))} mensagemVazia={vazio}/>
@@ -37,7 +38,7 @@ export function TelaCNES({ dados: e }) {
         itens={e.habilitacoesVigentes.map(x => ({ ...x, id: x.nome, qtd: x.valor }))} mensagemVazia={vazio}/>
       <section className="bi-box bi-full bi-cnes-crossings"><h2>Cruzamentos entre capacidade e produção</h2>
         <p>Especialistas SUS sem produção ambulatorial com o seu CBO e produção sem cadastro no CNES. Verificar agenda, registro e CBO.</p>
-        <Tabela vazio="Nenhum alerta de cruzamento registrado." linhas={e.cruzamentos} colunas={[['titulo', 'Alerta'], ['cruzamento', 'Cruzamento capacidade × produção']]}/>
+        <TabelaAvancada nome="Cruzamentos entre capacidade e produção" vazio="Nenhum alerta de cruzamento registrado." linhas={e.cruzamentos} colunas={[['titulo', 'Alerta', null, 'texto'], ['cruzamento', 'Cruzamento capacidade × produção', null, 'texto']]}/>
       </section>
     </div>
   </>;

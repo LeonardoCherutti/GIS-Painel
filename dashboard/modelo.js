@@ -347,6 +347,7 @@ export function consultasReprocessamentos(f) {
 export function consultasDetalhe(tipo, f) {
   const comuns = (alias) => [[`${alias}.cnes`, f.unidades], [`${alias}.cnes IN (SELECT cnes FROM dim_estabelecimento WHERE tipo_unidade_desc`, f.tipoUnidade, ')'],
     [`${alias}.procedimento IN (SELECT procedimento FROM dim_procedimento WHERE descricao`, f.procedimento, ')'], ['c.ano_texto', f.ano]];
+  // Procedimento, Ano e Erro não entram mais na consulta: a tela filtra pelas colunas, sobre todas as linhas.
   if (tipo === 'SIH') {
     const w = onde([], ...comuns('f'));
     return { linhas: consulta(`SELECT c.ano_texto AS ano, c.mes_nome AS mes, f.procedimento AS codigo, COALESCE(p.descricao, '(Em branco)') AS procedimento,
@@ -378,7 +379,7 @@ export function consultasDetalhe(tipo, f) {
   }
   if (tipo === 'Serviços profissionais') {
     const w = onde([], ...comuns('f'));
-    return { linhas: consulta(`SELECT c.rotulo AS competencia, f.aih_numero AS aih, f.procedimento AS codigo, COALESCE(p.descricao, '(Em branco)') AS procedimento,
+    return { linhas: consulta(`SELECT c.rotulo AS competencia, c.ordem AS ordem_competencia, f.aih_numero AS aih, f.procedimento AS codigo, COALESCE(p.descricao, '(Em branco)') AS procedimento,
         SUM(f.valor_ato) AS valor_ato, SUM(f.qtd_procedimento) AS qtd_procedimento
       FROM fato_sih_servico f JOIN dim_competencia c ON c.competencia = f.competencia
       LEFT JOIN dim_procedimento p ON p.procedimento = f.procedimento${w.sql}

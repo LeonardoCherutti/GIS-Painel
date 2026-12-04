@@ -1,6 +1,6 @@
 import React from 'react';
 import { paginas } from './paginas.js';
-import { PaginasModal } from './painel-ui.jsx';
+import { PaginasSidebar } from './painel-ui.jsx';
 
 export const rotasNativas = {'Painel':'/painel','Metas e problemas':'/metas','Financiamento MAC':'/financeiro','Produção ambulatorial':'/ambulatorial',
   'Produção hospitalar':'/hospitalar','Regionalização e acesso':'/regional','Atenção Primária':'/aps',
@@ -16,5 +16,5 @@ export function PaginasRelatorio({estudo,pagina}) {
     const href=nativa?'#/mon/'+estudo.id+rotasNativas[nome]:estudo.link?(()=>{const url=new URL(estudo.link);url.searchParams.set('pageName',id);return url.href;})():null;
     return {chave:id,titulo:nome,href,externo:!nativa,atual:nome===atual};
   }).filter(Boolean);
-  return <PaginasModal itens={itens} aria="Páginas do monitoramento"/>;
+  return <PaginasSidebar itens={itens} aria="Páginas do monitoramento"/>;
 }

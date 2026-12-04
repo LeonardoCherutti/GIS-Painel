@@ -356,8 +356,10 @@ export const consultasMAC = {
       cartoes: consulta(`SELECT SUM(h."Diferença") FILTER (WHERE h."Primeira ocorrência" = 1 AND h."Diferença" > 0) AS ganhos,
         SUM(h."Diferença") FILTER (WHERE h."Primeira ocorrência" = 1 AND h."Diferença" < 0) AS perdas, SUM(h."Diferença") FILTER (WHERE h."Primeira ocorrência" = 1) AS diferenca FROM hist_reproc h${h.sql}`, h.v),
       tabela: consulta(`SELECT h."Situação geral" AS situacao, h.AIH AS aih, h.Desc_ERRO AS erro, strftime(h."Mês da rejeição", '%Y-%m') AS rejeicao, strftime(h."Mês da aprovação", '%Y-%m') AS aprovacao,
-        h."Procedimento realizado" AS procedimento, SUM(h."Valor rejeitado") AS rejeitado, SUM(h."Valor aprovado") AS aprovado, SUM(h."Diferença") AS diferenca
-        FROM hist_reproc h${h.sql} GROUP BY 1, 2, 3, h."Mês da rejeição", h."Mês da aprovação", 6 ORDER BY h."Mês da rejeição" DESC NULLS LAST, 2, 3 LIMIT 5000`, h.v)
+        h."Procedimento realizado" AS procedimento, SUM(h."Valor rejeitado") AS rejeitado, SUM(h."Valor aprovado") AS aprovado, SUM(h."Diferença") AS diferenca,
+        SUM(h."Diferença") FILTER (WHERE h."Primeira ocorrência" = 1 AND h."Diferença" > 0) AS ganho, SUM(h."Diferença") FILTER (WHERE h."Primeira ocorrência" = 1 AND h."Diferença" < 0) AS perda,
+        SUM(h."Diferença") FILTER (WHERE h."Primeira ocorrência" = 1) AS diferenca_geral
+        FROM hist_reproc h${h.sql} GROUP BY 1, 2, 3, h."Mês da rejeição", h."Mês da aprovação", 6 ORDER BY h."Mês da rejeição" DESC NULLS LAST, 2, 3`, h.v)
     };
   },
 
@@ -370,7 +372,7 @@ export const consultasMAC = {
       tabela: consulta(`SELECT year(m.MVM) AS ano, month(m.MVM) AS mes, s.PROC_REA AS codigo, COALESCE(d.DescProc, '(Em branco)') AS procedimento,
         SUM(s.VAL_SP) AS val_sp, SUM(s.VAL_SH) AS val_sh, SUM(s.VAL_TOT) AS val_tot, SUM(s.DIAS_PERM) AS dias, COUNT(s.N_AIH) AS aih, MIN(s.DIAG_PRINC) AS diagnostico
         FROM (SELECT DISTINCT a.MVM FROM sia a${a.sql}) m CROSS JOIN sih s LEFT JOIN proc d ON d.CódProc = s.PROC_REA${s.sql}
-        GROUP BY year(m.MVM), month(m.MVM), s.PROC_REA, d.DescProc ORDER BY 1, 2, 3 LIMIT 5000`, [...a.v, ...s.v])
+        GROUP BY year(m.MVM), month(m.MVM), s.PROC_REA, d.DescProc ORDER BY 1, 2, 3`, [...a.v, ...s.v])
     };
   },
   detalheSIA: f => {
@@ -379,7 +381,7 @@ export const consultasMAC = {
       tabela: consulta(`SELECT year(a.MVM) AS ano, month(a.MVM) AS mes, a.PROC_ID AS codigo, COALESCE(d.DescProc, '(Em branco)') AS procedimento, SUM(a.QTDPRO) AS qtdpro, SUM(a.QTDAPR) AS qtdapr,
         SUM(a.VALPRO) AS valpro, SUM(a.VALAPR) AS valapr, SUM(a.QTDPRO) - SUM(a.QTDAPR) AS qtd_nao, SUM(a.VALPRO) - SUM(a.VALAPR) AS val_nao, MIN(sg.DescSubGrupo) AS subgrupo
         FROM sia a LEFT JOIN sia_proc d ON d.CódProc = a.PROC_ID LEFT JOIN sia_subgrupo sg ON sg.CódSubGrupo = a.CódSubGrupProc${a.sql}
-        GROUP BY year(a.MVM), month(a.MVM), a.PROC_ID, d.DescProc ORDER BY 1, 2, 3 LIMIT 5000`, a.v)
+        GROUP BY year(a.MVM), month(a.MVM), a.PROC_ID, d.DescProc ORDER BY 1, 2, 3`, a.v)
     };
   },
   detalheSP: f => {
@@ -387,7 +389,7 @@ export const consultasMAC = {
     return {
       tabela: consulta(`SELECT strftime(p."Competência", '%Y-%m') AS competencia, p.SP_NAIH AS aih, p.SP_ATOPROF AS codigo, COALESCE(d.DescProc, '(Em branco)') AS procedimento,
         SUM(p.SP_VALATO) AS valor, SUM(p.SP_QT_PROC) AS qtd FROM sih_sp p LEFT JOIN proc d ON d.CódProc = p.SP_ATOPROF${p.sql}
-        GROUP BY p."Competência", p.SP_NAIH, p.SP_ATOPROF, d.DescProc ORDER BY p."Competência" DESC, 2, 3 LIMIT 5000`, p.v)
+        GROUP BY p."Competência", p.SP_NAIH, p.SP_ATOPROF, d.DescProc ORDER BY p."Competência" DESC, 2, 3`, p.v)
     };
   }
 };

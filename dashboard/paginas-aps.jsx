@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Grafico, fmt } from './graficos.jsx';
 import { Cartoes, Menu, alternar } from './ui.jsx';
+import { TabelaAvancada } from './tabela-avancada.jsx';
 
 export function APS({ dados: e, mudar }) {
   const c = e.cartoes[0];
@@ -28,23 +29,13 @@ export function APS({ dados: e, mudar }) {
 }
 
 function Comparativo({ itens }) {
-  const [ordem, ordenar] = useState('ultimo'), [desc, decrescente] = useState(true);
-  const colunas = [['codigo', 'Código'], ['procedimento', 'Procedimento'], ['grupo', 'Grupo de procedimentos'], ['ultimo', 'Último mês'], ['anterior', 'Mês anterior'],
-    ['variacao', 'Variação'], ['media', 'Média mensal (12 meses)'], ['total', 'Total em 12 meses']];
-  const linhas = [...itens].sort((a, b) => {
-    const x = a[ordem], y = b[ordem];
-    const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x ?? '').localeCompare(String(y ?? ''), 'pt-BR');
-    return (desc ? -c : c) || (b.ultimo ?? 0) - (a.ultimo ?? 0);
-  });
   const numero = (v, casas) => v == null ? '' : Number(v).toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
   return <section className="bi-box bi-full bi-comparativo"><h2>O que mudou no último mês</h2>
-    <p>Procedimentos do mês mais recente publicado pelo SIAPS, comparados ao mês anterior e à média mensal dos últimos 12 meses. Ordene pelas colunas para achar quedas e aumentos.</p>
-    <div className="bi-table-scroll"><table><thead><tr>{colunas.map(([chave, nome]) => <th key={chave} scope="col" aria-sort={ordem === chave ? (desc ? 'descending' : 'ascending') : 'none'}>
-      <button onClick={() => { if (ordem === chave) decrescente(v => !v); else { ordenar(chave); decrescente(['ultimo', 'anterior', 'variacao', 'media', 'total'].includes(chave)); } }}>{nome}{ordem === chave ? (desc ? ' ↓' : ' ↑') : ''}</button>
-    </th>)}</tr></thead><tbody>{linhas.map(x => <tr key={x.codigo}>
-      <td>{x.codigo}</td><td>{x.procedimento}</td><td>{x.grupo}</td><td>{numero(x.ultimo, 0)}</td><td>{numero(x.anterior, 0)}</td>
-      <td>{x.variacao == null ? '' : (x.variacao > 0 ? '+' : '') + numero(x.variacao, 1) + '%'}</td><td>{numero(x.media, 1)}</td><td>{numero(x.total, 0)}</td>
-    </tr>)}</tbody></table></div></section>;
+    <p>Procedimentos do mês mais recente publicado pelo SIAPS, comparados ao mês anterior e à média mensal dos últimos 12 meses. Filtre e ordene pelas colunas para achar quedas e aumentos.</p>
+    <TabelaAvancada nome="O que mudou no último mês" linhas={itens} colunas={[['codigo', 'Código', null, 'digitos'], ['procedimento', 'Procedimento', null, 'texto'], ['grupo', 'Grupo de procedimentos', null, 'texto'],
+      ['ultimo', 'Último mês', v => numero(v, 0), 'numero'], ['anterior', 'Mês anterior', v => numero(v, 0), 'numero'],
+      ['variacao', 'Variação', v => (v > 0 ? '+' : '') + numero(v, 1) + '%', { tipo: 'numero', casas: 1 }], ['media', 'Média mensal (12 meses)', v => numero(v, 1), { tipo: 'numero', casas: 1 }],
+      ['total', 'Total em 12 meses', v => numero(v, 0), 'numero']]}/></section>;
 }
 
 export function ProcedimentosAPS({ dados: e, filtros, setFiltros, subir, opcoes }) {

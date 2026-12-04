@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { abrirDados, analisar } from './data.js';
 import { inicial } from './modelo.js';
@@ -14,6 +14,7 @@ import { APS, ProcedimentosAPS } from './paginas-aps.jsx';
 import { mes, alternar } from './ui.jsx';
 import { CabecalhoPagina, FiltrosPainel } from './painel-ui.jsx';
 import { PainelEstudo } from './estudo.jsx';
+import { TabelaAvancada } from './tabela-avancada.jsx';
 import './style.css';
 
 // Segmentadores de cada página (painel de filtros): [chave do filtro, título].
@@ -62,6 +63,10 @@ function PainelExecutivo({dados, estudo}) {
   const resumo=dados.cartoes?.[0]||{};
   const alertas=dados.alertas||[], indicadores=dados.indicadores||[];
   const emBranco=v=>v==null?'(Em branco)':v;
+  const linhasAlertas=useMemo(()=>alertas.map(a=>({...a,mes_texto:a.mes||mes(a.competencia)})),[alertas]);
+  const linhasIndicadores=useMemo(()=>indicadores.map(x=>({...x,ultimo_mes:x.ultimo_mes||mes(x.competencia),valor_texto:x.valor_texto||'—',variacao_mensal_texto:x.variacao_mensal_texto||'—',
+    variacao_anual_texto:x.variacao_anual_texto||'—',media_12m_texto:x.media_12m_texto||'—',tendencia:x.tendencia||'—',avaliacao:x.avaliacao||'—',meta_texto:x.meta_texto||'Sem meta',
+    situacao_meta_texto:x.meta_texto?(x.situacao_meta||''):''})),[indicadores]);
   const cards=[
     ['Alertas críticos',fmt(resumo.criticos),'Contagem em fato_alerta'],
     ['Alertas de atenção',fmt(resumo.atencao),'Contagem em fato_alerta'],
@@ -75,22 +80,21 @@ function PainelExecutivo({dados, estudo}) {
     <div className="bi-grids bi-panel-grid">
       <section className="bi-box bi-full bi-panel-alerts"><h2>Alertas da competência</h2>
         <p>Pontos a verificar, ordenados pela severidade registrada na fonte.</p>
-        {alertas.length ? <div className="bi-table-scroll"><table><thead><tr><th>Severidade</th><th>Pilar</th><th>Alerta</th><th>O que verificar</th><th>Mês</th></tr></thead><tbody>
-          {alertas.map((a,i)=><tr key={i}><td className={'bi-severidade bi-sev-'+String(a.severidade||'').toLowerCase()}>{a.severidade}</td><td>{a.pilar}</td><td>{a.titulo}</td><td>{a.mensagem}</td><td>{a.mes||mes(a.competencia)}</td></tr>)}
-        </tbody></table></div> : <div className="bi-panel-empty">Não há alertas registrados na tabela fato_alerta.</div>}
+        {alertas.length ? <TabelaAvancada nome="Alertas da competência" linhas={linhasAlertas} classeCelula={(campo,l)=>campo==='severidade'?'bi-severidade bi-sev-'+String(l.severidade||'').toLowerCase():''}
+          colunas={[['severidade','Severidade',null,'texto'],['pilar','Pilar',null,'texto'],['titulo','Alerta',null,'texto'],['mensagem','O que verificar',null,'texto'],['mes_texto','Mês',null,{tipo:'competencia',chave:'competencia'}]]}/>
+          : <div className="bi-panel-empty">Não há alertas registrados na tabela fato_alerta.</div>}
       </section>
       <section className="bi-box bi-full bi-panel-indicators"><h2>Quadro de indicadores</h2>
         <p>Valores, comparações, tendência, avaliação e metas conforme os campos prontos do resumo publicado.</p>
-        {indicadores.length ? <div className="bi-table-scroll"><table><thead><tr><th>Pilar</th><th>Indicador</th><th>Último mês</th><th>Valor</th><th>Var. mensal</th><th>Var. em 12 meses</th><th>Média 12 meses</th><th>Tendência</th><th>Avaliação</th><th>Meta definida</th><th>Situação da meta</th></tr></thead><tbody>
-          {indicadores.map((x,i)=><tr key={x.codigo||i}><td>{x.pilar}</td><td>{x.indicador}</td><td>{x.ultimo_mes||mes(x.competencia)}</td>
-            <td title={unidadeValor(x.unidade)} className={x.valor_texto?'':'bi-sem-dado'}>{x.valor_texto||'—'}</td>
-            <td className={classeVariacao(x.variacao_mensal,x.unidade)} title={unidadeVariacao(x.unidade)}>{x.variacao_mensal_texto||'—'}</td>
-            <td className={classeVariacao(x.variacao_anual,x.unidade)} title={'Variação anual informada pelo ETL. '+unidadeVariacao(x.unidade)}>{x.variacao_anual_texto||'—'}</td>
-            <td className={x.media_12m_texto?'':'bi-sem-dado'} title={`Média de 12 meses informada pelo ETL. ${unidadeValor(x.unidade)}`}>{x.media_12m_texto||'—'}</td>
-            <td className={classeTendencia(x.tendencia)}>{x.tendencia||'—'}</td>
-            <td className={classeAvaliacao(x.avaliacao)}>{x.avaliacao||'—'}</td>
-            <td className={x.meta_texto?'':'bi-sem-dado'}>{x.meta_texto||'Sem meta'}</td><td>{x.meta_texto?(x.situacao_meta||''):''}</td></tr>)}
-        </tbody></table></div> : <div className="bi-panel-empty">Não há indicadores no resumo publicado.</div>}
+        {indicadores.length ? <TabelaAvancada nome="Quadro de indicadores" linhas={linhasIndicadores}
+          classeCelula={(campo,x)=>campo==='valor_texto'?(x.valor_texto?'':'bi-sem-dado'):campo==='variacao_mensal_texto'?classeVariacao(x.variacao_mensal,x.unidade):campo==='variacao_anual_texto'?classeVariacao(x.variacao_anual,x.unidade)
+            :campo==='media_12m_texto'?(x.media_12m_texto?'':'bi-sem-dado'):campo==='tendencia'?classeTendencia(x.tendencia):campo==='avaliacao'?classeAvaliacao(x.avaliacao):campo==='meta_texto'?(x.meta_texto?'':'bi-sem-dado'):''}
+          dicaCelula={(campo,x)=>campo==='valor_texto'?unidadeValor(x.unidade):campo==='variacao_mensal_texto'?unidadeVariacao(x.unidade):campo==='variacao_anual_texto'?'Variação anual informada pelo ETL. '+unidadeVariacao(x.unidade)
+            :campo==='media_12m_texto'?'Média de 12 meses informada pelo ETL. '+unidadeValor(x.unidade):undefined}
+          colunas={[['pilar','Pilar',null,'texto'],['indicador','Indicador',null,'texto'],['ultimo_mes','Último mês',null,{tipo:'competencia',chave:'competencia'}],['valor_texto','Valor',null,'texto'],
+            ['variacao_mensal_texto','Var. mensal',null,{tipo:'texto',chave:'variacao_mensal'}],['variacao_anual_texto','Var. em 12 meses',null,{tipo:'texto',chave:'variacao_anual'}],['media_12m_texto','Média 12 meses',null,'texto'],
+            ['tendencia','Tendência',null,'texto'],['avaliacao','Avaliação',null,'texto'],['meta_texto','Meta definida',null,'texto'],['situacao_meta_texto','Situação da meta',null,'texto']]}/>
+          : <div className="bi-panel-empty">Não há indicadores no resumo publicado.</div>}
       </section>
     </div>
   </>;
