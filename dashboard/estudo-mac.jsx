@@ -1,20 +1,12 @@
 import React, { useState } from 'react';
 import { Grafico, fmt, compactarTextoMoeda } from './graficos.jsx';
 import { Cartoes, Tabela } from './ui.jsx';
-import { Abas, Hierarquia, Arvore, TabelaLonga, percentual, agregadoDoCaminho, trilhaNoFiltro } from './estudo-ui.jsx';
+import { Abas, Hierarquia, Arvore, TabelaLonga, percentual, agregadoDoCaminho, trilhaNoFiltro, n, moeda, num, um, dividir, G, cruzamento, QtdOuValor } from './estudo-ui.jsx';
 import { MesesAlta } from './reprocessamentos.jsx';
 import { MESES, rotuloMes } from './modelo-mac.js';
 
 // Estudo MAC: 17 páginas. Medidas e regras: ver modelo-mac.js.
-const n = v => v == null ? null : fmt(Number(v));
-const moeda = v => v == null ? null : fmt(Number(v), 'moeda');
-const num = v => v == null ? null : Number(v);
-const um = e => e?.[0] || {};
-const dividir = (a, b) => a == null || b == null || Number(b) === 0 ? null : Number(a) / Number(b);
 
-const G = ({ titulo, subtitulo, itens, forma = 'coluna', unidade = '', classe = 'bi-g-medio', empilhado, rotulos, cor, legenda, mensagemVazia, selecionar, selecionados, controle, serie: extra }) =>
-  <Grafico titulos={[titulo]} subtitulo={subtitulo} tipo="serie" serie={{ forma, empilhado, rotulos, cor, legenda, ...extra }} unidadeFixa={unidade} alternavel={false}
-    classe={classe} itens={itens} mensagemVazia={mensagemVazia} selecionar={selecionar} selecionados={selecionados} controle={controle}/>;
 // Hierarquia (drill-down) com a mesma alternância: quantidade (qtd) ou valor.
 function HierarquiaQtdValor({ titulo, subtitulo, linhas, inicial = 'qtd', ...resto }) {
   const [medida, definirMedida] = useState(inicial), porValor = medida === 'valor';
@@ -22,17 +14,6 @@ function HierarquiaQtdValor({ titulo, subtitulo, linhas, inicial = 'qtd', ...res
     medida={ag => porValor ? ag.valor : ag.qtd} dica={ag => [porValor ? 'Quantidade de AIH   ' + fmt(ag.qtd) : 'Valor total   ' + fmt(ag.valor, 'moeda')]}
     controle={<button type="button" onClick={() => definirMedida(porValor ? 'qtd' : 'valor')}>{porValor ? 'Ver quantidade' : 'Ver valor'}</button>}/>;
 }
-// Mesmo fato em quantidade e em valor: um gráfico só, com o botão para alternar a medida.
-function QtdOuValor({ titulo, subtitulo, qtd, valor, inicial = 'qtd', tipo = 'serie', ...resto }) {
-  const [medida, definirMedida] = useState(inicial), porValor = medida === 'valor';
-  if (tipo === 'rosca') return <Grafico titulos={[titulo + (porValor ? ' (valor)' : ' (quantidade)')]} subtitulo={subtitulo} tipo="rosca" inicial="valor" alternavel={false} unidadeFixa={porValor ? 'moeda' : ''}
-    classe={resto.classe} itens={porValor ? valor : qtd} selecionar={resto.selecionar} selecionados={resto.selecionados}
-    controle={<button type="button" onClick={() => definirMedida(porValor ? 'qtd' : 'valor')}>{porValor ? 'Ver quantidade' : 'Ver valor'}</button>}/>;
-  return <G {...resto} titulo={titulo + (porValor ? ' (valor)' : ' (quantidade)')} subtitulo={subtitulo} unidade={porValor ? 'moeda' : ''} itens={porValor ? valor : qtd}
-    controle={<button type="button" onClick={() => definirMedida(porValor ? 'qtd' : 'valor')}>{porValor ? 'Ver quantidade' : 'Ver valor'}</button>}/>;
-}
-// Filtro cruzado: o clique no gráfico filtra a página pela chave (Ctrl/Cmd+clique soma itens); o gráfico de origem destaca a seleção.
-const cruzamento = (filtros, cruzar) => chave => ({ selecionar: (x, o) => cruzar(chave, x.id ?? x.nome, o), selecionados: filtros[chave] });
 const folha = (filtros, cruzar, chave) => ({ aoFolha: (x, o) => cruzar(chave, x.id ?? x.nome, o), selecionados: filtros[chave] });
 const plano = (linhas, dica) => linhas.map(x => ({ nome: x.nome, valor: num(x.valor), dica: dica?.(x) }));
 
@@ -49,7 +30,7 @@ function Periodo({ filtros, setFiltros, opcoes }) {
     return { ...f, ano: proximo, periodoSel: [] };
   });
   return <div className="bi-periodo-barra">
-    {mensal && <div className="bi-anos" role="group" aria-label="Anos exibidos (Ctrl+clique para escolher vários)" title="Ctrl+clique para escolher vários anos">
+    {mensal && <div className="bi-anos" data-filtro="ano" role="group" aria-label="Anos exibidos (Ctrl+clique para escolher vários)" title="Ctrl+clique para escolher vários anos">
       {anos.map(a => <button key={a} type="button" className={'btn' + (filtros.ano.includes(a) ? ' atual' : '')} aria-pressed={filtros.ano.includes(a)} onClick={ev => escolher(a, ev)}>{a}</button>)}</div>}
     <button type="button" className="btn bi-ver-periodo" onClick={alternar}>{mensal ? 'Ver anual' : 'Ver mensal'}</button>
   </div>;
@@ -98,7 +79,7 @@ const GrupoCartoes = ({ titulo, itens }) => <section className="bi-grupo-cartoes
 function CaixaFaturamento({ titulo, classe = '', filtros, cruzar, opcoes, valores }) {
   const atual = filtros.ano || [];
   return <fieldset className={'bi-fat-caixa ' + classe}><legend>{titulo}</legend>
-    <div className="bi-fat-anos" role="group" aria-label="Ano" title="Ctrl+clique soma anos">
+    <div className="bi-fat-anos" data-filtro="ano" role="group" aria-label="Ano" title="Ctrl+clique soma anos">
       {(opcoes.ano || []).map(([id, texto]) => <button key={id} type="button" className={atual.includes(id) ? 'atual' : ''} aria-pressed={atual.includes(id)}
         onClick={ev => cruzar('ano', id, { multiplo: ev.ctrlKey || ev.metaKey })}>{texto}</button>)}
     </div>
@@ -128,7 +109,7 @@ export function FaturamentoMAC({ dados: e, filtros, cruzar, opcoes }) {
 function BotoesFiltro({ rotulo, itens, filtros, chave, cruzar, unico = true, obrigatorio = false, aoEscolher }) {
   const atual = filtros[chave] || [];
   return <div className="bi-filtro-botoes">{rotulo && <span className="bi-filtro-rotulo">{rotulo}</span>}
-    <div className="bi-anos" role="group" aria-label={rotulo}>
+    <div className="bi-anos" data-filtro={chave} role="group" aria-label={rotulo}>
       {itens.map(([id, texto]) => <button key={id} type="button" className={'btn' + (atual.includes(id) ? ' atual' : '')} aria-pressed={atual.includes(id)}
         onClick={ev => { if (obrigatorio && atual.includes(id)) return; cruzar(chave, id, { multiplo: !unico && !obrigatorio && (ev.ctrlKey || ev.metaKey) }); aoEscolher?.(id); }}>{texto}</button>)}
     </div></div>;
@@ -364,7 +345,7 @@ export function EvolucaoMAC({ dados: e, filtros, setFiltros, cruzar, opcoes }) {
 function BotoesAno({ filtros, setFiltros, anos, chave = 'ano' }) {
   const atual = filtros[chave] || [];
   const escolher = a => setFiltros(f => ({ ...f, [chave]: (f[chave] || []).length === 1 && f[chave][0] === a ? [] : [a] }));
-  return <div className="bi-periodo-barra"><div className="bi-anos" role="group" aria-label="Ano">
+  return <div className="bi-periodo-barra"><div className="bi-anos" data-filtro={chave} role="group" aria-label="Ano">
     <button type="button" className={'btn' + (!atual.length ? ' atual' : '')} aria-pressed={!atual.length} onClick={() => setFiltros(f => ({ ...f, [chave]: [] }))}>Todos</button>
     {anos.map(a => <button key={a} type="button" className={'btn' + (atual.includes(a) ? ' atual' : '')} aria-pressed={atual.includes(a)} onClick={() => escolher(a)}>{a}</button>)}
   </div></div>;

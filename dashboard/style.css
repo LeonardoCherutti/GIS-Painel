@@ -15,15 +15,16 @@ body.bi-aberto main#app{width:100%;max-width:none;padding:0}
 .bi-box{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(1rem,2vw,1.5rem);min-width:0}
 .bi-cards{display:grid;gap:1rem;margin-bottom:1rem}.bi-cards{grid-template-columns:repeat(5,minmax(0,1fr))}.bi-cards strong{display:block;font-size:clamp(1.65rem,3.2vw,2.65rem);letter-spacing:-.05em;font-variant-numeric:tabular-nums;margin:.35rem 0}.bi-cards .bi-box{border-top:3px solid var(--accent)}
 .bi table{border-collapse:collapse;width:100%;font-size:.92rem}.bi th,.bi td{text-align:right;padding:.7rem .35rem;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}.bi th{color:var(--ink-2);font-weight:550}.bi th:first-child,.bi td:first-child,.bi td button{text-align:left}.bi td button{color:var(--accent)}.bi-tabela{overflow-x:auto}.bi button:focus-visible,.bi summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.bi-links,.bi-chips,.bi-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem}
-.bi-links .bi-opcoes{left:auto;right:0}
+.bi-chips,.bi-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem}
 .bi-links .bi-opcoes>*{display:block;padding:.55rem .7rem}
 .bi-links .bi-opcoes a:hover{background:var(--surface-2)}
 .bi-opcoes input{accent-color:var(--accent)}
 .bi-select summary{list-style-position:inside}
 .bi-links .bi-select summary{font-size:.85rem;font-weight:600}
-.bi-chips{margin-bottom:1rem}
-.bi-chips button{background:var(--accent-soft);border-radius:8px;padding:.4rem .6rem;color:var(--ink)}
+/* Balões dos filtros aplicados: um só estilo, em qualquer tela */
+.bi-chips{margin:0 0 1rem}
+.bi-chips button{background:var(--accent-soft);border-radius:8px;padding:.35rem .55rem;font-size:.78rem;color:var(--ink)}
+.bi-chips .bi-limpar{color:var(--accent);font-weight:650}
 .bi-cards .bi-box{display:flex;flex-direction:column}
 .bi-cards span{flex:1;font-size:.78rem;line-height:1.4}
 .bi-cards small{font-size:.75rem;line-height:1.35}
@@ -189,14 +190,11 @@ body.bi-aberto main#app{width:100%;max-width:none;padding:0}
 .bi-controles{margin:1.2rem 0}
 .bi-abrir-filtros{font-size:.9rem}
 .bi-controles .bi-filtros{margin:.7rem 0 0;justify-content:flex-start}
-.bi-controles .bi-chips{display:inline-flex;margin:0 0 0 .65rem;vertical-align:middle}
-.bi-controles .bi-limpar{padding:.4rem .6rem}
 .bi-abrir-filtros{width:38px;height:38px;justify-content:center;padding:0;color:var(--accent)}
 .bi-abrir-filtros svg{width:19px;height:19px;stroke:currentColor}
 
 
 .bi-controles{display:flex;justify-content:flex-end;align-items:center;position:relative;gap:.5rem;z-index:8}
-.bi-controles .bi-chips{margin:0;order:-1}
 .bi-filtros,.bi-controles .bi-filtros{position:absolute;top:calc(100% + 8px);right:0;width:min(540px,calc(100vw - 32px));display:flex;flex-direction:column;align-items:stretch;gap:0;margin:0;padding:14px 16px 16px;background:var(--surface);border:1px solid var(--accent);border-radius:14px;box-shadow:var(--shadow-h);z-index:20}
 .bi-filtros-cabecalho{display:flex;align-items:center;justify-content:space-between}
 .bi-filtros-cabecalho h2{font-size:1rem;font-weight:500}
@@ -260,10 +258,6 @@ button.bi-decomp-no:focus-visible{outline:2px solid var(--accent);outline-offset
 .bi-tabela-mais{display:flex;align-items:center;gap:.8rem;margin:.6rem 0 0;font-size:.82rem;color:var(--ink-2)}
 
 /* Cabeçalho: filtro e filtros aplicados ficam à esquerda do botão de páginas. */
-.bi-heading .bi-links{flex-wrap:nowrap;justify-content:flex-end;margin-left:auto;max-width:100%}
-.bi-heading .bi-controles{margin:0;flex-wrap:wrap;justify-content:flex-end}
-.bi-heading .bi-controles .bi-chips{flex-wrap:wrap;justify-content:flex-end}
-@media(max-width:760px){.bi-heading .bi-links{flex-wrap:wrap;width:100%}}
 .bi-acoes-pagina{display:flex;justify-content:flex-end;gap:.5rem;margin:0 0 1rem}
 .bi-acoes-pagina .btn{font-size:.84rem;padding:.45rem .85rem;text-decoration:none}
 
@@ -385,7 +379,6 @@ html{scrollbar-gutter:stable}
 .bi-abrir-filtros svg{stroke:currentColor}
 .bi-controles{justify-content:flex-end;margin:.6rem 0}
 .bi-controles .bi-filtros{position:fixed;top:72px;right:var(--page-gutter,24px);max-height:calc(100vh - 92px);overflow:auto}
-.bi-controles .bi-limpar{font-size:.78rem}
 .bi-dica{margin:.5rem 0 .2rem;font-size:.74rem;color:var(--ink-2)}
 .bi-campo .bi-opcoes label{gap:0;padding:.35rem .5rem;font-size:.83rem;font-weight:500}
 .bi-campo .bi-opcoes label input{flex:none;margin:0 .65rem 0 0}
@@ -396,3 +389,14 @@ html{scrollbar-gutter:stable}
 .bi-check{display:inline-flex;align-items:center;gap:.6rem;font-size:.84rem;font-weight:500;color:var(--ink);cursor:pointer}
 .bi-check input{margin:0;accent-color:var(--accent);width:16px;height:16px}
 .bi-controles:empty{display:none}
+
+.bi-acoes-pagina>.bi-chips,.bi-periodo-barra>.bi-chips{margin:0 auto 0 0;order:-1}
+
+/* Cartões colados na base de dois blocos acima (classes bi-acopla-baixo e bi-cards-acoplados, usadas só em Cobertura e equipes): sem arredondar o encontro; o fundo sai da cor do gráfico e chega à cor do tom do cartão */
+.bi-grids:has(+ .bi-cards-acoplados){margin-bottom:0}
+.bi-acopla-baixo{border-bottom-left-radius:0;border-bottom-right-radius:0}
+.bi-cards-acoplados{margin-top:0}
+.bi-cards-acoplados .bi-box{border-top:0;border-top-left-radius:0;border-top-right-radius:0}
+.bi-cards-acoplados .bi-tom-alerta{background:linear-gradient(to bottom,var(--surface),color-mix(in srgb,var(--c-alerta) 16%,var(--surface)))}
+.bi-cards-acoplados .bi-tom-atencao{background:linear-gradient(to bottom,var(--surface),color-mix(in srgb,var(--warn) 16%,var(--surface)))}
+.bi-cards-acoplados .bi-tom-ok{background:linear-gradient(to bottom,var(--surface),color-mix(in srgb,var(--ok) 14%,var(--surface)))}

@@ -3,25 +3,16 @@ import { Grafico, fmt } from './graficos.jsx';
 import { Cartoes, Tabela } from './ui.jsx';
 import { useState } from 'react';
 import { CNESMAC, BASE } from './estudo-mac.jsx';
-import { Hierarquia, Arvore, percentual, BotaoModal, QtdOuValor, trilhaNoFiltro } from './estudo-ui.jsx';
+import { Hierarquia, Arvore, percentual, BotaoModal, QtdOuValor, trilhaNoFiltro, n, moeda, taxa, num, G, cruzamento } from './estudo-ui.jsx';
 import { REGRA_PRODUTIVIDADE } from './modelo-aps.js';
 
 // Estudo APS: 10 páginas de conteúdo. Medidas e regras: ver modelo-aps.js.
-const n = v => v == null ? null : fmt(Number(v));
-const moeda = v => v == null ? null : fmt(Number(v), 'moeda');
-const taxa = v => v == null ? null : fmt(Number(v), 'taxa');
-const num = v => v == null ? null : Number(v);
 const linhas1 = e => e?.[0] || {};
 
 const cores = { Ótimo: '#18794f', Bom: '#138a99', Suficiente: '#d0af5e', Regular: '#c4452d', Aprovado: '#18794f', Reprovado: '#c4452d', Duplicado: '#d0af5e', 'Não aplicado': '#9aa7ad' };
-const G = ({ titulo, subtitulo, itens, forma = 'coluna', unidade = '', classe = 'bi-g-medio', empilhado, rotulos, eixo2, unidade2, cor, legenda, mensagemVazia, selecionar, selecionados, serie: extra }) =>
-  <Grafico titulos={[titulo]} subtitulo={subtitulo} tipo="serie" serie={{ forma, empilhado, rotulos, eixo2, unidade2, cor, legenda, ...extra }} unidadeFixa={unidade} alternavel={false}
-    classe={classe} itens={itens} mensagemVazia={mensagemVazia} selecionar={selecionar} selecionados={selecionados}/>;
 const barras = (linhas, dica) => linhas.map(x => ({ id: x.id ?? x.nome, nome: x.nome, valor: num(x.valor), dica: dica?.(x) }));
 const codigoDica = x => x.codigo ? ['Código   ' + x.codigo] : undefined;
 const serie = linhas => linhas.map(x => ({ id: x.id ?? x.nome, nome: x.nome, serie: x.serie, valor: num(x.valor) }));
-// Filtro cruzado: o clique no gráfico filtra a página pela chave (Ctrl/Cmd+clique soma itens); o gráfico de origem destaca a seleção.
-const cruzamento = (filtros, cruzar) => chave => ({ selecionar: (x, o) => cruzar(chave, x.id ?? x.nome, o), selecionados: filtros[chave] });
 
 // Início: o menu das páginas do estudo, com o resumo do município e do período dos dados.
 export function InicioAPS({ dados: e, estudo, paginas }) {
@@ -71,11 +62,11 @@ export function CoberturaEquipesAPS({ dados: e, filtros, cruzar }) {
       <Cobertura e={e} sel={sel}/>
       <G titulo="Equipes sem financiamento" forma="barra" classe="bi-g-medio" itens={barras(e.semFinanciamento)} legenda={false}/>
       <G titulo="Equipes no financiamento federal" subtitulo="Última parcela de pagamento." forma="coluna" classe="bi-g-medio" itens={equipes}/>
-      <G titulo="Agentes Comunitários de Saúde: do teto ao cadastro" subtitulo="Cada cor é uma etapa: do teto ao cadastro no CNES." forma="coluna" classe="bi-g-medio" itens={acs}/>
-      <section className="bi-box"><h2>Equipes: teto, credenciadas, pagas e saldo</h2>
+      <G titulo="Agentes Comunitários de Saúde: do teto ao cadastro" subtitulo="Cada cor é uma etapa: do teto ao cadastro no CNES." forma="coluna" classe="bi-g-medio bi-acopla-baixo" itens={acs}/>
+      <section className="bi-box bi-acopla-baixo"><h2>Equipes: teto, credenciadas, pagas e saldo</h2>
         <Tabela colunas={[['equipe', 'Equipes'], ['teto', 'Teto', n], ['credenciadas', 'Credenciadas', n], ['pagas', 'Pagas', n], ['saldo', 'Saldo', n]]} linhas={e.tabela}/></section>
     </div>
-    <Cartoes classe="bi-cards-auto" itens={[['ACS sem financiamento federal', n(a.sem_financiamento), 'alerta'], ['Custo mensal estimado dos ACS sem financiamento', moeda(a.custo), 'alerta']]}/>
+    <Cartoes classe="bi-cards-auto bi-cards-acoplados" itens={[['ACS sem financiamento federal', n(a.sem_financiamento), 'alerta'], ['Custo mensal estimado dos ACS sem financiamento', moeda(a.custo), 'alerta']]}/>
     <div className="bi-grids">
       <G titulo="Solicitações de credenciamento" forma="barra" empilhado classe="bi-g-medio" itens={serie(e.credenciamento)}/>
       <G titulo="Repasse da última parcela por plano orçamentário" forma="barra" unidade="moeda" classe="bi-g-medio" itens={barras(e.repasseUltima)} legenda={false}/>
@@ -184,10 +175,10 @@ export function AmbulatorialAPS({ dados: e, filtros, setFiltros, cruzar }) {
     <Cartoes classe="bi-cards-auto" itens={[['Valor aprovado', moeda(c.aprovado)], ['Valor apresentado', moeda(c.apresentado)], ['Aprovado sobre apresentado', taxa(razao)], ['Procedimentos aprovados', n(c.quantidade)]]}/>
     <div className="bi-grids">
       <G titulo="Valor aprovado e rejeitado por mês" forma="linha" unidade="moeda" classe="bi-g-medio" cor={{ 'Valor rejeitado': '#c4452d' }} itens={meses} {...sel('competenciaSel')}/>
-      <QtdOuValor titulo="Fonte de financiamento" tipo="rosca" classe="bi-g-medio" valor={barras(e.financiamento).map(x => ({ ...x, id: x.nome }))} qtd={barras(e.financiamentoQtd).map(x => ({ ...x, id: x.nome }))} {...sel('finSel')}/>
-      <QtdOuValor titulo="Aprovado por grupo de procedimentos" forma="barra" classe="bi-g-medio" legenda={false} serie={{ forma: 'barra' }} valor={barras(e.grupos)} qtd={barras(e.gruposQtd)} {...sel('grupoSel')}/>
-      <QtdOuValor titulo="Procedimentos de maior aprovação (10)" classe="bi-g-medio" legenda={false} serie={{ forma: 'barra' }} valor={barras(e.procedimentos, dicaCodigo)} qtd={barras(e.procedimentosQtd, dicaCodigo)} {...sel('procSel')}/>
-      <QtdOuValor titulo="Ocupações do executante de maior aprovação (10)" classe="bi-g-medio" legenda={false} serie={{ forma: 'barra' }} valor={barras(e.ocupacoes, dicaCbo)} qtd={barras(e.ocupacoesQtd, dicaCbo)} {...sel('cboSel')}/>
+      <QtdOuValor inicial="valor" titulo="Fonte de financiamento" tipo="rosca" classe="bi-g-medio" valor={barras(e.financiamento).map(x => ({ ...x, id: x.nome }))} qtd={barras(e.financiamentoQtd).map(x => ({ ...x, id: x.nome }))} {...sel('finSel')}/>
+      <QtdOuValor inicial="valor" titulo="Aprovado por grupo de procedimentos" forma="barra" classe="bi-g-medio" legenda={false} serie={{ forma: 'barra' }} valor={barras(e.grupos)} qtd={barras(e.gruposQtd)} {...sel('grupoSel')}/>
+      <QtdOuValor inicial="valor" titulo="Procedimentos de maior aprovação (10)" classe="bi-g-medio" legenda={false} serie={{ forma: 'barra' }} valor={barras(e.procedimentos, dicaCodigo)} qtd={barras(e.procedimentosQtd, dicaCodigo)} {...sel('procSel')}/>
+      <QtdOuValor inicial="valor" titulo="Ocupações do executante de maior aprovação (10)" classe="bi-g-medio" legenda={false} serie={{ forma: 'barra' }} valor={barras(e.ocupacoes, dicaCbo)} qtd={barras(e.ocupacoesQtd, dicaCbo)} {...sel('cboSel')}/>
       <Cartoes classe="bi-cards-auto" itens={[['Ocupação com mais procedimentos', linhas1(e.ocupacaoMais).nome]]}/>
     </div>
     <div className="bi-acoes-pagina"><button type="button" className="btn" onClick={() => definirMedida(porValor ? 'qtd' : 'valor')}>{porValor ? 'Ver quantidade' : 'Ver valor'}</button></div>

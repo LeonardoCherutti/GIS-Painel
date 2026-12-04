@@ -328,7 +328,7 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
   const yValor = [{ ...eixo, type: 'value', max: empilhado === '100' ? 100 : undefined, ...(colunas ? { axisLabel: { show: false }, ...gradeTracejada(cores) } : { show: false }) }];
   if (eixo2.length) yValor.push({ ...eixo, type: 'value', show: false, position: 'right' });
   return {
-    legend: legenda && (series.length > 1 || series[0]) ? { top: 0, left: 0, type: 'scroll', data: segmentos ? series.filter(Boolean) : undefined, icon: 'circle', itemWidth: 9, itemHeight: 9, textStyle: { color: texto } } : undefined,
+    legend: legenda && series.length > 1 ? { top: 0, left: 0, type: 'scroll', data: segmentos ? series.filter(Boolean) : undefined, icon: 'circle', itemWidth: 9, itemHeight: 9, textStyle: { color: texto } } : undefined,
     grid: horizontal ? { left: espelhado ? 80 : espaco + 10, right: espelhado ? espaco + 10 : 80, top: legenda && series.length > 1 ? 34 : 14, bottom: 12 } : { left: 14, right: 14, top: legenda && series.length > 1 ? 50 : 32, bottom: 34 },
     tooltip: { trigger: 'axis', renderMode: 'richText', confine: true, axisPointer: { type: barras.length ? 'shadow' : 'line' },
       formatter: pontos => {

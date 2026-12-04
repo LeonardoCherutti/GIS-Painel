@@ -35,12 +35,31 @@ export function BotaoModal({ rotulo, titulo, children }) {
   </>;
 }
 
+// Formatadores e atalhos comuns aos estudos (valor nulo vira nulo: o cartão mostra "(Em branco)").
+export const n = v => v == null ? null : fmt(Number(v));
+export const moeda = v => v == null ? null : fmt(Number(v), 'moeda');
+export const taxa = v => v == null ? null : fmt(Number(v), 'taxa');
+export const num = v => v == null ? null : Number(v);
+export const um = e => e?.[0] || {};
+export const dividir = (a, b) => a == null || b == null || Number(b) === 0 ? null : Number(a) / Number(b);
+
+// Gráfico de série (colunas, barras, linhas) com as opções mais usadas dos estudos.
+export const G = ({ titulo, subtitulo, itens, forma = 'coluna', unidade = '', classe = 'bi-g-medio', empilhado, rotulos, eixo2, unidade2, cor, legenda, mensagemVazia, selecionar, selecionados, controle, serie: extra }) =>
+  <Grafico titulos={[titulo]} subtitulo={subtitulo} tipo="serie" serie={{ forma, empilhado, rotulos, eixo2, unidade2, cor, legenda, ...extra }} unidadeFixa={unidade} alternavel={false}
+    classe={classe} itens={itens} mensagemVazia={mensagemVazia} selecionar={selecionar} selecionados={selecionados} controle={controle}/>;
+
+// Filtro cruzado: o clique no gráfico filtra a página pela chave (Ctrl/Cmd+clique soma itens); o gráfico de origem destaca a seleção.
+export const cruzamento = (filtros, cruzar) => chave => ({ selecionar: (x, o) => cruzar(chave, x.id ?? x.nome, o), selecionados: filtros[chave] });
+
 // Mesmo fato em quantidade e em valor: um gráfico só, com o botão para alternar a medida. `qtd` e `valor` são as listas de itens de cada medida.
-export function QtdOuValor({ titulo, subtitulo, qtd, valor, inicial = 'valor', tipo = 'serie', serie, classe, selecionar, selecionados, legenda }) {
+// tipo 'serie' (padrão) aceita as opções de G; tipo 'rosca' usa o gráfico de rosca.
+export function QtdOuValor({ titulo, subtitulo, qtd, valor, inicial = 'qtd', tipo = 'serie', ...resto }) {
   const [medida, definirMedida] = useState(inicial), porValor = medida === 'valor';
-  return <Grafico titulos={[titulo + (porValor ? ' (valor)' : ' (quantidade)')]} subtitulo={subtitulo} tipo={tipo} serie={tipo === 'serie' ? { ...serie, legenda } : undefined} inicial="valor" alternavel={false}
-    unidadeFixa={porValor ? 'moeda' : ''} classe={classe} itens={porValor ? valor : qtd} selecionar={selecionar} selecionados={selecionados}
-    controle={<button type="button" onClick={() => definirMedida(porValor ? 'qtd' : 'valor')}>{porValor ? 'Ver quantidade' : 'Ver valor'}</button>}/>;
+  const botao = <button type="button" onClick={() => definirMedida(porValor ? 'qtd' : 'valor')}>{porValor ? 'Ver quantidade' : 'Ver valor'}</button>;
+  const rotulo = titulo + (porValor ? ' (valor)' : ' (quantidade)');
+  if (tipo === 'rosca') return <Grafico titulos={[rotulo]} subtitulo={subtitulo} tipo="rosca" inicial="valor" alternavel={false} unidadeFixa={porValor ? 'moeda' : ''}
+    classe={resto.classe} itens={porValor ? valor : qtd} selecionar={resto.selecionar} selecionados={resto.selecionados} controle={botao}/>;
+  return <G {...resto} titulo={rotulo} subtitulo={subtitulo} unidade={porValor ? 'moeda' : ''} itens={porValor ? valor : qtd} controle={botao}/>;
 }
 
 // Abas de uma página (botões que alternam telas): opcoes = [[id, rótulo]].
