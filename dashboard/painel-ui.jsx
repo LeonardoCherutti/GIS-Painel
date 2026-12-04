@@ -68,7 +68,7 @@ export function FiltrosPainel({ campos, filtros, opcoesDe, escolher, ativos, rem
         <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5h16l-6.5 7.5V19l-3 1v-7.5L4 5Z"/></svg></button>}
       {menu}
     </AcoesTopo>
-    {((!slot && chips) || aberto) && <div className="bi-controles" ref={controles}>
+    {(campos.length > 0 || chips) && <div className={'bi-controles ' + (slot ? 'bi-controles-solto' : 'bi-controles-reservado')} ref={controles}>
       {!slot && chips}
       {aberto && <aside className="bi-filtros" id="filtros-do-painel" aria-label="Filtros">
         <div className="bi-filtros-cabecalho"><h2>Filtros</h2><button aria-label="Fechar filtros" onClick={() => abrir(false)}>×</button></div>

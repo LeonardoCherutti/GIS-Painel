@@ -448,7 +448,7 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
     style={rolagem ? { minWidth: nCats * porCategoria + 28 } :
       barrasVert ? { minHeight: Math.max(230, nCats * (serie?.empilhado ? 1 : nSeries) * 26 + 32) } : undefined}/>;
   return <section className={'bi-box bi-chart '+classe+(carregando?' bi-chart-carregando':'')} aria-label={titulo} aria-busy={carregando||undefined}>
-    <div className="bi-chart-head"><div><h2>{titulo}{info && <span className="bi-info" tabIndex={0} role="note" aria-label={info}>i<span className="bi-info-texto">{info}</span></span>}</h2>{subtitulo && <p>{subtitulo}</p>}</div>
+    <div className="bi-chart-head"><div><h2>{titulo}{info && <span className="bi-info" tabIndex={0} role="note" aria-label={info}><svg viewBox="0 0 16 16" width="9" height="9" fill="currentColor" aria-hidden="true"><circle cx="8" cy="2.6" r="1.6"/><rect x="6.6" y="5.6" width="2.8" height="9" rx="1.2"/></svg><span className="bi-info-texto">{info}</span></span>}</h2>{subtitulo && <p>{subtitulo}</p>}</div>
       <div className="bi-actions">{controle}{voltar && <button onClick={voltar}>Subir um nível</button>}
         {alternavel && <button aria-label={proxima + ' neste gráfico'} onClick={() => setMedida(moeda ? 'qtd' : 'valor')}>{proxima}</button>}
       </div>
