@@ -180,7 +180,7 @@ function ColunasAIH({ e, tituloEixo, estudo, inverter, explicacao, filtros, cruz
         <BotoesFiltro itens={mesesValidos} filtros={filtros} chave={chaves.mes} cruzar={cruzar} obrigatorio/>
       </div>
     </div>
-    <div className="bi-grids" style={{ gridTemplateColumns: '12rem 1fr', alignItems: 'stretch' }}>
+    <div className="bi-grids bi-prop-aih">
       <div className="bi-aih-cartoes"><Cartoes classe="bi-cards-auto" itens={[['Total de internações', n(c.aih)]]}/><Cartoes classe="bi-cards-auto" itens={[['Valor total', moeda(c.valor)]]}/></div>
       <QtdOuValor titulo="AIHs" subtitulo={tituloEixo} forma="coluna" classe="bi-g-medio" legenda={false}
         qtd={linhas.map(x => ({ nome: rotuloMes(x.mes), valor: x.aih, dica: ['Valor Total AIH   ' + fmt(x.valor, 'moeda'), ...x.dicas] }))}
@@ -218,7 +218,7 @@ export function AmbulatorialMAC({ dados: e, filtros, setFiltros, opcoes, cruzar 
         <QtdOuValor titulo="Procedimentos realizados - por gênero" tipo="rosca" classe="bi-g-medio" qtd={e.sexo.map(x => ({ id: x.nome, nome: x.nome, valor: Number(x.valor) }))}
           valor={e.sexo.map(x => ({ id: x.nome, nome: x.nome, valor: Number(x.faturamento) }))} {...sel('sexoSel')}/>
       </div>
-      <div className="bi-full bi-grids" style={{ gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 3fr)' }}>
+      <div className="bi-full bi-grids bi-prop-2-3">
       <Hierarquia titulo="Origem do cidadão" subtitulo="Estado e município de residência dos pacientes atendidos." linhas={e.origem.map(x => ({ ...x, qtd: Number(x.qtd), valor: Number(x.valor) }))}
         {...trilhaNoFiltro(filtros, setFiltros, ['ufSel'])} niveis={['uf', 'municipio']} medida={ag => ag.qtd} dica={ag => ['Valor total dos atendimentos   ' + fmt(ag.valor, 'moeda')]} classe="bi-g-topo"
         idFolha={(nome, trilha) => trilha[0] + '|' + nome} {...folha(filtros, cruzar, 'municipioSel')}/>
@@ -258,7 +258,7 @@ export function InternacoesMAC({ dados: e, filtros, setFiltros, opcoes, cruzar }
       <div className="bi-full"><QtdOuValor titulo="AIHs" subtitulo="Aprovadas e rejeitadas por período: quantidade ou valor total." forma="linha" classe="bi-g-medio" cor={cor} serie={{ area: true }} qtd={qtd} valor={valor} {...sel('periodoSel')}/></div>
       <G titulo="Valor dos serviços profissionais" subtitulo="Honorários dos profissionais (VAL_SP das AIHs aprovadas)." forma="linha" unidade="moeda" classe="bi-g-medio" legenda={false} itens={e.aprovadas.map(x => ({ id: x.mes, nome: rotuloPeriodo(x.mes), valor: num(x.val_sp) }))} {...sel('periodoSel')}/>
       <G titulo="Valor dos serviços hospitalares" subtitulo="Diárias, taxas, materiais, medicamentos e exames simples (VAL_SH)." forma="linha" unidade="moeda" classe="bi-g-medio" legenda={false} itens={e.aprovadas.map(x => ({ id: x.mes, nome: rotuloPeriodo(x.mes), valor: num(x.val_sh) }))} {...sel('periodoSel')}/>
-      <div className="bi-full bi-grids" style={{ gridTemplateColumns: 'minmax(0, 3fr) minmax(0, 2fr)' }}>
+      <div className="bi-full bi-grids bi-prop-3-2">
       <HierarquiaQtdValor titulo="Procedimentos principais" subtitulo="Grupo › Sub-grupo › Procedimento principal das AIHs." linhas={e.hierarquia.map(x => ({ ...x, qtd: Number(x.qtd), valor: Number(x.valor) }))}
         {...trilhaNoFiltro(filtros, setFiltros, ['procGrupoSel', 'procSubSel'])} niveis={['n1', 'n2', 'n3']} classe="bi-g-alto" {...folha(filtros, cruzar, 'procSel')}/>
       <G titulo="Ranking valorativo por estabelecimento" subtitulo="Valor total das AIHs por estabelecimento." forma="barra" unidade="moeda" classe="bi-g-alto" legenda={false}

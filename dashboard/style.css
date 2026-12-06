@@ -656,3 +656,51 @@ body.bi-aberto #rodape{display:none}
 .bi-reprocess-cards.bi-reprocess-tres .bi-box strong{font-size:clamp(1.15rem,1.6vw,1.7rem)}
 @media(max-width:1100px){.bi-reprocess-cards.bi-reprocess-tres{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){.bi-reprocess-cards.bi-reprocess-tres{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ===== Celular (até 700px): nada pode ser mais largo que a tela ===== */
+@media(max-width:700px){
+  /* Barra de abas e subtítulo do cabeçalho: encolhem para a largura da tela (a barra rola na horizontal). */
+  .bi-heading,.bi-heading>div{min-width:0;max-width:100%}
+  .bi-heading-nav{min-width:0;max-width:calc(100% + var(--page-gutter,24px))}
+  .bi-navbar{min-width:0;max-width:100%}
+  .bi-navbar-in{max-width:none}
+  .bi-sub-linha{flex-wrap:wrap}
+  .bi-sub-linha .bi-subtitulo{flex:1 1 100%;min-width:0}
+}
+
+/* Proporções de colunas (antes eram estilos inline, que o CSS de celular não alcança) */
+.bi-prop-3-1{grid-template-columns:minmax(0,3fr) minmax(0,1fr)}
+.bi-prop-2-3{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+.bi-prop-3-2{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+.bi-prop-aih{grid-template-columns:12rem minmax(0,1fr);align-items:stretch}
+@media(max-width:900px){.bi-prop-3-1,.bi-prop-2-3,.bi-prop-3-2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.bi-prop-aih{grid-template-columns:minmax(0,1fr)}}
+
+/* ===== Celular: gráficos, cabeçalhos de cartão e alvos de toque ===== */
+@media(max-width:700px){
+  /* O cartão do gráfico cresce com o conteúdo (título, subtítulo, legenda) e o gráfico mantém uma altura própria. */
+  .bi-conteudo .bi-chart{height:auto!important;min-height:0!important}
+  .bi-chart .bi-plot-scroll,.bi-chart>.bi-plot{flex:none}
+  .bi-chart>.bi-plot{height:280px}
+  .bi-chart .bi-plot-scroll>.bi-plot{height:280px}
+  .bi-chart.bi-g-alto .bi-plot-scroll>.bi-plot,.bi-chart.bi-g-topo .bi-plot-scroll>.bi-plot{height:340px}
+  .bi-chart .bi-bar-scroll{flex:none;max-height:520px}
+  .bi-chart-head{flex-wrap:wrap;row-gap:.25rem}
+  .bi-chart-head>div:first-child{flex:1 1 12rem;min-width:0}
+  .bi-chart-head .bi-actions{margin-left:auto}
+  /* Tabelas e árvores: altura própria, rolagem interna */
+  .bi-tav-scroll{max-height:min(70vh,560px)}
+  /* Botões e seletores com área de toque adequada */
+  .bi-actions button,.bi-fat-anos button,.bi-chart-filter select{min-height:36px}
+  .bi-actions button{padding:.4rem .5rem}
+  .bi-fat-anos{gap:.4rem .9rem}
+  .bi-fat-anos button{padding:.45rem .3rem}
+}
+
+/* ===== Celular: campos e controles de tabela ===== */
+@media(max-width:700px){
+  /* 16px nos campos evita o zoom automático do iPhone ao focar */
+  .bi input:not([type=checkbox]):not([type=radio]),.bi select,.bi-filtros input:not([type=checkbox]):not([type=radio]),.bi-filtros select{font-size:16px}
+  .bi-tav-ord{min-width:30px;min-height:30px}
+  .bi-tav-scroll input:not([type=checkbox]):not([type=radio]){min-height:32px}
+}

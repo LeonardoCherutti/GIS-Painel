@@ -29,7 +29,7 @@ async function gerarCatalogo() {
   const catalogo = JSON.parse(html.match(/const DADOS = (\{.*\});/)[1]), ativos = {};
   for (const t of catalogo.tipos.filter(t => ['mon', 'aps', 'mac'].includes(t.id)))
     for (const e of t.estudos) if (new RegExp('^' + t.id + '-[0-9]{6}$').test(e.id)) ativos[e.id] = e.ibge;
-  await writeFile(out + '/index.html', html.replace('/*__PAINEIS_NATIVOS__*/{}', JSON.stringify(ativos)).replace('/*__BI_VERSION__*/', 'dev').replace('</body>', recarga + '</body>'));
+  await writeFile(out + '/index.html', html.replace('/*__PAINEIS_NATIVOS__*/{}', JSON.stringify(ativos)).replace('./bi/app-/*__BI_VERSION__*/.js', './bi/app.js').replace('</body>', recarga + '</body>'));
 }
 await gerarCatalogo();
 

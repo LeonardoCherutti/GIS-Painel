@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as echarts from 'echarts/core';
 import { LineChart, BarChart, PieChart } from 'echarts/charts';
 import { GridComponent, TooltipComponent, LegendComponent, TitleComponent, MarkLineComponent } from 'echarts/components';
@@ -410,6 +410,13 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
       }, serie);
       // Com o eixo ajustado à largura, rótulos que se sobrepõem são omitidos (o valor continua na dica).
       if (Array.isArray(config.series)) config.series = config.series.map(s => s.type === 'pie' ? s : { labelLayout: { hideOverlap: true }, ...s });
+      // Celular: com menos de ~44px por categoria os rótulos de valor se sobrepõem; ficam só na dica (toque no ponto).
+      const eixoX = Array.isArray(config.xAxis) ? config.xAxis[0] : config.xAxis;
+      const nCategorias = eixoX?.data?.length || 0, horizontalAxis = (Array.isArray(config.yAxis) ? config.yAxis[0] : config.yAxis)?.type === 'category';
+      if (matchMedia('(max-width:700px)').matches && Array.isArray(config.series) && nCategorias && !horizontalAxis && w / nCategorias < 44) {
+        const mudo = x => x && typeof x === 'object' && x.label ? { ...x, label: { ...x.label, show: false } } : x;
+        config.series = config.series.map(x => x.type === 'line' || x.type === 'bar' ? { ...x, label: { ...(x.label || {}), show: false }, data: Array.isArray(x.data) ? x.data.map(mudo) : x.data } : x);
+      }
       chart.setOption({ ...config, animation: mudouDados && !movimento.matches,
         animationDuration: 850, animationEasing: 'cubicOut',
         animationDurationUpdate: 700, animationEasingUpdate: 'cubicInOut'
@@ -461,7 +468,14 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
   const nCats = tipo === 'serie' ? new Set(itens.map(x => x.nome)).size : tipo === 'aps-grupos' ? new Set(itens.map(x => x.id)).size : itens.length;
   const nSeries = tipo === 'serie' ? Math.max(1, new Set(itens.map(x => x.serie ?? '')).size) : 1;
   const ehLinha = tipo === 'serie' ? serie?.forma === 'linha' : !['colunas-simples', 'saldo', 'cnes-fluxos'].includes(tipo);
-  const porCategoria = ehLinha ? 34 : tipo === 'serie' && !serie?.empilhado ? 14 + 16 * nSeries : tipo === 'cnes-fluxos' ? 46 : 30;
+  const compacto = typeof matchMedia !== 'undefined' && matchMedia('(max-width:700px)').matches;
+  // No celular as categorias se apertam para caber na tela (a legenda fica inteira); só séries muito longas rolam, abrindo no período mais recente.
+  const porCategoria = Math.max(compacto ? 10 : 0, Math.round((ehLinha ? 34 : tipo === 'serie' && !serie?.empilhado ? 14 + 16 * nSeries : tipo === 'cnes-fluxos' ? 46 : 30) * (compacto ? .35 : 1)));
+  // No celular, o gráfico que rola abre no fim (período mais recente) e não no começo.
+  useLayoutEffect(() => {
+    const rolo = ref.current?.parentElement;
+    if (compacto && rolo?.classList.contains('bi-plot-scroll')) rolo.scrollLeft = rolo.scrollWidth;
+  }, [assinatura, temDados, compacto]);
   const plot = <div className="bi-plot" ref={ref} role="img" aria-label={titulo}
     style={rolagem ? { minWidth: nCats * porCategoria + 28 } :
       barrasVert ? { minHeight: Math.max(230, nCats * (serie?.empilhado ? 1 : nSeries) * 26 + 32) } : undefined}/>;

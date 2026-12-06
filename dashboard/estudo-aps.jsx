@@ -101,7 +101,7 @@ export function ProducaoAPS({ dados: e, filtros, cruzar }) {
       <div className="bi-full"><G titulo="Atendimentos individuais por categoria profissional" forma="linha" classe="bi-g-alto" itens={serie(e.individuais)} {...sel('competenciaSel')}/></div>
       <G titulo="Visitas domiciliares por mês" forma="linha" classe="bi-g-medio" itens={barras(e.visitas)} legenda={false} {...sel('competenciaSel')}/>
       <G titulo="Atendimentos odontológicos por mês" forma="coluna" classe="bi-g-medio" itens={barras(e.odontologicos)} legenda={false} {...sel('competenciaSel')}/>
-      <div className="bi-full bi-grids" style={{ gridTemplateColumns: '3fr 1fr' }}>
+      <div className="bi-full bi-grids bi-prop-3-1">
         <G titulo="Qualidade dos dados enviados ao SISAB" subtitulo="Participação de cada situação de validação nos registros enviados." forma="coluna" empilhado="100" classe="bi-g-medio" cor={cores} itens={serie(e.sisab)} {...sel('competenciaSel')}/>
         <Cartoes classe="bi-cards-auto" itens={[['% de registros aprovados', taxa(aprov)]]}/>
       </div>

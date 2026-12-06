@@ -94,7 +94,7 @@ h1{font-size:clamp(28px,4vw,40px);line-height:1.1;letter-spacing:-.03em;font-wei
 .resumo div{display:flex;flex-direction:column}
 .resumo b{font-size:26px;letter-spacing:-.02em}
 .resumo span{font-size:13px;color:var(--ink-3)}
-.grade1{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(550px,1fr));margin-top:26px}
+.grade1{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(min(550px,100%),1fr));margin-top:26px}
 .card{position:relative;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:24px;box-shadow:var(--shadow);
   transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease;display:flex;flex-direction:column;gap:14px;overflow:hidden}
 .card:hover{transform:translateY(-3px);box-shadow:var(--shadow-h);border-color:color-mix(in srgb,var(--cor,var(--accent)) 45%,var(--line))}
@@ -114,7 +114,7 @@ h1{font-size:clamp(28px,4vw,40px);line-height:1.1;letter-spacing:-.03em;font-wei
 .card:hover .seta{transform:translateX(3px)}
 
 /* camada 2 */
-.grade2{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));margin-top:26px}
+.grade2{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));margin-top:26px}
 .barra{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:24px 0 6px}
 .busca{position:relative;flex:1;min-width:220px;max-width:380px}
 .busca svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:16px;height:16px;stroke:var(--ink-3)}

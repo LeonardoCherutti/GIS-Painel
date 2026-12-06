@@ -20,6 +20,8 @@ export function ajustarAlturaLivre() {
   const raiz = document.querySelector('.bi-conteudo');
   if (!raiz) { definir(0); return; }
   aplicar(raiz, 0);
+  // Celular: a página rola naturalmente e cada bloco tem a altura do próprio conteúdo; não há janela para preencher.
+  if (matchMedia('(max-width:700px)').matches) return;
   const itens = [...document.querySelectorAll(SELETOR)];
   // Sobra = janela − fim do conteúdo (o documento tem sempre, no mínimo, a altura da janela, então scrollHeight não serve).
   const fim = document.querySelector('article.bi')?.getBoundingClientRect().bottom ?? window.innerHeight;
