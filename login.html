@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Entrar · GIS Painel</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f8fa;--surface:#fff;--ink:#0f1f26;--ink-2:#4b5d66;--ink-3:#8696a0;--line:#e3e9ed;--accent:#0e8fa3;--accent-soft:#e3f4f7;--alerta:#c8343f;--shadow:0 1px 2px rgba(15,31,38,.04),0 8px 24px rgba(15,31,38,.06);--radius:18px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0c1519;--surface:#121f25;--ink:#eaf2f5;--ink-2:#9db0b9;--ink-3:#657983;--line:#223540;--accent:#45b0c0;--accent-soft:#12303a;--alerta:#f07a82;--shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25)}}
+:root[data-theme="dark"]{--bg:#0c1519;--surface:#121f25;--ink:#eaf2f5;--ink-2:#9db0b9;--ink-3:#657983;--line:#223540;--accent:#45b0c0;--accent-soft:#12303a;--alerta:#f07a82;--shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25)}
+*{box-sizing:border-box;margin:0}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;min-height:100vh;display:grid;place-items:center;padding:24px}
+body::before{content:"";position:fixed;inset:0 0 auto 0;height:380px;z-index:-1;pointer-events:none;background:radial-gradient(900px 300px at 15% -10%,var(--accent-soft),transparent 70%)}
+main{width:100%;max-width:400px}
+.marca{display:block;margin:0 auto 28px;width:170px}
+.marca img{display:block;width:100%;height:auto;object-fit:contain}
+form{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:28px}
+h1{font-size:20px;font-weight:700;margin-bottom:4px}
+p.sub{font-size:14px;color:var(--ink-2);margin-bottom:22px}
+label{display:block;font-size:13px;font-weight:600;color:var(--ink-2);margin-bottom:6px}
+input{width:100%;font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin-bottom:16px;outline:none}
+input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+button{width:100%;font:inherit;font-size:15px;font-weight:600;color:#fff;background:var(--accent);border:0;border-radius:12px;padding:12px;cursor:pointer}
+button:disabled{opacity:.6;cursor:default}
+button:focus-visible{outline:3px solid var(--accent-soft);outline-offset:2px}
+#erro{min-height:20px;font-size:13.5px;color:var(--alerta);margin:-4px 0 12px}
+small{display:block;text-align:center;font-size:12.5px;color:var(--ink-3);margin-top:20px}
+</style>
+</head>
+<body>
+<main>
+  <a class="marca" href="/" aria-label="GIS – Gestão Inteligente em Saúde"><picture><source media="(prefers-color-scheme: dark)" srcset="/assets/gis-branco.webp" id="logo-escuro"><img src="/assets/gis-cor.webp" alt="GIS – Gestão Inteligente em Saúde"></picture></a>
+  <form id="f" novalidate>
+    <h1>Entrar no painel</h1>
+    <p class="sub">Use o e-mail e a senha fornecidos pela GIS.</p>
+    <label for="email">E-mail</label>
+    <input id="email" type="email" autocomplete="username" inputmode="email" required autofocus>
+    <label for="senha">Senha</label>
+    <input id="senha" type="password" autocomplete="current-password" required>
+    <div id="erro" role="alert" aria-live="polite"></div>
+    <button id="entrar" type="submit">Entrar</button>
+  </form>
+  <small>GIS – Gestão Inteligente em Saúde LTDA.</small>
+</main>
+<script>
+(() => {
+  const tema = localStorage.getItem('gis-tema');
+  if (tema) { document.documentElement.dataset.theme = tema; if (tema === 'light') document.getElementById('logo-escuro')?.remove(); }
+  const f = document.getElementById('f'), erro = document.getElementById('erro'), botao = document.getElementById('entrar');
+  f.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const email = f.email.value.trim(), senha = f.senha.value;
+    if (!email || !senha) { erro.textContent = 'Informe e-mail e senha.'; return; }
+    erro.textContent = ''; botao.disabled = true; botao.textContent = 'Entrando…';
+    try {
+      const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, senha }) });
+      if (r.ok) { location.reload(); return; }
+      erro.textContent = (await r.json().catch(() => ({}))).erro || 'Não foi possível entrar.';
+    } catch { erro.textContent = 'Sem conexão. Tente de novo.'; }
+    botao.disabled = false; botao.textContent = 'Entrar'; f.senha.value = ''; f.senha.focus();
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+CREATE TABLE usuarios (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  nome TEXT NOT NULL,
+  senha_hash TEXT NOT NULL,
+  ativo INTEGER NOT NULL DEFAULT 1,
+  versao INTEGER NOT NULL DEFAULT 1,
+  criado_em TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE tentativas (
+  email TEXT NOT NULL,
+  ip TEXT NOT NULL,
+  ts INTEGER NOT NULL
+);
+CREATE INDEX tentativas_ts ON tentativas (ts);
