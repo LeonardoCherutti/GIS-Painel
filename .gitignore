@@ -9,3 +9,7 @@ __pycache__/
 /bi/*
 !/bi/vendor/
 dist-dev/
+
+# Wrangler / segredos locais
+.dev.vars
+.wrangler/

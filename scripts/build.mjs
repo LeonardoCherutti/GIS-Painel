@@ -9,6 +9,7 @@ await rm(out, { recursive: true, force: true });
 await mkdir(out + '/bi', { recursive: true });
 await cp('assets', out + '/assets', { recursive: true });
 await cp('assets/favicon.ico', out + '/favicon.ico');
+await cp('login.html', out + '/login.html');
 const html = await readFile('catalog-template.html', 'utf8');
 // Painel próprio para todo estudo de Monitoramento do catálogo: os dados vêm do R2 (monitoramento/<ibge6>/manifest.json), não do repositório.
 const catalogo = JSON.parse(html.match(/const DADOS = (\{.*\});/)[1]);
@@ -33,7 +34,7 @@ await build({
     data: 'dashboard/data.js'
   }, bundle: true, splitting: true, format: 'esm', target: 'es2022',
   outdir: out + '/bi', entryNames: '[name]', chunkNames: 'chunk-[hash]', assetNames: 'asset-[hash]',
-  minify: true, define: { 'process.env.NODE_ENV': '"production"', 'process.env.DADOS_URL': JSON.stringify(process.env.DADOS_URL || 'https://pub-492b17c0d9134182aa806f80cbe5c932.r2.dev/') }
+  minify: true, define: { 'process.env.NODE_ENV': '"production"', 'process.env.DADOS_URL': JSON.stringify(process.env.DADOS_URL || '/dados/') }
 });
 const appHash = createHash('sha256').update(await readFile(out + '/bi/app.js')).digest('hex').slice(0, 16);
 await cp(out + '/bi/app.js', out + '/bi/app-' + appHash + '.js');
