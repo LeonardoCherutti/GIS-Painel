@@ -6,7 +6,9 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "dev": "node scripts/dev.mjs",
-    "worker": "node scripts/build.mjs && node node_modules/wrangler/bin/wrangler.js dev --local --port 8787",
+    "landing": "node scripts/landing.mjs",
+    "landing:build": "node scripts/landing.mjs --build",
+    "landing:deploy": "node scripts/landing.mjs --build && node node_modules/wrangler/bin/wrangler.js deploy -c wrangler.site.jsonc",
     "fumaca": "node scripts/fumaca.mjs",
     "fumaca:aps": "node scripts/fumaca-estudo.mjs aps && node scripts/fumaca-render.mjs aps",
     "fumaca:mac": "node scripts/fumaca-estudo.mjs mac && node scripts/fumaca-render.mjs mac"

@@ -1,0 +1,19 @@
+{
+  // Configuração só do `npm run dev`: o mesmo Worker de produção, lendo o R2 REAL (remote) e um banco D1 local de teste.
+  // Os usuários daqui ficam na sua máquina (node scripts/usuarios.mjs criar ... --local); não mexem nos de produção.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "gis-painel-dev",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist-dev",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "r2_buckets": [
+    { "binding": "BUCKET", "bucket_name": "painel-gis", "remote": true }
+  ],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "gis-painel-db", "database_id": "146b1842-534d-4c6d-bb76-4d3c4d3837a8", "migrations_dir": "migrations" }
+  ]
+}

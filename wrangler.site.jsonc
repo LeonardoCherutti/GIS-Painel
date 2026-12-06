@@ -1,0 +1,9 @@
+{
+  // Landing page institucional (gisconsultoria.com.br): Worker só de arquivos estáticos, gerados por `npm run landing:build` em dist-site/.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "gis-site",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist-site"
+  }
+}

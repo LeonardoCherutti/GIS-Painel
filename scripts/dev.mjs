@@ -1,26 +1,29 @@
-// Servidor de desenvolvimento: recompila o painel a cada alteração e recarrega o navegador sozinho.
-//   npm run dev        → abre em http://localhost:8765
-// Os dados vêm do R2 por um proxy local (o R2 não aceita chamadas diretas de localhost por CORS).
+// Desenvolvimento: recompila o painel a cada alteração e roda o MESMO Worker de produção (login, sessão e /dados/*) em http://localhost:8787,
+// lendo o R2 real e usando um banco D1 local de teste (ver wrangler.dev.jsonc). O navegador recarrega sozinho.
+//   npm run dev
+// Primeira vez: `wrangler login`, criar o banco local e um usuário de teste:
+//   node node_modules/wrangler/bin/wrangler.js d1 migrations apply gis-painel-db --local -c wrangler.dev.jsonc
+//   node scripts/usuarios.mjs criar voce@gisconsultoria.com.br "Seu Nome" --local
 import { context } from 'esbuild';
 import { createServer } from 'node:http';
+import { spawn } from 'node:child_process';
 import { mkdir, readFile, writeFile, cp } from 'node:fs/promises';
-import { watch, createReadStream, existsSync, statSync } from 'node:fs';
+import { watch } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import { extname, join, posix } from 'node:path';
 
-const PORTA = Number(process.env.PORTA || 8765), PORTA_DADOS = PORTA + 1;
-const R2 = process.env.DADOS_ORIGEM || 'https://pub-492b17c0d9134182aa806f80cbe5c932.r2.dev';
+const PORTA_RECARGA = Number(process.env.PORTA_RECARGA || 8765), PORTA_WORKER = Number(process.env.PORTA || 8787);
 const out = 'dist-dev', engine = 'node_modules/@duckdb/duckdb-wasm/dist';
 
 await mkdir(out + '/bi/v1.1.1/wasm_eh', { recursive: true });
 await cp('assets', out + '/assets', { recursive: true });
 await cp('assets/favicon.ico', out + '/favicon.ico');
+await cp('login.html', out + '/login.html');
 await cp(engine + '/duckdb-browser-eh.worker.js', out + '/bi/worker.js');
 await writeFile(out + '/bi/engine.gz', gzipSync(await readFile(engine + '/duckdb-eh.wasm'), { level: 1 }));
 await cp('bi/vendor/parquet.duckdb_extension.wasm', out + '/bi/v1.1.1/wasm_eh/parquet.duckdb_extension.wasm');
 
 // Catálogo: mesmas regras do build (painel nativo para os estudos mon/aps/mac), mais o script de recarga automática.
-const recarga = `<script>new EventSource('/__recarregar').onmessage=()=>location.reload()</script>`;
+const recarga = `<script>new EventSource('http://localhost:${PORTA_RECARGA}/__recarregar').onmessage=()=>location.reload()</script>`;
 async function gerarCatalogo() {
   const html = await readFile('catalog-template.html', 'utf8');
   const catalogo = JSON.parse(html.match(/const DADOS = (\{.*\});/)[1]), ativos = {};
@@ -36,30 +39,23 @@ const ctx = await context({
   entryPoints: { app: 'dashboard/app.jsx', graficos: 'dashboard/graficos.jsx', data: 'dashboard/data.js' },
   bundle: true, splitting: true, format: 'esm', target: 'es2022', outdir: out + '/bi', entryNames: '[name]', chunkNames: 'chunk-[hash]', assetNames: 'asset-[hash]',
   sourcemap: true, logLevel: 'info',
-  define: { 'process.env.NODE_ENV': '"development"', 'process.env.DADOS_URL': JSON.stringify(`http://localhost:${PORTA_DADOS}/`) },
+  define: { 'process.env.NODE_ENV': '"development"', 'process.env.DADOS_URL': JSON.stringify('/dados/') },
   plugins: [{ name: 'recarregar', setup(b) { b.onEnd(r => { if (!r.errors.length) avisar(); }); } }]
 });
 await ctx.watch();
 let adiar; watch('catalog-template.html', () => { clearTimeout(adiar); adiar = setTimeout(async () => { await gerarCatalogo(); avisar(); }, 150); });
 
-const tipos = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.wasm': 'application/wasm', '.map': 'application/json', '.ico': 'image/x-icon', '.webp': 'image/webp', '.gz': 'application/gzip' };
+// Aviso de recarga (SSE) para o navegador; o Worker serve o resto.
 createServer((req, res) => {
-  const caminho = decodeURIComponent(req.url.split('?')[0]);
-  if (caminho === '/__recarregar') { res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' }); res.write('\n'); clientes.add(res); return req.on('close', () => clientes.delete(res)); }
-  // O catálogo importa ./bi/app-dev.js; o esbuild gera app.js.
-  let rel = posix.normalize(caminho === '/' ? '/index.html' : caminho.replace('/bi/app-dev.js', '/bi/app.js'));
-  while (rel.startsWith('/')) rel = rel.slice(1);
-  const arquivo = join(out, rel);
-  if (rel.startsWith('..') || !existsSync(arquivo) || !statSync(arquivo).isFile()) { res.writeHead(404); return res.end('não encontrado'); }
-  res.writeHead(200, { 'Content-Type': tipos[extname(arquivo)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
-  createReadStream(arquivo).pipe(res);
-}).listen(PORTA, () => console.log(`\nPainel em http://localhost:${PORTA}  (alterou um arquivo, o navegador recarrega)\nDados: ${R2} via http://localhost:${PORTA_DADOS}\n`));
+  if (req.url !== '/__recarregar') { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', Connection: 'keep-alive' });
+  res.write(String.fromCharCode(10)); clientes.add(res); req.on('close', () => clientes.delete(res));
+}).listen(PORTA_RECARGA);
 
-// Proxy dos dados: repassa ao R2 acrescentando CORS.
-createServer(async (req, res) => {
-  try {
-    const r = await fetch(R2 + req.url);
-    res.writeHead(r.status, { 'Access-Control-Allow-Origin': '*', 'Content-Type': r.headers.get('content-type') || 'application/octet-stream', 'Cache-Control': 'no-store' });
-    res.end(Buffer.from(await r.arrayBuffer()));
-  } catch (e) { res.writeHead(502, { 'Access-Control-Allow-Origin': '*' }); res.end(String(e)); }
-}).listen(PORTA_DADOS);
+// login.html também recarrega.
+watch('login.html', () => { clearTimeout(adiar); adiar = setTimeout(async () => { await cp('login.html', out + '/login.html'); avisar(); }, 150); });
+
+const worker = spawn(process.execPath, ['node_modules/wrangler/bin/wrangler.js', 'dev', '-c', 'wrangler.dev.jsonc', '--port', String(PORTA_WORKER)], { stdio: 'inherit' });
+const encerrar = () => { worker.kill(); ctx.dispose().finally(() => process.exit()); };
+process.on('SIGINT', encerrar); process.on('SIGTERM', encerrar);
+worker.on('exit', code => { console.log(`Worker encerrado (${code}).`); process.exit(code ?? 0); });

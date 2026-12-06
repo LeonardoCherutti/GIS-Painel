@@ -13,3 +13,4 @@ dist-dev/
 # Wrangler / segredos locais
 .dev.vars
 .wrangler/
+dist-site/
