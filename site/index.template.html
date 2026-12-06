@@ -1,10 +1,11 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GIS – Gestão Inteligente em Saúde | Assessoria para saúde pública e privada</title>
 <meta name="description" content="Consultoria e assessoria técnica especializada em saúde pública e suplementar: e-SUS APS, faturamento SUS, relações governamentais, sociedades médicas e gestão de casos hospitalares.">
+<script>try{if(localStorage.getItem("gis-tema")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
 <script>if(!matchMedia("(prefers-reduced-motion:reduce)").matches&&"IntersectionObserver"in window)document.documentElement.classList.add("js")</script>
 <link rel="canonical" href="https://gisconsultoria.com.br/">
 <meta property="og:type" content="website">
@@ -446,9 +447,8 @@ body{overflow-x:clip}
 <script>
 (() => {
   const raiz = document.documentElement;
-  try { const s = localStorage.getItem('gis-tema'); if (s) raiz.dataset.theme = s; } catch (_) {}
   document.getElementById('tema').onclick = () => {
-    const escuro = raiz.dataset.theme ? raiz.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches;
+    const escuro = raiz.dataset.theme === 'dark';
     raiz.dataset.theme = escuro ? 'light' : 'dark';
     try { localStorage.setItem('gis-tema', raiz.dataset.theme); } catch (_) {}
   };
