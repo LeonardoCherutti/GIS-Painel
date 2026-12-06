@@ -28,9 +28,9 @@ Use sempre as variáveis semânticas; nunca fixe cor por componente. O CSS pode 
 | --ink-2 | #4b5d66 | #9db0b9 | Texto secundário e eixos |
 | --ink-3 | #8696a0 | #657983 | Metadados |
 | --line | #e3e9ed | #223540 | Bordas |
-| --accent | #0e8fa3 | #45b0c0 | Ações e foco |
-| --accent-soft | #e3f4f7 | #12303a | Seleções e fundos suaves |
-| --c-aps | #0e8fa3 | #45b0c0 | Categoria APS |
+| --accent | #17aea6 | #17aea6 | Ações e foco |
+| --accent-soft | #e1f5f4 | #0f2f30 | Seleções e fundos suaves |
+| --c-aps | #17aea6 | #17aea6 | Categoria APS |
 | --c-mac | #6d5bd0 | #9a8cf0 | Categoria MAC |
 | --c-hosp | #e0795b | #f09a7e | Estabelecimentos |
 | --c-mon | #2b72c8 | #6aa8f0 | Monitoramento |
