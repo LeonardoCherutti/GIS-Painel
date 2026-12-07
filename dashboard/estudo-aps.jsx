@@ -5,7 +5,7 @@ import { TabelaAvancada } from './tabela-avancada.jsx';
 import { useState } from 'react';
 import { CNESMAC, BASE } from './estudo-mac.jsx';
 import { Hierarquia, Arvore, percentual, BotaoModal, QtdOuValor, trilhaNoFiltro, n, moeda, taxa, num, G, cruzamento } from './estudo-ui.jsx';
-import { REGRA_PRODUTIVIDADE } from './modelo-aps.js';
+import { REGRA_PRODUTIVIDADE, VISITAS_POR_ACS } from './modelo-aps.js';
 
 // Estudo APS: 10 páginas de conteúdo. Medidas e regras: ver modelo-aps.js.
 const linhas1 = e => e?.[0] || {};
@@ -71,7 +71,7 @@ export function CoberturaEquipesAPS({ dados: e, filtros, cruzar }) {
     <div className="bi-grids">
       <G titulo="Solicitações de credenciamento" forma="barra" empilhado classe="bi-g-medio" itens={serie(e.credenciamento)}/>
       <G titulo="Repasse da última parcela por plano orçamentário" forma="barra" unidade="moeda" classe="bi-g-medio" itens={barras(e.repasseUltima)} legenda={false}/>
-      <div className="bi-full"><G titulo="Repasse federal da Atenção Primária por parcela" forma="linha" unidade="moeda" classe="bi-g-medio" itens={barras(e.repasseParcela)} legenda={false}/></div>
+      <div className="bi-full"><G titulo="Repasse federal da Atenção Primária por parcela" forma="linha" unidade="moeda" classe="bi-g-medio" itens={barras(e.repasseParcela, x => (e.repasseParcelaPlano || []).filter(y => y.nome === x.nome).map(y => y.plano + '   ' + moeda(num(y.valor))))} legenda={false}/></div>
     </div>
   </>;
 }
@@ -99,7 +99,9 @@ export function ProducaoAPS({ dados: e, filtros, cruzar }) {
     <Cartoes classe="bi-cards-auto" itens={[['Atendimentos individuais', n(c.individuais)], ['Atendimentos odontológicos', n(c.odontologicos)], ['Procedimentos realizados', n(c.procedimentos)], ['Visitas domiciliares', n(c.visitas)]]}/>
     <div className="bi-grids">
       <div className="bi-full"><G titulo="Atendimentos individuais por categoria profissional" forma="linha" classe="bi-g-alto" itens={serie(e.individuais)} {...sel('competenciaSel')}/></div>
-      <G titulo="Visitas domiciliares por mês" forma="linha" classe="bi-g-medio" itens={barras(e.visitas)} legenda={false} {...sel('competenciaSel')}/>
+      <G titulo="Visitas domiciliares por mês" subtitulo={'Esperadas: ACS pagos na parcela × ' + VISITAS_POR_ACS + ' visitas por agente.'} forma="coluna" classe="bi-g-medio" serie={{ linhas: ['Visitas domiciliares esperadas'] }} cor={{ 'Visitas domiciliares esperadas': '#946800' }}
+        itens={[...barras(e.visitas).map(x => ({ ...x, serie: 'Visitas domiciliares' })),
+          ...barras(e.visitasEsperadas, x => ['ACS pagos   ' + n(num(x.acs_pagos))]).map(x => ({ ...x, serie: 'Visitas domiciliares esperadas' }))]} {...sel('competenciaSel')}/>
       <G titulo="Atendimentos odontológicos por mês" forma="coluna" classe="bi-g-medio" itens={barras(e.odontologicos)} legenda={false} {...sel('competenciaSel')}/>
       <div className="bi-full bi-grids bi-prop-3-1">
         <G titulo="Qualidade dos dados enviados ao SISAB" subtitulo="Participação de cada situação de validação nos registros enviados." forma="coluna" empilhado="100" classe="bi-g-medio" cor={cores} itens={serie(e.sisab)} {...sel('competenciaSel')}/>
@@ -237,7 +239,7 @@ export const PAGINAS_APS = {
   'visao-geral': ['Visão geral', VisaoGeralAPS, 'visao', [X.cobertura, X.situacao, X.frag], 'Relatório APS, SIAPS, CNES, SIA/SIH, SISMAC e FNS'],
   'cobertura-e-equipes': ['Cobertura e equipes', CoberturaEquipesAPS, 'cobertura', [X.cobertura], 'Relatório APS (cobertura, credenciamento e pagamento), CNES e indicadores do estudo'],
   'rede-e-profissionais': ['Rede e profissionais', RedeAPS, 'rede', [['unidades', 'Estabelecimento'], ['tipoUnidade', 'Tipo de unidade'], X.cbo, X.estab], 'CNES (estabelecimentos, equipes e vínculos)'],
-  'producao-da-aps': ['Produção da APS', ProducaoAPS, 'producao', [['tipoEquipe', 'Tipo de equipe'], ['catInd', 'Atendimentos individuais realizados por', 'unico'], ['catOdo', 'Atendimentos odontológicos realizados por', 'unico'], X.mes], 'SIAPS (produção) e SISAB (validação)'],
+  'producao-da-aps': ['Produção da APS', ProducaoAPS, 'producao', [['tipoEquipe', 'Tipo de equipe'], ['catInd', 'Atendimentos individuais realizados por', 'unico'], ['catOdo', 'Atendimentos odontológicos realizados por', 'unico'], X.mes], 'SIAPS (produção), SISAB (validação) e Relatório APS (ACS pagos)'],
   'produtividade': ['Produtividade', ProdutividadeAPS, 'produtividade', [['tipoEquipeProd', 'Tipo de equipe'], ['categoriaProd', 'Categoria profissional', 'obrigatorio']], 'SIAPS e CNES (vínculos de 40 h)'],
   // CNES: a mesma tela e os mesmos dados do estudo MAC do município (sétimo item = estudo de onde vêm os dados).
   'cnes': ['CNES', CNESMAC, 'cnes', [...BASE, ['especialidadeSel', 'Especialidade', 'cruzado']], 'CNES (DATASUS)', null, 'mac'],

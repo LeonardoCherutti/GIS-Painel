@@ -21,6 +21,8 @@ export const OPCIONAIS_APS = {
 // Regra de produtividade (metodologia do estudo, não dado do município):
 // atendimentos esperados no mês = (22 dias úteis × 8 h × 4 atendimentos/h) × (carga horária semanal por CBO e CNES ÷ 40), isto é, × vinculos_40h.
 // horasSemanaVinculo: carga horária semanal de um vínculo integral (a coluna vinculos_40h do CNES já vem dividida por ela).
+// Visitas domiciliares esperadas no mês = ACS pagos na parcela (Relatório APS, componente 'ACS (direto)') × 700 visitas por ACS.
+export const VISITAS_POR_ACS = 700;
 export const REGRA_PRODUTIVIDADE = { diasUteis: 22, horasDia: 8, atendimentosHora: 4, horasSemanaVinculo: 40 };
 
 export const inicialAPS = { unidades: [], tipoUnidade: [], financiamento: [], tipoEquipe: [], catInd: [], catOdo: [], tipoEquipeProd: [], categoriaProd: [],
@@ -101,7 +103,8 @@ export const consultasAPS = {
       FROM fato_aps_credenciamento GROUP BY 1, 2 ORDER BY 1, 2`),
     repasseUltima: consulta(`SELECT COALESCE(plano_orcamentario, '(Em branco)') AS nome, SUM(repasse_efetivo) AS valor FROM fato_aps_plano WHERE ultima_parcela
       GROUP BY 1 HAVING SUM(repasse_efetivo) IS NOT NULL ORDER BY 2 DESC, 1`),
-    repasseParcela: consulta(`SELECT parcela_rotulo AS nome, SUM(repasse_efetivo) + SUM(implantacao) AS valor FROM fato_aps_plano GROUP BY parcela, parcela_rotulo ORDER BY parcela`)
+    repasseParcela: consulta(`SELECT parcela_rotulo AS nome, SUM(repasse_efetivo) + SUM(implantacao) AS valor FROM fato_aps_plano GROUP BY parcela, parcela_rotulo ORDER BY parcela`),
+    repasseParcelaPlano: consulta(`SELECT parcela_rotulo AS nome, COALESCE(plano_orcamentario, '(Em branco)') AS plano, SUM(repasse_efetivo) + SUM(implantacao) AS valor FROM fato_aps_plano GROUP BY parcela, parcela_rotulo, 2 HAVING SUM(repasse_efetivo) + SUM(implantacao) <> 0 ORDER BY parcela, 3 DESC`)
   }),
   rede: f0 => {
     // Filtros cruzados: ocupação (CBO) e estabelecimento clicados nos rankings.
@@ -156,6 +159,8 @@ export const consultasAPS = {
       individuais: consulta(`SELECT c.competencia AS id, c.rotulo AS nome, p.categoria AS serie, SUM(p.valor) AS valor FROM fato_aps_producao p
         JOIN dim_competencia_APS c ON c.competencia = p.competencia${serieCat.sql} GROUP BY c.competencia, c.rotulo, c.ordem, p.categoria
         HAVING SUM(p.valor) > 0 ORDER BY c.ordem, p.categoria`, serieCat.valores),
+      visitasEsperadas: consulta(`SELECT c.competencia AS id, c.rotulo AS nome, SUM(q.pago) AS acs_pagos, SUM(q.pago) * ${VISITAS_POR_ACS} AS valor FROM dim_competencia_APS c
+        JOIN fato_aps_equipe_pagamento q ON q.parcela = c.competencia WHERE q.componente = 'ACS (direto)' AND q.pago IS NOT NULL GROUP BY c.competencia, c.rotulo, c.ordem ORDER BY c.ordem`),
       visitas: porMes(L.vis, []), odontologicos: porMes(L.odo, [['p.categoria', f.catOdo]]),
       sisab: consulta(`SELECT c.competencia AS id, c.rotulo AS nome, COALESCE(s.validacao_grupo, '(Em branco)') AS serie, SUM(s.total) AS valor FROM fato_sisab_validacao s
         JOIN dim_competencia_APS c ON c.competencia = s.competencia JOIN dim_estabelecimento e ON e.cnes = s.cnes${sisab.sql}
