@@ -46,8 +46,8 @@ export const um = e => e?.[0] || {};
 export const dividir = (a, b) => a == null || b == null || Number(b) === 0 ? null : Number(a) / Number(b);
 
 // Gráfico de série (colunas, barras, linhas) com as opções mais usadas dos estudos.
-export const G = ({ titulo, subtitulo, itens, forma = 'coluna', unidade = '', classe = 'bi-g-medio', empilhado, rotulos, eixo2, unidade2, cor, legenda, mensagemVazia, selecionar, selecionados, controle, info, serie: extra }) =>
-  <Grafico titulos={[titulo]} subtitulo={subtitulo} info={info} tipo="serie" serie={{ forma, empilhado, rotulos, eixo2, unidade2, cor, legenda, ...extra }} unidadeFixa={unidade} alternavel={false}
+export const G = ({ titulo, subtitulo, itens, forma = 'coluna', unidade = '', classe = 'bi-g-medio', empilhado, rotulos, eixo2, unidade2, cor, legenda, mensagemVazia, selecionar, selecionados, controle, info, rotulosNaVariacao, serie: extra }) =>
+  <Grafico titulos={[titulo]} subtitulo={subtitulo} info={info} tipo="serie" serie={{ forma, empilhado, rotulos, eixo2, unidade2, cor, legenda, rotulosNaVariacao, ...extra }} unidadeFixa={unidade} alternavel={false}
     classe={classe} itens={itens} mensagemVazia={mensagemVazia} selecionar={selecionar} selecionados={selecionados} controle={controle}/>;
 
 // Filtro cruzado: o clique no gráfico filtra a página pela chave (Ctrl/Cmd+clique soma itens); o gráfico de origem destaca a seleção.

@@ -277,9 +277,17 @@ function dadosDaMedida(linhas, medida, tipo, limite) {
   return corte == null ? ranking : ranking.filter(item => item.valor >= corte);
 }
 
+// Texto branco ou escuro, o que contrastar melhor com o fundo do rótulo (cores em #rrggbb; outras ficam com texto branco).
+const textoSobre = cor => {
+  const m = /^#([0-9a-f]{6})$/i.exec(String(cor));
+  if (!m) return '#fff';
+  const [r, g, b] = [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16));
+  return (.299 * r + .587 * g + .114 * b) / 255 > .62 ? '#14212b' : '#fff';
+};
+
 // Gráfico genérico de séries (colunas, linhas ou barras; agrupado, empilhado ou 100%). Itens: { nome (categoria), serie, valor }.
 function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
-  const { forma = 'coluna', empilhado = false, eixo2 = [], unidade2 = '', rotulos = true, cor = {}, legenda = true, area = false, espelhado = false, linhaZero = false, segmentos = false, compactarAusentes = false, linhas: nomesLinha = [] } = cfg; // linhas: séries desenhadas como linha no mesmo eixo das colunas
+  const { forma = 'coluna', empilhado = false, eixo2 = [], unidade2 = '', rotulos = true, cor = {}, legenda = true, area = false, espelhado = false, linhaZero = false, segmentos = false, compactarAusentes = false, rotulosNaVariacao = false, linhas: nomesLinha = [] } = cfg; // linhas: séries desenhadas como linha no mesmo eixo das colunas
   const destaque = new Set((cfg.destaque || []).map(String));
   const texto = cores.texto, SEP = '\u0000';
   const cats = [...new Set(itens.map(x => x.nome))];
@@ -356,9 +364,12 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
       markLine: linha && linhaZero ? { silent: true, symbol: 'none', label: { show: false }, lineStyle: { type: 'dashed', width: 1.2, color: cores.texto, opacity: .55 }, data: [{ yAxis: 0 }] } : undefined,
       areaStyle: linha && areaUnica ? (linhaZero ? areaGradienteZero(cd, cores.alerta, cats.map(c => valor.get(c + SEP + nome))) : areaGradiente(cd)) : linha && areaMultipla ? areaGradiente(cd, .4, .24) : undefined,
       label: { show: linha ? rotulos : comRotulo, position: dentro && !linha ? 'inside' : horizontal ? (espelhado ? 'left' : 'right') : 'top', distance: 5, color: dentro && !linha ? '#fff' : texto, fontSize: fonteRotulo, fontWeight: 600,
+        // rotulosNaVariacao: o rótulo leva o fundo da cor da linha da série.
+        ...(linha && rotulosNaVariacao ? { color: textoSobre(cd), backgroundColor: cd, borderRadius: 4, padding: [2, 5], distance: 7 } : {}),
         formatter: p => segmentos && !p.value ? '' : rotulo(p.data?.real ?? p.value, nome) },
-      labelLayout: { hideOverlap: true },
-      data: cats.map(c => {
+      // Com rotulosNaVariacao os rótulos de todas as séries se afastam na vertical em vez de sumir quando se encostam.
+      labelLayout: linha && rotulosNaVariacao ? { moveOverlap: 'shiftY' } : { hideOverlap: true },
+      data: cats.map((c, indice) => {
         const v = valor.get(c + SEP + nome);
         if (v == null) return { name: c, value: null };
         // Seleção do filtro cruzado: o item escolhido fica em evidência e os demais esmaecem.
@@ -368,6 +379,11 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
           ...(destaque.size ? { itemStyle: realce, symbolSize: linha && !apagado ? 12 : undefined } : {}),
           // Taxas de evolução: o rótulo de valores negativos vai abaixo do ponto, longe da linha do zero.
           ...(linha && linhaZero && !horizontal && Number(v) < 0 ? { label: { position: 'bottom' } } : {}) };
+        // rotulosNaVariacao: o primeiro mês sempre mostra o valor; os seguintes só quando o valor mostrado muda em relação ao mês anterior.
+        if (linha && rotulosNaVariacao && indice > 0) {
+          const anterior = valor.get(cats[indice - 1] + SEP + nome);
+          if (anterior != null && rotulo(anterior, nome) === rotulo(v, nome)) ponto.label = { ...(ponto.label || {}), show: false };
+        }
         if (!empilhado || linha || topo.get(c) !== nome) return ponto;
         return { ...ponto, itemStyle: { ...realce, borderRadius: raio }, label: somaNoTopo && rotulos ? { show: true, position: horizontal ? (espelhado ? 'left' : 'right') : 'top', distance: 5, color: texto, fontSize: fonteRotulo, fontWeight: 600,
           formatter: () => breve(total(c), unidade) } : undefined };

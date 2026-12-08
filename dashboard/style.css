@@ -727,3 +727,4 @@ body.bi-aberto #rodape{display:none}
 .bi-card-sub{display:block;margin-top:.1rem;font-size:.78rem;font-weight:600;color:var(--c-texto-suave,#5b6770)}
 .bi-cards .bi-box small.bi-card-sub{order:1}
 .bi-cards .bi-box:has(>.bi-card-sub) span{order:2}
+.bi-variacao.bi-nota-grande{font-size:.6em;font-weight:500;color:var(--ink-2)}
