@@ -188,7 +188,7 @@ function ResumoVisitas({ visitas, pessoas, esperadas }) {
   const acs = new Map((esperadas || []).map(x => [x.nome, num(x.acs_pagos)]));
   const pares = v.filter(x => acs.get(x.nome)), porAcs = pares.length ? pares.reduce((t, x) => t + x.valor / acs.get(x.nome), 0) / pares.length : null;
   const pes = (pessoas || []).reduce((t, x) => t + (num(x.valor) || 0), 0);
-  return <Cartoes classe="bi-cards-auto" itens={[['Pessoas visitadas (soma mensal)', n(pes)], ['Média mensal de visitas', n(Math.round(total / v.length))],
+  return <Cartoes classe="bi-cards-auto" itens={[['Pessoas visitadas (total)', n(pes)], ['Média mensal de visitas', n(Math.round(total / v.length))],
     ['Maior produção · ' + pico.nome, n(pico.valor)], ['Média mensal por ACS pago', porAcs == null ? '—' : n(Math.round(porAcs))]]}/>;
 }
 
@@ -246,16 +246,11 @@ function ProdutividadeAPS({ serie: dadosSerie, filtros, setFiltros, opcoes }) {
 
 export function ProcedimentosAPS({ dados: e, filtros, setFiltros, cruzar }) {
   const c = linhas1(e.cartoes), sel = cruzamento(filtros, cruzar);
-  const registrados = num(c.registrados);
-  const pct = registrados ? 100 * Number(c.com_codigo ?? 0) / registrados : null;
-  const porHabitante = registrados != null && c.populacao ? registrados / Number(c.populacao) : null;
-  const vazio = registrados == null;
+  const vazio = num(c.registrados) == null;
   const hierarquia = e.hierarquia.map(x => ({ ...x, valor: Number(x.valor) }));
   return <>
     <NotaJanela janela={e.janela}/>
     {vazio && <p className="bi-nota">Este município não tem a Ficha de Procedimentos (SIGTAP) no SIAPS: a base de procedimentos da APS está vazia.</p>}
-    <Cartoes classe="bi-cards-auto" itens={[['Procedimentos registrados na APS', n(c.registrados)], ['Procedimentos SIGTAP diferentes', n(c.distintos)], ['% com código SIGTAP', taxa(pct)],
-      ['Procedimentos da APS por habitante', porHabitante == null ? null : fmt(porHabitante, 'dec1')]]}/>
     <div className="bi-grids">
       <div className="bi-full"><Hierarquia titulo="Procedimentos da APS por grupo, subgrupo e procedimento" linhas={hierarquia} {...trilhaNoFiltro(filtros, setFiltros, ['procGrupoSel', 'procSubSel'])} niveis={['grupo', 'subgrupo', 'procedimento']}
         dica={ag => ag.codigo ? ['Código do procedimento   ' + ag.codigo] : undefined} classe="bi-g-topo bi-full"
@@ -302,7 +297,7 @@ export function FragilidadesAPS({ dados: e, filtros, cruzar }) {
     <div className="bi-grids" style={{ marginTop: '1rem' }}>
       <G titulo="Fragilidades por tipo" forma="barra" classe="bi-g-medio" legenda={false} cor={{ '': '#c4452d' }} itens={barras(e.tipos)} {...sel('fragSel')}/>
       <G titulo="Equipes sujeitas à suspensão, por motivo e tempo" forma="barra" empilhado classe="bi-g-medio" itens={serie(e.suspensao)} mensagemVazia="Nenhuma equipe sujeita à suspensão."/>
-      <G titulo="Equipes sem financiamento" subtitulo="Equipes cadastradas no CNES sem repasse" forma="barra" classe="bi-g-medio" itens={barras(e.semFinanciamento)} legenda={false}/>
+      <G titulo="Equipes sem financiamento" subtitulo="Equipes cadastradas no CNES sem repasse" forma="barra" classe="bi-g-medio" cor={{ '': '#c4452d' }} itens={barras(e.semFinanciamento)} legenda={false}/>
       <G titulo="Estabelecimentos com mais fragilidades (10 maiores)" forma="barra" classe="bi-g-medio" legenda={false} cor={{ '': '#c4452d' }} itens={barras(e.estabelecimentos, x => ['CNES   ' + x.codigo])} {...sel('estabSel')}/>
     </div>
   </>;
