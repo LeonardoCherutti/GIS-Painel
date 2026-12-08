@@ -82,11 +82,11 @@ const faixaEtaria = (linhas, de, ate = 999) => (linhas || []).filter(x => num(x.
 // Pirâmide etária: homens à esquerda e mulheres à direita, da faixa mais velha (topo) para a mais jovem.
 function Piramide({ linhas }) {
   if (!linhas?.length) return <div className="bi-full"><p className="bi-nota">Estrutura etária indisponível nesta versão dos dados: trate e envie o município de novo para incluí-la.</p></div>;
-  const total = faixaEtaria(linhas, 0);
+  const subtitulo = 'População por faixa etária (IBGE). Total na pirâmide: ' + n(faixaEtaria(linhas, 0)) + ' pessoas.';
   const lado = sexo => linhas.filter(x => x.serie === sexo).sort((a, b) => num(b.ordem) - num(a.ordem)).map(x => ({ nome: x.nome, valor: num(x.valor) }));
   return <div className="bi-full bi-grids">
-    <G titulo="Estrutura etária · Homens" subtitulo="População por faixa etária (IBGE)." forma="barra" unidade="numero" classe="bi-g-alto" itens={lado('Homens')} legenda={false} cor={{ '': '#2f6fa8' }} espelhado/>
-    <G titulo="Estrutura etária · Mulheres" subtitulo={'Total na pirâmide: ' + n(total) + ' pessoas.'} forma="barra" unidade="numero" classe="bi-g-alto" itens={lado('Mulheres')} legenda={false} cor={{ '': '#c4577a' }}/>
+    <G titulo="Estrutura etária · Homens" subtitulo={subtitulo} forma="barra" unidade="numero" classe="bi-g-alto" itens={lado('Homens')} legenda={false} cor={{ '': '#2f6fa8' }} espelhado/>
+    <G titulo="Estrutura etária · Mulheres" subtitulo={subtitulo} forma="barra" unidade="numero" classe="bi-g-alto" itens={lado('Mulheres')} legenda={false} cor={{ '': '#c4577a' }}/>
   </div>;
 }
 
@@ -332,7 +332,7 @@ const X = {
 };
 // Páginas do estudo: rota → [título, componente, consulta, campos do painel de filtros, fonte].
 export const PAGINAS_APS = {
-  'visao-geral': ['Visão geral', VisaoGeralAPS, 'visao', [X.cobertura, X.situacao, X.frag], 'Relatório APS, SIAPS, CNES, e FNS'],
+  'visao-geral': ['Visão geral', VisaoGeralAPS, 'visao', [X.cobertura, X.situacao, X.frag], 'Relatório APS, SIAPS, CNES, FNS e IBGE (população)'],
   'cobertura-e-equipes': ['Cobertura e equipes', CoberturaEquipesAPS, 'cobertura', [X.cobertura], 'Relatório APS (cobertura, credenciamento e pagamento), CNES e indicadores do estudo'],
   'rede-e-profissionais': ['Rede e profissionais', RedeAPS, 'rede', [['unidades', 'Estabelecimento'], ['tipoUnidade', 'Tipo de unidade'], ['natureza', 'Natureza jurídica'], X.cbo, X.estab], 'CNES (estabelecimentos, equipes e vínculos)'],
   'producao-da-aps': ['Produção da APS', ProducaoAPS, 'producao', [['tipoEquipe', 'Tipo de equipe'], ['catInd', 'Atendimentos individuais realizados por', 'unico'], ['catOdo', 'Atendimentos odontológicos realizados por', 'unico'], X.mes], 'SIAPS (produção), SISAB (validação) e Relatório APS (ACS pagos)'],
