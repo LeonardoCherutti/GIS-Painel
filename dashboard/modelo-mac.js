@@ -118,6 +118,10 @@ function sp(f0, { ano = f0.ano, comSih = true, sem: tirar = [] } = {}) {
   }
   return q;
 }
+// Atendimento ambulatorial = uma linha do arquivo PA do SIA. Os grupos de promoção e prevenção (01), finalidade diagnóstica (02) e ações
+// complementares (08) não são registros de atendimento e ficam fora da contagem (a quantidade de procedimentos deles segue em "procedimentos realizados").
+const GRUPOS_SEM_ATENDIMENTO = ['01', '02', '08'];
+const SO_ATENDIMENTOS = ` AND a.CódGrupoProc NOT IN (${GRUPOS_SEM_ATENDIMENTO.map(g => `'${g}'`).join(', ')})`;
 // ✓ SIA com os segmentadores relacionados (MVM não é filtrado pelo Calendario).
 function sia(f0, { alias = 'a', ano = f0.ano, sem: tirar = [] } = {}) {
   const f = sem(f0, tirar), q = new Q();
@@ -194,7 +198,7 @@ export const consultasMAC = {
         (SELECT SUM(s.VAL_TOT) FROM sih s${s.sql}) AS fat_sih, (SELECT COUNT(DISTINCT s.N_AIH) FROM sih s${s.sql}) AS aih,
         (SELECT SUM(x.Quantidade) FROM sia_sih x${x.sql}) AS producao, (SELECT SUM(x.Valor) FROM sia_sih x${x.sql}) AS valor,
         (SELECT SUM(s.VAL_SP) FROM sih s${s.sql}) AS profissional, (SELECT SUM(s.VAL_SH) FROM sih s${s.sql}) AS val_sh,
-        (SELECT SUM(a.QTDAPR) FROM sia a${a.sql}) AS atendimentos, (SELECT SUM(a.VALAPR) FROM sia a${a.sql}) AS fat_sia,
+        (SELECT COUNT(*) FROM sia a${a.sql || ' WHERE true'}${SO_ATENDIMENTOS}) AS atendimentos, (SELECT SUM(a.VALAPR) FROM sia a${a.sql}) AS fat_sia,
         (SELECT ${secundarios} FROM sih_sp p${p.sql}) AS secundarios`,
       [...s.v, ...s.v, ...x.v, ...x.v, ...s.v, ...s.v, ...a.v, ...a.v, ...p.v])
     };
@@ -217,12 +221,11 @@ export const consultasMAC = {
     // Cada gráfico ignora o próprio filtro cruzado (continua mostrando todas as categorias, com a escolhida em evidência).
     const A = (...tirar) => sia(f, { sem: tirar });
     const a = A(), aTempo = A('periodoSel'), aSexo = A('sexoSel'), aOrigem = A('municipioSel', 'ufSel'), aCbo = A('cboSel'), aProc = A('siaProcSel', 'siaGrupoSel', 'siaSubSel'), aEstab = A('estabSel', 'tipoSel');
-    const filtroCartao = ` AND a.CódGrupoProc NOT IN ('07', '08') AND a.CódSubGrupProc NOT IN ('0102') AND a.PROC_ID < '0202000000'`;
     const chave = mesChave('a.MVM', f.gran);
     const por = (campo, juncao, q) => `SELECT ${campo} AS nome, SUM(a.QTDAPR) AS qtd, SUM(a.VALAPR) AS valor FROM sia a${juncao}${q.sql} GROUP BY ${campo}`;
     const cbo = ["COALESCE(c.Desc_CBO, '(Em branco)')", ' LEFT JOIN legenda_cbo c ON c.CBOCOD = a.CBOCOD', aCbo];
     return {
-      cartoes: consulta(`SELECT (SELECT COUNT(a.QTDAPR) FROM sia a${a.sql || ' WHERE true'}${filtroCartao}) AS atendimentos,
+      cartoes: consulta(`SELECT (SELECT COUNT(*) FROM sia a${a.sql || ' WHERE true'}${SO_ATENDIMENTOS}) AS atendimentos,
         (SELECT SUM(a.QTDAPR) FROM sia a${a.sql}) AS procedimentos, (SELECT SUM(a.VALAPR) FROM sia a${a.sql}) AS valor`, [...a.v, ...a.v, ...a.v]),
       faturamento: consulta(`SELECT ${chave} AS mes, SUM(a.VALAPR) AS aprovado,
         CASE WHEN SUM(a.VALPRO) - SUM(a.VALAPR) > 0 THEN SUM(a.VALPRO) - SUM(a.VALAPR) END AS rejeitado, SUM(a.VALPRO) AS apresentado

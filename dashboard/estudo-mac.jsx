@@ -131,7 +131,7 @@ export function FaturamentoMAC({ dados: e, filtros, cruzar, opcoes }) {
       ['Produção total', n(c.producao), 'Quantidade total de procedimentos realizados nos atendimentos ambulatoriais e internações'],
       ['Valor total', moeda(c.valor), 'Valor total da produção ambulatorial e hospitalar no período selecionado']]}/>
     <CaixaFaturamento {...caixa} titulo="Faturamento ambulatorial" classe="ambulatorial" valores={[
-      ['Atendimentos', n(c.atendimentos), 'Quantidade total de atendimentos ambulatoriais no período selecionado'],
+      ['Atendimentos', n(c.atendimentos), 'Registros do SIA (uma linha do arquivo PA = um atendimento), sem os grupos de promoção e prevenção, finalidade diagnóstica e ações complementares'],
       ['Faturamento SIA', moeda(c.fat_sia), 'Faturamento ambulatorial total no período selecionado']]}/>
     <CaixaFaturamento {...caixa} titulo="Faturamento hospitalar" classe="hospitalar" valores={[
       ['AIHs', n(c.aih), 'Quantidade total de internações hospitalares SUS no período selecionado'],
