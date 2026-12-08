@@ -141,6 +141,11 @@ export const consultasAPS = {
         ON pg.comp = CASE CAST(q.tipo_equipe AS VARCHAR) WHEN '70' THEN 'eSF' WHEN '71' THEN 'eSB' WHEN '72' THEN 'eMulti' WHEN '74' THEN 'eAPP' WHEN '76' THEN 'eAP' END
       WHERE e.no_escopo AND q.ativa GROUP BY 1 ORDER BY 2 DESC, 1`),
     atendimentos: porMesAPS(L.amb), periodo, referencias,
+    // O mesmo total de atendimentos individuais aberto por tipo de equipe (a dica do gráfico mensal).
+    atendimentosTipo: consulta(`SELECT c.rotulo AS nome, p.tipo_equipe AS tipo, SUM(p.valor) AS valor
+      FROM dim_competencia_APS c JOIN fato_aps_producao p ON p.competencia = c.competencia
+      WHERE p.modelo = 'ATENDIMENTO_INDIVIDUAL' AND p.medida = 'QTD_ATENDIMENTOS' AND p.dimensao = 'tipoEquipe'
+      GROUP BY c.rotulo, c.ordem, p.tipo_equipe HAVING SUM(p.valor) > 0 ORDER BY c.ordem, SUM(p.valor) DESC`),
     piramide: consulta(`SELECT sexo AS serie, faixa_etaria AS nome, ordem, populacao AS valor FROM fato_populacao_faixa_etaria ORDER BY ordem, sexo`)
   }),
   cobertura: f => ({

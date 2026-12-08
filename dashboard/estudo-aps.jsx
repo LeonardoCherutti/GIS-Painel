@@ -30,6 +30,12 @@ const dicaRepasse = e => {
     return linhas;
   };
 };
+// Dica mensal com o total aberto por tipo de equipe (ESF, EAP…): "ESF - Equipe de Saúde da Família" vira "ESF".
+const dicaPorTipo = linhas => {
+  const porMes = new Map();
+  for (const y of linhas || []) { if (!porMes.has(y.nome)) porMes.set(y.nome, []); porMes.get(y.nome).push(String(y.tipo).split(' - ')[0].replace(/^Sem tipo.*/, 'Sem tipo de equipe') + '   ' + n(num(y.valor))); }
+  return x => porMes.get(x.nome);
+};
 const barras = (linhas, dica) => linhas.map(x => ({ id: x.id ?? x.nome, nome: x.nome, valor: num(x.valor), dica: dica?.(x) }));
 const codigoDica = x => x.codigo ? ['Código   ' + x.codigo] : undefined;
 const serie = linhas => linhas.map(x => ({ id: x.id ?? x.nome, nome: x.nome, serie: x.serie, valor: num(x.valor) }));
@@ -99,7 +105,7 @@ export function VisaoGeralAPS({ dados: e, filtros, cruzar }) {
       <Cobertura e={e} sel={sel}/>
       <G titulo="Estabelecimentos por tipo de unidade" subtitulo="Estabelecimentos do escopo APS; a dica mostra quantos têm fragilidade." forma="barra" classe="bi-g-medio" itens={barras(e.tipos, x => ['Com fragilidade   ' + n(num(x.com_fragilidade))])} legenda={false}/>
       <G titulo="Equipes ativas no CNES" forma="barra" classe="bi-g-medio" itens={barras(e.equipesTipo, x => ['Credenciadas   ' + (n(num(x.credenciadas)) ?? '—'), 'Homologadas   ' + (n(num(x.homologadas)) ?? '—'), 'Pagas   ' + (n(num(x.pagas)) ?? '—')])} legenda={false}/>
-      <div className="bi-full"><G titulo="Atendimentos individuais na Atenção Primária" forma="linha" classe="bi-g-medio" itens={barras(e.atendimentos)} legenda={false}/></div>
+      <div className="bi-full"><G titulo="Atendimentos individuais na Atenção Primária" forma="linha" classe="bi-g-medio" itens={barras(e.atendimentos, dicaPorTipo(e.atendimentosTipo))} legenda={false}/></div>
       <Piramide linhas={e.piramide}/>
     </div>
     <p className="bi-periodo">Período dos dados: {p.aps_ini} a {p.aps_fim}</p>
