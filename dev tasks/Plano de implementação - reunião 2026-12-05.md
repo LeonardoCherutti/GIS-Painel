@@ -360,3 +360,28 @@ Feito, com os dados atuais de Natal: 2.4 (emendas, SAMU e vigilância, na aba Co
 Obsoletos com a saída do MAC: 2.1 (a aba de produção ambulatorial saiu; Procedimentos SIGTAP lê só `fato_aps_sigtap`), 2.2, 2.3, 2.7 e 2.8.
 
 Ainda dependem de fonte externa: perda projetada e o "valor na faixa acima" do modal (tabela de valores por classificação da portaria), Vigilância em Saúde e Assistência Farmacêutica (endpoints do SIAPS) e a competência CNES nas visitas esperadas (3.5, decisão aberta).
+
+---
+
+## Comparação com os PDFs de referência (07/12/2026, noite)
+
+Fonte: `dev tasks/Ref para analise/Painel APS/` (Águas Lindas de Goiás: apresentação de 73 slides e os PDFs por tela).
+
+**Aplicado com os dados que já temos**
+- Panorama: pirâmide etária e faixas (0–4, 20–59, 60+, 80+) com `fato_populacao_faixa_etaria`, que passou a ser enviada ao R2; gráfico "Estabelecimentos por tipo de unidade" no lugar da barra única de situação.
+- Cobertura: dica da evolução com agentes/equipes, pessoas cobertas e população.
+- Financiamento: cartões do repasse (total, média, maior, menor e última parcela com variação).
+- Produção: cartões de visitas (pessoas visitadas, média, pico, média por ACS pago), atendimentos individuais e odontológicos por mês e tipo de equipe, atividades coletivas por mês e tipo de equipe.
+
+**Pendências novas (não estavam no plano)**
+| Análise do PDF | O que falta |
+|---|---|
+| Cobertura município × região × estado × Brasil | Benchmarks do e-Gestor APS (hoje só o município) |
+| Contexto social: PIB, IDHM, IVS, densidade, escolarização; dependência exclusiva do SUS; Bolsa Família, PCD/BPC | IBGE Cidades (Censo 2022, área), Atlas/IVS, ANS e CadÚnico: coletores novos |
+| Gestão financeira: ASPS %, despesa total, composição corrente × capital, subfunções 2025 × 2026, gasto por habitante | SIOPS/RREO (o plano só cobria subfunções, em D7) |
+| Emendas indicadas por tipo (individual, comissão, bancada) | Painel de emendas do CONASEMS; o FNS traz só o que foi transferido |
+| Capacidade instalada: estabelecimentos, leitos e profissionais SUS × cadastrados | Estabelecimentos fora do escopo APS e leitos (o pipeline do APS deixou de trazer ambos) |
+| Vigilância: mortalidade, óbitos infantis, ICSAP, cobertura vacinal | SIM, SINASC, SI-PNI e SIH (ICSAP); o plano só cobria arboviroses |
+| Pessoas atendidas e procedimentos por tipo de equipe; atividades por estratégia | O SIAPS público só traz pessoas e procedimentos por categoria profissional |
+| Perda projetada (CVAT e Qualidade) | Os PDFs trazem R$ por classificação da eSF (8.000, 6.000, 4.000, 2.000) e da eAP 30h (4.000, 3.000, 1.000); falta confirmar na portaria e completar eAP 20h, Suficiente da eAP, eSB e eMulti |
+| Leitura executiva automática (destaques e alertas) | Regras de texto definidas pela Andrea; precisa dos benchmarks acima para comparar |

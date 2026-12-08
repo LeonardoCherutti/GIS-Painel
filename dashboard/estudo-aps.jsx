@@ -55,12 +55,46 @@ export function InicioAPS({ dados: e, estudo, paginas }) {
   </section>;
 }
 
+// Evolução da cobertura: a dica de cada mês traz, para cada tipo, os agentes ou equipes e as pessoas cobertas (a dica é por categoria do eixo, não por série).
+function coberturaItens(linhas) {
+  const porMes = new Map();
+  linhas.forEach(x => porMes.set(x.nome, [...(porMes.get(x.nome) || []), x]));
+  return linhas.map(x => {
+    const mes = porMes.get(x.nome);
+    const dica = mes.map(y => y.serie + ': ' + [num(y.equipes) == null ? null : n(num(y.equipes)) + (/Agentes/.test(y.serie) ? ' agentes' : ' equipes'), n(num(y.pessoas_cobertas)) + ' pessoas cobertas'].filter(Boolean).join(' · '));
+    dica.push('População   ' + n(num(mes[0].populacao)));
+    return { ...serie([x])[0], dica };
+  });
+}
+
 // Cobertura: o gráfico do último mês ocupa 1/4 da linha e a evolução 3/4.
 function Cobertura({ e, sel }) {
   const ref = linhas1(e.referencias);
   return <div className="bi-full bi-grids bi-prop-1-3">
     <G titulo="Percentual de cobertura" forma="coluna" unidade="taxa" classe="bi-g-medio" itens={barras(e.cobertura)} {...sel('coberturaSel')}/>
-    <G titulo="Evolução do percentual de cobertura" forma="linha" unidade="taxa" classe="bi-g-medio" itens={serie(e.coberturaMes)}/>
+    <G titulo="Evolução do percentual de cobertura" forma="linha" unidade="taxa" classe="bi-g-medio" itens={coberturaItens(e.coberturaMes)}/>
+  </div>;
+}
+
+// Faixas etárias da pirâmide: soma entre duas faixas de `ordem` (idade inicial) e total geral.
+const faixaEtaria = (linhas, de, ate = 999) => (linhas || []).filter(x => num(x.ordem) >= de && num(x.ordem) <= ate).reduce((t, x) => t + num(x.valor), 0);
+
+// Cartões etários (ficam no topo da tela, com os demais cartões).
+function CartoesEtarios({ linhas }) {
+  if (!linhas?.length) return null;
+  const total = faixaEtaria(linhas, 0), cartao = (rotulo, v) => [rotulo, n(v) + (total ? ' · ' + taxa(100 * v / total) : '')];
+  return <Cartoes classe="bi-cards-auto" itens={[cartao('Crianças de 0 a 4 anos', faixaEtaria(linhas, 0, 0)), cartao('Pessoas de 20 a 59 anos', faixaEtaria(linhas, 20, 55)),
+    cartao('Idosos de 60 anos ou mais', faixaEtaria(linhas, 60)), cartao('Idosos de 80 anos ou mais', faixaEtaria(linhas, 80))]}/>;
+}
+
+// Pirâmide etária: homens à esquerda e mulheres à direita, da faixa mais velha (topo) para a mais jovem.
+function Piramide({ linhas }) {
+  if (!linhas?.length) return <div className="bi-full"><p className="bi-nota">Estrutura etária indisponível nesta versão dos dados: trate e envie o município de novo para incluí-la.</p></div>;
+  const total = faixaEtaria(linhas, 0);
+  const lado = sexo => linhas.filter(x => x.serie === sexo).sort((a, b) => num(b.ordem) - num(a.ordem)).map(x => ({ nome: x.nome, valor: num(x.valor) }));
+  return <div className="bi-full bi-grids">
+    <G titulo="Estrutura etária · Homens" subtitulo="População por faixa etária (IBGE)." forma="barra" unidade="numero" classe="bi-g-alto" itens={lado('Homens')} legenda={false} cor={{ '': '#2f6fa8' }} espelhado/>
+    <G titulo="Estrutura etária · Mulheres" subtitulo={'Total na pirâmide: ' + n(total) + ' pessoas.'} forma="barra" unidade="numero" classe="bi-g-alto" itens={lado('Mulheres')} legenda={false} cor={{ '': '#c4577a' }}/>
   </div>;
 }
 
@@ -68,14 +102,28 @@ export function VisaoGeralAPS({ dados: e, filtros, cruzar }) {
   const c = linhas1(e.cartoes), p = linhas1(e.periodo), sel = cruzamento(filtros, cruzar);
   return <>
     <Cartoes classe="bi-cards-auto" itens={[['População', n(c.populacao)], ['Estabelecimentos APS sob gestão municipal', n(c.estabelecimentos)], ['Profissionais SUS', n(c.profissionais_sus)]]}/>
+    <CartoesEtarios linhas={e.piramide}/>
     <div className="bi-grids">
       <Cobertura e={e} sel={sel}/>
-      <G titulo="Estabelecimentos de saúde do município" forma="barra" classe="bi-g-medio" itens={barras(e.situacao)} legenda={false} {...sel('situacaoSel')}/>
-      <G titulo="Fragilidades encontradas" forma="barra" classe="bi-g-medio" itens={barras(e.fragilidades)} legenda={false} {...sel('fragSel')}/>
+      <G titulo="Estabelecimentos por tipo de unidade" subtitulo="Estabelecimentos do escopo APS; a dica mostra quantos têm fragilidade." forma="barra" classe="bi-g-medio" itens={barras(e.tipos, x => ['Com fragilidade   ' + n(num(x.com_fragilidade))])} legenda={false}/>
+      <G titulo="Equipes ativas no CNES" forma="barra" classe="bi-g-medio" itens={barras(e.equipesTipo, x => ['Credenciadas   ' + (n(num(x.credenciadas)) ?? '—'), 'Homologadas   ' + (n(num(x.homologadas)) ?? '—'), 'Pagas   ' + (n(num(x.pagas)) ?? '—')])} legenda={false}/>
       <div className="bi-full"><G titulo="Atendimentos individuais na Atenção Primária" forma="linha" classe="bi-g-medio" itens={barras(e.atendimentos)} legenda={false}/></div>
+      <Piramide linhas={e.piramide}/>
     </div>
     <p className="bi-periodo">Período dos dados: {p.aps_ini} a {p.aps_fim}</p>
   </>;
+}
+
+// Resumo da série de repasses: total, média, maiores e menores parcelas e variação da última contra a anterior.
+function ResumoRepasse({ linhas }) {
+  const v = (linhas || []).map(x => ({ nome: x.nome, valor: num(x.valor) })).filter(x => x.valor != null && !Number.isNaN(x.valor));
+  if (!v.length) return null;
+  const total = v.reduce((t, x) => t + x.valor, 0), maior = v.reduce((a, x) => x.valor > a.valor ? x : a), menor = v.reduce((a, x) => x.valor < a.valor ? x : a);
+  const ult = v[v.length - 1], ant = v[v.length - 2], dif = ant && ant.valor ? 100 * (ult.valor - ant.valor) / ant.valor : null;
+  const cartoes = <Cartoes classe="bi-cards-auto" itens={[['Repasse total no período', moeda(total)], ['Média mensal', moeda(total / v.length)],
+    ['Maior parcela · ' + maior.nome, moeda(maior.valor)], ['Menor parcela · ' + menor.nome, moeda(menor.valor)],
+    ['Última parcela · ' + ult.nome, moeda(ult.valor) + (dif == null ? '' : ' (' + (dif >= 0 ? '+' : '') + dif.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%)')]]}/>;
+  return cartoes;
 }
 
 export function CoberturaEquipesAPS({ dados: e, filtros, cruzar }) {
@@ -86,6 +134,7 @@ export function CoberturaEquipesAPS({ dados: e, filtros, cruzar }) {
     .filter(([, v]) => v != null)
     .map(([s, v]) => ({ nome: x.equipe, serie: s, valor: num(v) })));
   return <>
+    <ResumoRepasse linhas={e.repasseParcela}/>
     <div className="bi-grids">
       <Cobertura e={e} sel={sel}/>
       <div className="bi-full bi-coluna-acoplada">
@@ -131,17 +180,35 @@ export function CadastroCNESAPS({ dados: e }) {
   </div>;
 }
 
+// Visitas domiciliares: total, pessoas visitadas, média e pico mensal e média por ACS pago (visitas ÷ ACS pagos nos meses em que há os dois).
+function ResumoVisitas({ visitas, pessoas, esperadas }) {
+  const v = (visitas || []).map(x => ({ nome: x.nome, valor: num(x.valor) })).filter(x => x.valor);
+  if (!v.length) return null;
+  const total = v.reduce((t, x) => t + x.valor, 0), pico = v.reduce((a, x) => x.valor > a.valor ? x : a);
+  const acs = new Map((esperadas || []).map(x => [x.nome, num(x.acs_pagos)]));
+  const pares = v.filter(x => acs.get(x.nome)), porAcs = pares.length ? pares.reduce((t, x) => t + x.valor / acs.get(x.nome), 0) / pares.length : null;
+  const pes = (pessoas || []).reduce((t, x) => t + (num(x.valor) || 0), 0);
+  return <Cartoes classe="bi-cards-auto" itens={[['Visitas no período', n(total)], ['Pessoas visitadas (soma mensal)', n(pes)], ['Média mensal de visitas', n(Math.round(total / v.length))],
+    ['Maior produção · ' + pico.nome, n(pico.valor)], ['Média mensal por ACS pago', porAcs == null ? '—' : n(Math.round(porAcs)) + ' (meta ' + VISITAS_POR_ACS + ')']]}/>;
+}
+
 export function ProducaoAPS({ dados: e, filtros, cruzar, setFiltros, opcoes }) {
   const c = linhas1(e.cartoes), t = linhas1(e.sisabTotais), sel = cruzamento(filtros, cruzar);
   const aprov = t.enviados ? 100 * Number(t.aprovados ?? 0) / Number(t.enviados) : null;
   return <>
     <NotaJanela janela={e.janela}/>
     <Cartoes classe="bi-cards-auto" itens={[['Atendimentos individuais', n(c.individuais)], ['Atendimentos odontológicos', n(c.odontologicos)], ['Procedimentos realizados', n(c.procedimentos)], ['Visitas domiciliares', n(c.visitas)]]}/>
+    <ResumoVisitas visitas={e.visitas} pessoas={e.visitasPessoas} esperadas={e.visitasEsperadas}/>
     <div className="bi-grids">
       <ProdutividadeAPS serie={e.produtividade} filtros={filtros} setFiltros={setFiltros} opcoes={opcoes}/>
       <div className="bi-full"><G titulo="Visitas domiciliares por mês" subtitulo={'Esperadas: ACS pagos na parcela × ' + VISITAS_POR_ACS + ' visitas por agente.'} forma="coluna" classe="bi-g-medio" serie={{ linhas: ['Visitas domiciliares esperadas'] }} cor={{ 'Visitas domiciliares esperadas': '#946800' }}
         itens={[...barras(e.visitas).map(x => ({ ...x, serie: 'Visitas domiciliares' })),
           ...barras(e.visitasEsperadas, x => ['ACS pagos   ' + n(num(x.acs_pagos))]).map(x => ({ ...x, serie: 'Visitas domiciliares esperadas' }))]} {...sel('competenciaSel')}/></div>
+      <div className="bi-full bi-grids">
+        {[['Atendimentos individuais por mês e tipo de equipe', 'porTipoIndividuais'], ['Atendimentos odontológicos por mês e tipo de equipe', 'porTipoOdontologicos']].map(([titulo, chave]) =>
+          <G key={chave} titulo={titulo} forma="coluna" empilhado classe="bi-g-medio" itens={serie(e[chave] || [])} {...sel('competenciaSel')}/>)}
+      </div>
+      <div className="bi-full"><G titulo="Atividades coletivas por mês e tipo de equipe" forma="coluna" empilhado classe="bi-g-medio" itens={serie(e.porTipoColetivas || [])} {...sel('competenciaSel')}/></div>
       <div className="bi-full bi-grids bi-prop-3-1">
         <G titulo="Qualidade dos dados enviados ao SISAB" subtitulo="Participação de cada situação de validação nos registros enviados." forma="coluna" empilhado="100" classe="bi-g-medio" cor={cores} itens={serie(e.sisab)} {...sel('competenciaSel')}/>
         <Cartoes classe="bi-cards-auto" itens={[['% de registros aprovados', taxa(aprov)]]}/>

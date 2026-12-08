@@ -29,7 +29,7 @@ fato_populacao fato_sia fato_sih fato_sih_detalhe fato_sih_rejeitada fato_sih_se
 
 
 # APS: arquivos da pasta que o modelo NAO le (auditoria, 07-parquets-por-tela-aps.md, secao 7.1)
-APS_NAO_LIDOS = {"dim_competencia", "fato_cnes_equipe_profissional", "fato_populacao_faixa_etaria", "fato_sih_profissional", "ind_cbo"}
+APS_NAO_LIDOS = {"dim_competencia", "fato_cnes_equipe_profissional", "fato_sih_profissional", "ind_cbo"}
 # APS: tabelas que pastas geradas por versoes antigas do pipeline nao tem (incompativeis com o template atual)
 APS_OBRIGATORIAS = {"dim_competencia_APS", "fato_cnes_servico"}
 

@@ -27,6 +27,8 @@ export const OPCIONAIS_APS = {
   fato_aps_faixa_pagamento: `SELECT NULL::VARCHAR AS parcela, NULL::VARCHAR AS competencia_cnes, NULL::VARCHAR AS tipo_equipe, NULL::BIGINT AS faixa,
     NULL::VARCHAR AS faixa_rotulo, NULL::BIGINT AS equipes, NULL::DOUBLE AS valor_por_equipe, NULL::DOUBLE AS valor_recebido,
     NULL::DOUBLE AS valor_perdido, NULL::BOOLEAN AS ultima_parcela, NULL::VARCHAR AS parcela_rotulo WHERE false`,
+  // População por sexo e faixa etária (IBGE): pirâmide do panorama. Municípios enviados antes de 12/2026 não a têm.
+  fato_populacao_faixa_etaria: `SELECT NULL::VARCHAR AS sexo, NULL::VARCHAR AS faixa_etaria, NULL::BIGINT AS ordem, NULL::BIGINT AS populacao WHERE false`,
   // Classificação que valeu no cálculo de cada parcela (vínculo, qualidade e índice de equidade).
   fato_aps_classificacao_parcela: `SELECT NULL::VARCHAR AS parcela, NULL::VARCHAR AS competencia_cnes, NULL::VARCHAR AS dimensao,
     NULL::VARCHAR AS tipo_equipe, NULL::VARCHAR AS classificacao, NULL::BOOLEAN AS ultima_parcela, NULL::VARCHAR AS parcela_rotulo WHERE false`
@@ -71,7 +73,7 @@ const cobertura = f => {
     consulta(`SELECT nome AS id, nome, MAX(percentual_exibido) AS valor FROM fato_aps_cobertura_oficial
       WHERE competencia = (SELECT MAX(competencia) FROM fato_aps_cobertura_oficial) GROUP BY nome ORDER BY valor DESC NULLS LAST, nome`),
     // Evolução: só os tipos de cobertura clicados no gráfico do último mês.
-    consulta(`SELECT mes AS nome, nome AS serie, MAX(percentual_exibido) AS valor FROM fato_aps_cobertura_oficial${w.sql} GROUP BY mes, nome ORDER BY MIN(ordem), nome`, w.valores)
+    consulta(`SELECT mes AS nome, nome AS serie, MAX(percentual_exibido) AS valor, MAX(capacidade) AS pessoas_cobertas, MAX(equipes_ou_agentes) AS equipes, MAX(populacao) AS populacao FROM fato_aps_cobertura_oficial${w.sql} GROUP BY mes, nome ORDER BY MIN(ordem), nome`, w.valores)
   ];
 };
 const populacao = `(SELECT SUM(populacao) FROM fato_populacao WHERE ano = (SELECT MAX(ano) FROM fato_populacao))`;
@@ -120,12 +122,19 @@ export const consultasAPS = {
     cartoes: consulta(`SELECT ${populacao} AS populacao, (SELECT COUNT(*) FROM dim_estabelecimento WHERE no_escopo) AS estabelecimentos,
       (SELECT COUNT(DISTINCT v.profissional) FROM fato_cnes_vinculo v JOIN dim_estabelecimento e ON e.co_unidade = v.co_unidade WHERE e.no_escopo AND v.vinculo_sus) AS profissionais_sus`),
     cobertura: cobertura(f)[0], coberturaMes: cobertura(f)[1],
-    // Situação × fragilidade: ligadas pelo CNES do estabelecimento.
-    situacao: (w => consulta(`SELECT COALESCE(situacao_escopo, '(Em branco)') AS nome, COUNT(*) AS valor FROM dim_estabelecimento${w.sql} GROUP BY 1 ORDER BY 2 DESC, 1`, w.valores))(
-      onde([], ['cnes IN (SELECT cnes FROM fato_fragilidade_cnes WHERE fragilidade', f.fragSel, ')'])),
-    fragilidades: (w => consulta(`SELECT COALESCE(fragilidade, '(Em branco)') AS nome, COUNT(*) AS valor FROM fato_fragilidade_cnes${w.sql} GROUP BY 1 ORDER BY 2 DESC, 1`, w.valores))(
-      onde([], ["cnes IN (SELECT cnes FROM dim_estabelecimento WHERE COALESCE(situacao_escopo, '(Em branco)')", f.situacaoSel, ')'])),
-    atendimentos: porMesAPS(L.amb), periodo, referencias
+    // Estabelecimentos do escopo por tipo de unidade, com as fragilidades encontradas em cada tipo.
+    tipos: consulta(`SELECT COALESCE(e.tipo_unidade_desc, '(Em branco)') AS nome, COUNT(*) AS valor,
+        COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM fato_fragilidade_cnes f WHERE f.cnes = e.cnes)) AS com_fragilidade
+      FROM dim_estabelecimento e WHERE e.no_escopo GROUP BY 1 ORDER BY 2 DESC, 1`),
+    // Equipes ativas no CNES (estabelecimentos do escopo APS), por tipo de equipe.
+    equipesTipo: consulta(`SELECT COALESCE(q.tipo_equipe_nome, '(Em branco)') AS nome, COUNT(*) AS valor, MAX(pg.credenciadas) AS credenciadas, MAX(pg.homologadas) AS homologadas, MAX(pg.pagas) AS pagas
+      FROM fato_cnes_equipe q JOIN dim_estabelecimento e ON e.co_unidade = q.co_unidade
+      LEFT JOIN (SELECT CASE WHEN componente LIKE 'eSB%' THEN 'eSB' ELSE componente END AS comp, SUM(credenciado) AS credenciadas, SUM(homologado) AS homologadas, SUM(pago) AS pagas
+        FROM fato_aps_equipe_pagamento WHERE ultima_parcela GROUP BY 1) pg
+        ON pg.comp = CASE CAST(q.tipo_equipe AS VARCHAR) WHEN '70' THEN 'eSF' WHEN '71' THEN 'eSB' WHEN '72' THEN 'eMulti' WHEN '74' THEN 'eAPP' WHEN '76' THEN 'eAP' END
+      WHERE e.no_escopo AND q.ativa GROUP BY 1 ORDER BY 2 DESC, 1`),
+    atendimentos: porMesAPS(L.amb), periodo, referencias,
+    piramide: consulta(`SELECT sexo AS serie, faixa_etaria AS nome, ordem, populacao AS valor FROM fato_populacao_faixa_etaria ORDER BY ordem, sexo`)
   }),
   cobertura: f => ({
     referencias, cobertura: cobertura(f)[0], coberturaMes: cobertura(f)[1],
@@ -207,6 +216,11 @@ export const consultasAPS = {
       return consulta(`SELECT c.competencia AS id, c.rotulo AS nome, COALESCE(SUM(p.valor), 0) AS valor FROM dim_competencia_APS c
         LEFT JOIN (SELECT * FROM fato_aps_producao p${w.sql}) p ON p.competencia = c.competencia GROUP BY c.competencia, c.rotulo, c.ordem ORDER BY c.ordem`, w.valores);
     };
+    const porTipo = (modelo, medida) => {
+      const w = onde([`p.modelo = '${modelo}' AND p.medida = '${medida}' AND p.dimensao = 'tipoEquipe'`], ['p.tipo_equipe', wTipo]);
+      return consulta(`SELECT c.competencia AS id, c.rotulo AS nome, SPLIT_PART(p.tipo_equipe, ' - ', 1) AS serie, SUM(p.valor) AS valor FROM dim_competencia_APS c
+        JOIN fato_aps_producao p ON p.competencia = c.competencia${w.sql} GROUP BY c.competencia, c.rotulo, c.ordem, 3 HAVING SUM(p.valor) IS NOT NULL ORDER BY c.ordem, 3`, w.valores);
+    };
     const wProd = onde([], ['v.tipo_equipe', f.tipoEquipeProd], ['v.categoria', f.categoriaProd]);
     return {
       cartoes: consulta(`SELECT COALESCE(${a.sql}, 0) AS individuais, COALESCE(${o.sql}, 0) AS odontologicos, ${pr.sql} AS procedimentos, COALESCE(${vi.sql}, 0) AS visitas`,
@@ -214,6 +228,11 @@ export const consultasAPS = {
       visitasEsperadas: consulta(`SELECT c.competencia AS id, c.rotulo AS nome, SUM(q.pago) AS acs_pagos, SUM(q.pago) * ${VISITAS_POR_ACS} AS valor FROM dim_competencia_APS c
         JOIN fato_aps_equipe_pagamento q ON q.parcela = c.competencia WHERE q.componente = 'ACS (direto)' AND q.pago IS NOT NULL GROUP BY c.competencia, c.rotulo, c.ordem ORDER BY c.ordem`),
       visitas: porMes(L.vis, []),
+      visitasPessoas: porMes(`p.modelo = 'VISITA_DOMICILIAR' AND p.medida = 'QTD_PESSOAS_VISITADAS' AND p.dimensao = 'categoriaProfissional'`, []),
+      // Produção por mês e tipo de equipe (o filtro de tipo de equipe da tela vale para as três séries).
+      porTipoIndividuais: porTipo('ATENDIMENTO_INDIVIDUAL', 'QTD_ATENDIMENTOS'),
+      porTipoOdontologicos: porTipo('ATENDIMENTO_ODONTOLOGICO', 'QTD_ATENDIMENTOS'),
+      porTipoColetivas: porTipo('ATIVIDADE_COLETIVA', 'QTD_ATIVIDADES_COLETIVAS'),
       sisab: consulta(`SELECT c.competencia AS id, c.rotulo AS nome, COALESCE(s.validacao_grupo, '(Em branco)') AS serie, SUM(s.total) AS valor FROM fato_sisab_validacao s
         JOIN dim_competencia_APS c ON c.competencia = s.competencia JOIN dim_estabelecimento e ON e.cnes = s.cnes${sisab.sql}
         GROUP BY c.competencia, c.rotulo, c.ordem, 3 HAVING SUM(s.total) IS NOT NULL ORDER BY c.ordem, 3`),
