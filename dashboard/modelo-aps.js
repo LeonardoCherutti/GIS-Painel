@@ -170,8 +170,13 @@ export const consultasAPS = {
       SELECT COALESCE(pg.equipe, cn.equipe) AS equipe, pg.teto, pg.credenciadas, pg.homologadas, pg.pagas, pg.saldo,
         COALESCE(cn.cnes, CASE WHEN pg.equipe = 'ACS (direto)' THEN ${indicador('ACS_CNES')} END) AS cadastradas
       FROM pg FULL JOIN cn ON cn.equipe = pg.equipe WHERE COALESCE(pg.equipe, cn.equipe) IS NOT NULL ORDER BY pg.teto DESC NULLS LAST, 1`),
-    credenciamento: consulta(`SELECT COALESCE(categoria, '(Em branco)') AS nome, COALESCE(situacao, '(Em branco)') AS serie, COUNT(*) AS valor
-      FROM fato_aps_credenciamento GROUP BY 1, 2 ORDER BY 1, 2`),
+    credenciamento: consulta(`SELECT COALESCE(categoria, '(Em branco)') AS nome, serie, valor FROM (
+        SELECT categoria, 'Serviços deferidos' AS serie, SUM(COALESCE(servicos_deferidos, 0)) AS valor, 1 AS o FROM fato_aps_credenciamento GROUP BY 1
+        UNION ALL
+        SELECT categoria, 'Solicitados e não deferidos', SUM(GREATEST(COALESCE(servicos_solicitados, 0) - COALESCE(servicos_deferidos, 0), 0)), 2 FROM fato_aps_credenciamento GROUP BY 1)
+      WHERE valor > 0 ORDER BY 1, o`),
+    credenciamentoAnos: consulta(`SELECT MIN(TRY_CAST(regexp_extract(solicitacao, '\.(\d{4})\.', 1) AS INTEGER)) AS de,
+      MAX(TRY_CAST(regexp_extract(solicitacao, '\.(\d{4})\.', 1) AS INTEGER)) AS ate FROM fato_aps_credenciamento`),
     repasseUltima: consulta(`SELECT COALESCE(plano_orcamentario, '(Em branco)') AS nome, SUM(repasse_efetivo) AS valor FROM fato_aps_plano WHERE ultima_parcela
       GROUP BY 1 HAVING SUM(repasse_efetivo) IS NOT NULL ORDER BY 2 DESC, 1`),
     repasseParcela: consulta(`SELECT parcela_rotulo AS nome, SUM(repasse_efetivo) + SUM(implantacao) AS valor FROM fato_aps_plano GROUP BY parcela, parcela_rotulo ORDER BY parcela`),

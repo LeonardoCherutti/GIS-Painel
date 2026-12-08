@@ -176,7 +176,7 @@ export function CoberturaEquipesAPS({ dados: e, filtros, cruzar }) {
   const a = linhas1(e.acs), ref = linhas1(e.referencias), sel = cruzamento(filtros, cruzar);
   const referencia = 'Parcela ' + (ref.parcela || 'mais recente') + (ref.competencia_cnes ? ' · competência CNES ' + mesAno(ref.competencia_cnes) : '') + '.';
   const equipes = e.tabela
-    .flatMap(x => [['Teto', x.teto], ['Cadastradas no CNES', x.cadastradas], ['Credenciadas', x.credenciadas], ['Homologadas', x.homologadas], ['Pagas', x.pagas], ['Saldo', x.saldo]]
+    .flatMap(x => [['Credenciadas', x.credenciadas], ['Homologadas', x.homologadas], ['Pagas', x.pagas]]
     .filter(([, v]) => v != null)
     .map(([s, v]) => ({ nome: x.equipe, serie: s, valor: num(v) })));
   return <>
@@ -184,16 +184,19 @@ export function CoberturaEquipesAPS({ dados: e, filtros, cruzar }) {
     <div className="bi-grids">
       <Cobertura e={e} sel={sel}/>
       <div className="bi-full bi-coluna-acoplada">
-        <G titulo="Equipes: teto, cadastradas no CNES, credenciadas, homologadas, pagas e saldo" subtitulo={referencia} forma="coluna" classe="bi-g-medio bi-acopla-baixo" itens={equipes}
-          serie={{ compactarAusentes: true, ordemSeries: ['Teto', 'Credenciadas', 'Homologadas', 'Pagas', 'Saldo'] }}/>
+        <G titulo="Equipes: credenciadas, homologadas e pagas" subtitulo={referencia} forma="coluna" classe="bi-g-medio bi-acopla-baixo" itens={equipes}
+          serie={{ compactarAusentes: true, ordemSeries: ['Credenciadas', 'Homologadas', 'Pagas'] }}/>
       <div className="bi-cards bi-cards-acoplados bi-cards-um"><div className="bi-box bi-tom-alerta"><div className="bi-duplo">
         <div><strong>{n(a.sem_financiamento)}</strong><span>ACS sem financiamento federal</span></div>
         <div><strong>{compactarTextoMoeda(moeda(a.custo))}</strong><span>Custo mensal estimado dos ACS sem financiamento</span></div>
       </div></div></div>
       </div>
+      <div className="bi-full bi-box"><h2>Teto, cadastradas no CNES e saldo por tipo de equipe</h2>
+        <p className="bi-nota">{referencia} Cadastradas no CNES: cadastro mais recente (eSB entram como 40h; ACS são profissionais, não equipes).</p>
+        <Tabela colunas={[['equipe', 'Tipo de equipe'], ['teto', 'Teto', v => n(num(v))], ['cadastradas', 'Cadastradas no CNES', v => n(num(v))], ['saldo', 'Saldo até o teto', v => n(num(v))]]} linhas={e.tabela || []}/></div>
     </div>
     <div className="bi-grids">
-      <G titulo="Solicitações de credenciamento" forma="barra" empilhado classe="bi-g-medio" itens={serie(e.credenciamento)}/>
+      <G titulo="Histórico de solicitações de credenciamento" subtitulo={(() => { const a = e.credenciamentoAnos?.[0]; return `Serviços solicitados e deferidos${a?.de ? ` em pedidos de ${a.de}${a.ate && a.ate !== a.de ? ` a ${a.ate}` : ''}` : ''}. Histórico de pedidos, não o estoque atual de equipes credenciadas.`; })()} forma="barra" empilhado classe="bi-g-medio" itens={serie(e.credenciamento)}/>
       <G titulo="Repasse da última parcela por plano orçamentário" subtitulo={ref.parcela ? 'Parcela ' + ref.parcela + '.' : undefined} forma="barra" unidade="moeda" classe="bi-g-medio" itens={barras(e.repasseUltima)} legenda={false}/>
       <div className="bi-full"><G titulo="Repasse federal da Atenção Primária por parcela" forma="linha" unidade="moeda" classe="bi-g-medio" itens={barras(e.repasseParcela, dicaRepasse(e))} legenda={false}/></div>
     </div>
