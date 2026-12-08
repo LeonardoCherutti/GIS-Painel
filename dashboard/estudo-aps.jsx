@@ -112,7 +112,7 @@ export function VisaoGeralAPS({ dados: e, filtros, cruzar }) {
     {e.homologadas?.length > 0 && <Cartoes classe="bi-cards-auto" itens={e.homologadas.map(x => ['', n(num(x.homologadas)), null, null, { texto: x.nome, grande: true }, 'Pagas: ' + (n(num(x.pagas)) ?? '—')])}/>}
     <div className="bi-grids">
       <Cobertura e={e} sel={sel}/>
-      <G titulo="Estabelecimentos por tipo de unidade" subtitulo="Estabelecimentos do escopo APS; a dica mostra quantos têm fragilidade." forma="barra" classe="bi-g-medio" itens={barras(e.tipos, x => ['Com fragilidade   ' + n(num(x.com_fragilidade))])} legenda={false}/>
+      <G titulo="Estabelecimentos por tipo de unidade" subtitulo="Estabelecimentos do escopo APS." forma="barra" classe="bi-g-medio" itens={barras(e.tipos, x => ['Com fragilidade   ' + n(num(x.com_fragilidade))])} legenda={false}/>
       <G titulo="Equipes ativas no CNES" forma="barra" classe="bi-g-medio" itens={barras(e.equipesTipo, x => ['Credenciadas   ' + (n(num(x.credenciadas)) ?? '—'), 'Homologadas   ' + (n(num(x.homologadas)) ?? '—'), 'Pagas   ' + (n(num(x.pagas)) ?? '—')])} legenda={false}/>
       <div className="bi-full"><G titulo="Atendimentos individuais na Atenção Primária" forma="linha" classe="bi-g-medio" itens={barras(e.atendimentos, dicaPorTipo(e.atendimentosTipo))} legenda={false}/></div>
       <Piramide linhas={e.piramide}/>
