@@ -110,7 +110,7 @@ export function VisaoGeralAPS({ dados: e, filtros, cruzar }) {
   const c = linhas1(e.cartoes), p = linhas1(e.periodo), sel = cruzamento(filtros, cruzar);
   return <>
     <Cartoes classe="bi-cards-auto" itens={[['População', n(c.populacao)], ['Estabelecimentos APS sob gestão municipal', n(c.estabelecimentos)], ['Profissionais SUS', n(c.profissionais_sus)]]}/>
-    {e.homologadas?.length > 0 && <Cartoes classe="bi-cards-auto" itens={e.homologadas.map(x => ['', n(num(x.homologadas)), null, null, { texto: x.nome, grande: true }, 'Pagas: ' + (n(num(x.pagas)) ?? '—')])}/>}
+    {e.homologadas?.length > 0 && <Cartoes classe="bi-cards-auto" itens={e.homologadas.map(x => [num(x.homologadas) === 1 ? 'homologada' : 'homologadas', n(num(x.homologadas)), null, null, { texto: x.nome, grande: true }])}/>}
     <div className="bi-grids">
       <CoberturaBarras e={e} sel={sel}/>
       <G titulo="Estabelecimentos por tipo de unidade" subtitulo="Estabelecimentos do escopo APS." forma="barra" classe="bi-g-medio" itens={barras(e.tipos, x => ['Com fragilidade   ' + n(num(x.com_fragilidade))])} legenda={false}/>
