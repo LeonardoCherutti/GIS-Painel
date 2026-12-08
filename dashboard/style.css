@@ -718,3 +718,8 @@ body.bi-aberto #rodape{display:none}
 .bi-controles-grafico{display:flex;gap:.6rem;align-items:flex-end;flex-wrap:wrap}.bi-controles-grafico .bi-campo{margin:0;width:210px}
 
 .bi-sidebar-icone svg.tracado{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+.bi-box strong:has(.bi-variacao){display:inline-flex;align-items:baseline;justify-content:center;gap:.4rem;flex-wrap:nowrap;white-space:nowrap}
+.bi-variacao{display:inline;margin:0;font-size:.72rem;font-weight:600;white-space:nowrap;color:var(--c-texto-suave,#5b6770)}
+.bi-variacao.alta{color:#1b8a4b}
+.bi-variacao.baixa{color:#c4452d}

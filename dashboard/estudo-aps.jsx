@@ -122,7 +122,7 @@ function ResumoRepasse({ linhas }) {
   const ult = v[v.length - 1], ant = v[v.length - 2], dif = ant && ant.valor ? 100 * (ult.valor - ant.valor) / ant.valor : null;
   const cartoes = <Cartoes classe="bi-cards-auto" itens={[['Repasse total no período', moeda(total)], ['Média mensal', moeda(total / v.length)],
     ['Maior parcela · ' + maior.nome, moeda(maior.valor)], ['Menor parcela · ' + menor.nome, moeda(menor.valor)],
-    ['Última parcela · ' + ult.nome, moeda(ult.valor) + (dif == null ? '' : ' (' + (dif >= 0 ? '+' : '') + dif.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%)')]]}/>;
+    ['Última parcela · ' + ult.nome, moeda(ult.valor), null, dif]]}/>;
   return cartoes;
 }
 

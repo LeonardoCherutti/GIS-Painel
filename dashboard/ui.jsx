@@ -61,8 +61,10 @@ export function Seletor({ titulo, opcoes = [], valor, aoMudar }) {
 // Valor ausente aparece como "(Em branco)". tom: 'alerta' | 'atencao' | 'ok' colore o cartão.
 export function Cartoes({ itens, classe = '' }) {
   // Valores em reais a partir de R$ 10.000 aparecem compactos (R$ 10 mil, R$ 1,1Mi).
-  return <div className={'bi-cards ' + classe}>{itens.map(([rotulo, texto, tom]) => <div key={rotulo} className={'bi-box' + (tom ? ' bi-tom-' + tom : '')}>
-    <strong>{compactarTextoMoeda(texto) ?? '(Em branco)'}</strong><span>{rotulo}</span></div>)}</div>;
+  // Quarto elemento opcional: variação em % (seta e cor de alta ou baixa, em fonte pequena ao lado do valor).
+  return <div className={'bi-cards ' + classe}>{itens.map(([rotulo, texto, tom, variacao]) => <div key={rotulo} className={'bi-box' + (tom ? ' bi-tom-' + tom : '')}>
+    <strong>{compactarTextoMoeda(texto) ?? '(Em branco)'}{variacao != null && Number.isFinite(variacao) && <small className={'bi-variacao ' + (variacao > 0 ? 'alta' : variacao < 0 ? 'baixa' : '')}>
+      {variacao > 0 ? '▲' : variacao < 0 ? '▼' : '■'} {Math.abs(variacao).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%</small>}</strong><span>{rotulo}</span></div>)}</div>;
 }
 
 // Tabela simples: colunas [campo, título, formatador?]. Valores nulos aparecem em branco.
