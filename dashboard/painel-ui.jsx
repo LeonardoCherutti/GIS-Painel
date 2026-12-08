@@ -19,6 +19,16 @@ export const CabecalhoPagina = ({ eyebrow, titulo, subtitulo }) => {
 // Menu das páginas do relatório: barra lateral oculta, que desliza ao passar o mouse na borda esquerda da tela e fecha quando o mouse sai dela.
 // O botão do cabeçalho também abre (teclado e telas de toque); Esc ou clique fora fecham.
 // itens: [{ chave, titulo, href, externo, atual, indisponivel, filhos? }]; com `filhos` (mesma forma), o item vira um dropdown que expande os links dentro da barra; um filho com `aoClicar` age sem navegar (troca de aba na própria página).
+// Ícones do menu lateral por tema (traço, 24×24); item sem `icone` mantém o ícone padrão (pasta ou página).
+const ICONES = {
+  'panorama': <><path d="M3 21h18"/><path d="M5 21V9l7-5 7 5v12"/><path d="M9 21v-6h6v6"/></>,
+  'equipes-e-servicos': <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></>,
+  'financiamento': <><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/></>,
+  'producao': <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>,
+  'fragilidades': <><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></>
+};
+const IconeMenu = ({ nome, padrao }) => ICONES[nome] ? <svg className="tracado" viewBox="0 0 24 24">{ICONES[nome]}</svg> : padrao;
+
 export function PaginasSidebar({ itens, aria }) {
   const [aberto, setAberto] = useState(false), painel = useRef(null), espera = useRef(0), entrou = useRef(false);
   const abrirComAtraso = () => { clearTimeout(espera.current); espera.current = setTimeout(() => setAberto(true), 70); };
@@ -72,7 +82,7 @@ export function PaginasSidebar({ itens, aria }) {
               return <div key={i.chave} className={'bi-sidebar-grupo' + (aberta ? ' expandido' : '')}>
                 <button type="button" className={'bi-sidebar-item' + (ativo ? ' atual' : '')} aria-expanded={aberta} aria-controls={'bi-sg-' + i.chave}
                   onClick={() => setExpandido(e => ({ ...e, [i.chave]: !aberta }))}>
-                  <span className="bi-sidebar-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>
+                  <span className="bi-sidebar-icone" aria-hidden="true"><IconeMenu nome={i.icone} padrao={<svg viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>}/></span>
                   <span className="bi-sidebar-texto">{i.titulo}</span>
                   <svg className="bi-sidebar-seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>
                 </button>
@@ -82,7 +92,7 @@ export function PaginasSidebar({ itens, aria }) {
               </div>;
             }
             const props = { key: i.chave, className: 'bi-sidebar-item' + (i.atual ? ' atual' : ''), 'aria-current': i.atual ? 'page' : undefined, onClick: () => setAberto(false) };
-            const conteudo = <><span className="bi-sidebar-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z" opacity=".35"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg></span><span className="bi-sidebar-texto">{i.titulo}</span></>;
+            const conteudo = <><span className="bi-sidebar-icone" aria-hidden="true"><IconeMenu nome={i.icone} padrao={<svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z" opacity=".35"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg>}/></span><span className="bi-sidebar-texto">{i.titulo}</span></>;
             return i.href ? <a {...props} href={i.href} target={i.externo ? '_blank' : undefined} rel={i.externo ? 'noopener' : undefined}>{conteudo}</a>
               : <span {...props} aria-disabled="true">{conteudo}</span>;
           })}

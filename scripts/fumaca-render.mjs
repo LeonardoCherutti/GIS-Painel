@@ -1,5 +1,5 @@
 // Fumaça de renderização: roda as consultas de cada página no DuckDB nativo e renderiza o componente em HTML (servidor), para pegar erros de JavaScript.
-//   node scripts/fumaca-render.mjs aps|mac [pasta]
+//   node scripts/fumaca-render.mjs aps|mac [pasta] [--mostrar]   (--mostrar imprime o texto de cada página)
 import { build } from 'esbuild';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -52,6 +52,7 @@ for (const [rota, [titulo, Pagina, consulta, , , , dadosDe]] of Object.entries(p
       const dados = await consultas(cfg.consultas[consulta](filtros));
       const html = renderToString(createElement(Pagina, { dados, filtros, setFiltros() {}, mudar() {}, opcoes, estudo: estudoObj, paginas: [] }));
       console.log(`ok   ${rota} (${variante}): ${html.length} bytes`);
+      if (process.argv.includes('--mostrar') && variante.startsWith('sem')) console.log('     ' + html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 1500));
     } catch (e) { erros++; console.log(`ERRO ${rota} (${variante}): ${e.message.split('\n')[0]}\n     ${(e.stack || '').split('\n').slice(1, 3).join(' | ')}`); }
   }
 }

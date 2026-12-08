@@ -205,7 +205,7 @@ body.bi-aberto main#app{width:100%;max-width:none;padding:0}
 
 /* Estudos APS e MAC */
 .bi-g-curto{height:max(300px,18cqw)}
-.bi-g-medio{height:calc(max(360px,22cqw) + var(--extra-h,0px))}
+.bi-g-medio{height:calc(max(390px,24cqw) + var(--extra-h,0px))}
 .bi-g-alto{height:calc(max(480px,30cqw) + var(--extra-h,0px))}
 .bi-g-topo{height:calc(max(560px,36cqw) + var(--extra-h,0px))}
 .bi-meio{grid-column:span 1}
@@ -380,11 +380,21 @@ html{scrollbar-gutter:stable}
 /* Cartões colados na base de dois blocos acima (classes bi-acopla-baixo e bi-cards-acoplados, usadas só em Cobertura e equipes): sem arredondar o encontro; o fundo sai da cor do gráfico e chega à cor do tom do cartão */
 .bi-grids:has(+ .bi-cards-acoplados){margin-bottom:0}
 .bi-acopla-baixo{border-bottom-left-radius:0;border-bottom-right-radius:0}
-.bi-acopla-baixo.bi-g-medio{height:auto;min-height:max(360px,22cqw);align-self:stretch}
+.bi-acopla-baixo.bi-g-medio{height:auto;min-height:max(390px,24cqw);align-self:stretch}
 .bi-cards-acoplados{margin-top:0}
+/* Gráfico e cartão acoplado na mesma coluna da grade: o cartão tem a largura do gráfico e o gráfico ocupa a altura que sobra */
+.bi-coluna-acoplada{display:flex;flex-direction:column;min-width:0}
+.bi-coluna-acoplada>.bi-acopla-baixo{flex:1 1 auto}
+.bi-coluna-acoplada>.bi-cards{margin-bottom:0}
+.bi-grids:has(>.bi-coluna-acoplada){margin-bottom:1rem}
 .bi-cards-acoplados .bi-box{border-top:0;border-top-left-radius:0;border-top-right-radius:0}
 .bi-cards-acoplados .bi-tom-alerta{background:linear-gradient(to bottom,var(--surface),color-mix(in srgb,var(--c-alerta) 16%,var(--surface)))}
 .bi-cards-acoplados .bi-tom-atencao{background:linear-gradient(to bottom,var(--surface),color-mix(in srgb,var(--warn) 16%,var(--surface)))}
+.bi-cards-um{grid-template-columns:minmax(0,1fr)}
+.bi-duplo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;text-align:center;width:100%}
+@media (max-width:640px){.bi-duplo{grid-template-columns:minmax(0,1fr)}.bi-duplo>div+div{border-left:0}}
+.bi-duplo>div{display:flex;flex-direction:column}
+.bi-duplo>div+div{border-left:1px solid color-mix(in srgb,var(--c-alerta) 25%,transparent)}
 .bi-cards-acoplados .bi-tom-ok{background:linear-gradient(to bottom,var(--surface),color-mix(in srgb,var(--ok) 14%,var(--surface)))}
 
 /* Ícone de informação ao lado do título do gráfico: o texto abre ao passar o mouse ou focar */
@@ -704,3 +714,7 @@ body.bi-aberto #rodape{display:none}
   .bi-tav-ord{min-width:30px;min-height:30px}
   .bi-tav-scroll input:not([type=checkbox]):not([type=radio]){min-height:32px}
 }
+
+.bi-controles-grafico{display:flex;gap:.6rem;align-items:flex-end;flex-wrap:wrap}.bi-controles-grafico .bi-campo{margin:0;width:210px}
+
+.bi-sidebar-icone svg.tracado{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}

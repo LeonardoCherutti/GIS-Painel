@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 
 // Altura da janela: se a tela de dados é mais curta, a sobra vai para os gráficos, tabelas e árvores (um pedaço igual por fileira de blocos);
-// se é mais alta (a página rolaria), esses blocos encolhem até o mínimo, para evitar rolagem desnecessária.
+// se é mais alta (a página rolaria), eles mantêm a altura padrão das classes e a página rola (antes encolhiam para caber, o que anulava as alturas padrão).
 // O valor vai para a variável CSS --extra-h (gráficos e tabelas) e para quem usa useExtraAltura (a árvore de decomposição, que calcula a altura em JS).
 let extra = 0;
 const ouvintes = new Set();
@@ -13,7 +13,6 @@ export const useExtraAltura = () => useSyncExternalStore(f => { ouvintes.add(f);
 const CLASSES = ['bi-g-medio', 'bi-g-alto', 'bi-g-topo', 'bi-line', 'bi-deep', 'bi-middle', 'bi-complex', 'bi-last', 'bi-regional-series', 'bi-regional-ranking', 'bi-regional-saldo',
   'bi-finance-line', 'bi-finance-small', 'bi-aps-full', 'bi-aps-pair', 'bi-aps-proc-pair', 'bi-aps-proc-full'];
 const SELETOR = `.bi-conteudo .bi-chart:is(${CLASSES.map(c => '.' + c).join(',')}), .bi-conteudo .bi-tav-scroll:not(.bi-tav-ajusta), .bi-conteudo .bi-decomp`;
-const ALTURA_MIN = 300; // altura mínima de um gráfico, tabela ou árvore ao encolher para caber na janela
 const aplicar = (raiz, v) => flushSync(() => { raiz.style.setProperty('--extra-h', v + 'px'); definir(v); });
 
 export function ajustarAlturaLivre() {
@@ -29,10 +28,9 @@ export function ajustarAlturaLivre() {
   if (!itens.length || (livre >= 0 && livre < 24)) return;
   let linhas = 0, ultimo = -1e9;
   for (const t of itens.map(e => e.getBoundingClientRect().top).sort((a, b) => a - b)) if (t - ultimo > 30) { linhas++; ultimo = t; }
-  // Sobra: cresce. Falta (a página rolaria): encolhe, mas nenhum bloco fica menor que ALTURA_MIN.
-  const maxEncolher = Math.min(...itens.map(e => e.getBoundingClientRect().height - ALTURA_MIN));
+  // Sobra: cresce. Falta (a página rolaria): nenhum bloco encolhe, a altura padrão é o mínimo.
   const parte = Math.floor((livre - 4) / linhas);
-  aplicar(raiz, parte >= 0 ? parte : -Math.max(0, Math.min(-parte, maxEncolher)));
+  aplicar(raiz, Math.max(0, parte));
 }
 
 // Recalcula quando a tela muda (chaves) e quando a janela é redimensionada.

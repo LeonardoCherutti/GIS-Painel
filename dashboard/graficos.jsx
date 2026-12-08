@@ -1,10 +1,10 @@
 import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as echarts from 'echarts/core';
-import { LineChart, BarChart, PieChart } from 'echarts/charts';
+import { LineChart, BarChart, PieChart, CustomChart } from 'echarts/charts';
 import { GridComponent, TooltipComponent, LegendComponent, TitleComponent, MarkLineComponent } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
 
-echarts.use([LineChart, BarChart, PieChart, GridComponent, TooltipComponent, LegendComponent, TitleComponent, MarkLineComponent, CanvasRenderer]);
+echarts.use([LineChart, BarChart, PieChart, CustomChart, GridComponent, TooltipComponent, LegendComponent, TitleComponent, MarkLineComponent, CanvasRenderer]);
 // Verdadeiro enquanto a página busca dados de filtros novos: os gráficos mantêm o desenho anterior, mostram o carregamento
 // e só redesenham (com a animação de transição) quando os dados novos chegam.
 export const CarregandoGraficos = createContext(false);
@@ -279,11 +279,14 @@ function dadosDaMedida(linhas, medida, tipo, limite) {
 
 // Gráfico genérico de séries (colunas, linhas ou barras; agrupado, empilhado ou 100%). Itens: { nome (categoria), serie, valor }.
 function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
-  const { forma = 'coluna', empilhado = false, eixo2 = [], unidade2 = '', rotulos = true, cor = {}, legenda = true, area = false, espelhado = false, linhaZero = false, segmentos = false, linhas: nomesLinha = [] } = cfg; // linhas: séries desenhadas como linha no mesmo eixo das colunas
+  const { forma = 'coluna', empilhado = false, eixo2 = [], unidade2 = '', rotulos = true, cor = {}, legenda = true, area = false, espelhado = false, linhaZero = false, segmentos = false, compactarAusentes = false, linhas: nomesLinha = [] } = cfg; // linhas: séries desenhadas como linha no mesmo eixo das colunas
   const destaque = new Set((cfg.destaque || []).map(String));
   const texto = cores.texto, SEP = '\u0000';
   const cats = [...new Set(itens.map(x => x.nome))];
-  const series = [...new Set(itens.map(x => x.serie ?? ''))];
+  const seriesEncontradas = [...new Set(itens.map(x => x.serie ?? ''))];
+  const series = cfg.ordemSeries?.length
+    ? [...cfg.ordemSeries.filter(n => seriesEncontradas.includes(n)), ...seriesEncontradas.filter(n => !cfg.ordemSeries.includes(n))]
+    : seriesEncontradas;
   const valor = new Map(itens.map(x => [x.nome + SEP + (x.serie ?? ''), x.valor]));
   const horizontal = forma === 'barra';
   // Segmentos: cada fatia tem um comprimento mínimo (5% da maior barra) para caber o próprio valor; rótulos e dicas seguem mostrando o valor real.
@@ -301,6 +304,14 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
   const comRotulo = rotulos && (!empilhado || barras.length <= 1 || segmentos || (empilhado === '100' && series.length <= 3));
   const dentro = empilhado && barras.length > 1;
   const topo = new Map(cats.map(c => [c, barras.filter(n => Number(valor.get(c + SEP + n)) > 0).at(-1)]));
+  // Em colunas agrupadas, o ECharts reserva uma posição para cada série global,
+  // mesmo quando a categoria não possui aquele dado. O modo compacto desenha
+  // somente as barras existentes e calcula a posição dentro de cada categoria.
+  const posicaoCompacta = new Map(cats.flatMap(c => {
+    const presentes = barras.filter(n => valor.get(c + SEP + n) != null);
+    return presentes.map((n, i) => [c + SEP + n, [i, presentes.length]]);
+  }));
+  const colunaCompacta = compactarAusentes && !horizontal && !empilhado && forma === 'coluna';
   // Linha de uma série: degradê inteiro. Várias séries com cfg.area: degradê curto em cada uma.
   const areaUnica = forma === 'linha' && !horizontal && series.length === 1;
   const areaMultipla = area && forma === 'linha' && !horizontal && series.length > 1;
@@ -312,6 +323,31 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
     const raio = horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0];
     const espessura = linha ? {} : empilhado || barras.length === 1 ? (horizontal ? BARRA : COLUNA)
       : { barMaxWidth: horizontal ? 30 : 40, barGap: '10%', barCategoryGap: horizontal ? '26%' : '30%' };
+    if (colunaCompacta && !linha) return {
+      name: nome || nomePadrao, type: 'custom', yAxisIndex: 0,
+      itemStyle: { color: cd }, emphasis: { focus: 'series' },
+      encode: { x: 0, y: 1, itemName: 0, tooltip: 1 },
+      renderItem: (params, api) => {
+        const categoria = cats[Number(api.value(0))], v = Number(api.value(1));
+        const [posicao, quantidade] = posicaoCompacta.get(categoria + SEP + nome) || [0, 1];
+        const centro = api.coord([api.value(0), v]), base = api.coord([api.value(0), 0]);
+        const faixa = Math.abs(api.size([1, 0])[0]) * .7, intervalo = .1;
+        const larguraBarra = Math.min(40, faixa / (quantidade + intervalo * Math.max(0, quantidade - 1)));
+        const larguraGrupo = larguraBarra * (quantidade + intervalo * Math.max(0, quantidade - 1));
+        const x = centro[0] - larguraGrupo / 2 + posicao * larguraBarra * (1 + intervalo);
+        const y = Math.min(centro[1], base[1]), altura = Math.abs(base[1] - centro[1]);
+        const children = [{ type: 'rect', shape: { x, y, width: larguraBarra, height: altura, r: [4, 4, 0, 0] }, style: api.style() }];
+        if (rotulos) children.push({ type: 'text', style: { x: x + larguraBarra / 2, y: y - 5, text: rotulo(api.value(4), nome), textAlign: 'center', textVerticalAlign: 'bottom', fill: texto, fontSize: fonteRotulo, fontWeight: 600 } });
+        return { type: 'group', children };
+      },
+      data: cats.flatMap((c, indice) => {
+        const v = valor.get(c + SEP + nome);
+        if (v == null) return [];
+        const apagado = destaque.size > 0 && !destaque.has(String(c));
+        return [{ name: c, value: [indice, visual(v), ...posicaoCompacta.get(c + SEP + nome), v], real: v,
+          ...(destaque.size ? { itemStyle: apagado ? { opacity: .3 } : {} } : {}) }];
+      })
+    };
     return {
       name: nome || nomePadrao, type: linha ? 'line' : 'bar', yAxisIndex: eixo2.includes(nome) ? 1 : 0,
       stack: empilhado && !linha ? 'total' : undefined, smooth: linha ? 0.3 : undefined, smoothMonotone: linha ? 'x' : undefined, symbol: linha ? 'circle' : undefined, symbolSize: linha ? 7 : undefined,
@@ -343,11 +379,17 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
   const dicas = new Map(itens.filter(x => x.dica).map(x => [String(x.nome), x.dica]));
   const espaco = Math.min(largura * .36, Math.max(96, ...cats.map(c => String(c).length * 5.9)));
   const colunas = !horizontal && barras.length > 0;
+  // Poucas categorias com nome longo (colunas): o rótulo do eixo X quebra em linhas em vez de ficar oculto por sobreposição.
+  const larguraRotulo = Math.max(44, (largura - 28) / Math.max(cats.length, 1) - 10);
+  const quebra = !horizontal && cats.length > 1 && cats.length <= 8 && cats.some(c => String(c).length * 6.5 > larguraRotulo);
+  // Linhas que cada rótulo ocupa ao quebrar por palavras (aproximação com 6,8 px por caractere); a margem inferior do gráfico acompanha a maior.
+  const linhasDe = texto => { let linhas = 1, atual = 0; for (const palavra of String(texto).split(/\s+/)) { const w = palavra.length * 6.8; if (atual && atual + 6.8 + w > larguraRotulo) { linhas++; atual = w; } else atual += (atual ? 6.8 : 0) + w; } return linhas; };
+  const linhasRotulo = quebra ? Math.min(4, Math.max(...cats.map(linhasDe))) : 1;
   const yValor = [{ ...eixo, type: 'value', max: empilhado === '100' ? 100 : undefined, ...(colunas ? { axisLabel: { show: false }, ...gradeTracejada(cores) } : { show: false }) }];
   if (eixo2.length) yValor.push({ ...eixo, type: 'value', show: false, position: 'right' });
   return {
     legend: legenda && series.length > 1 ? { top: 0, left: 0, type: 'scroll', data: segmentos ? series.filter(Boolean) : undefined, icon: 'circle', itemWidth: 9, itemHeight: 9, textStyle: { color: texto } } : undefined,
-    grid: horizontal ? { left: espelhado ? 80 : espaco + 10, right: espelhado ? espaco + 10 : 80, top: legenda && series.length > 1 ? 34 : 14, bottom: 12 } : { left: 14, right: 14, top: legenda && series.length > 1 ? 50 : 32, bottom: 34 },
+    grid: horizontal ? { left: espelhado ? 80 : espaco + 10, right: espelhado ? espaco + 10 : 80, top: legenda && series.length > 1 ? 34 : 14, bottom: 12 } : { left: 14, right: 14, top: legenda && series.length > 1 ? 50 : 32, bottom: 34 + (linhasRotulo - 1) * 16 },
     tooltip: { trigger: 'axis', renderMode: 'richText', confine: true, axisPointer: { type: barras.length ? 'shadow' : 'line' },
       formatter: pontos => {
         const lista2 = [].concat(pontos).filter(p => p.value != null && p.seriesName !== '__total');
@@ -359,7 +401,7 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
         }), ...(dicas.get(String(cabecalho)) || [])].join('\n');
       } },
     xAxis: horizontal ? { ...eixo, type: 'value', show: false, inverse: espelhado, max: empilhado === '100' ? 100 : undefined }
-      : { ...eixo, type: 'category', data: cats, axisLabel: { color: texto, hideOverlap: true, margin: 10 } },
+      : { ...eixo, type: 'category', data: cats, axisLabel: quebra ? { color: texto, interval: 0, width: larguraRotulo, overflow: 'break', lineHeight: 15, margin: 10 } : { color: texto, hideOverlap: true, margin: 10 } },
     yAxis: horizontal ? { ...eixo, type: 'category', inverse: true, position: espelhado ? 'right' : 'left', data: cats, axisLabel: { interval: 0, color: texto, width: espaco, overflow: 'truncate', fontSize: largura < 500 ? 10 : 12 } }
       : yValor.length > 1 ? yValor : yValor[0],
     series: lista

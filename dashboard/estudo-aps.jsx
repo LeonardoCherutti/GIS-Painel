@@ -1,19 +1,43 @@
 import React from 'react';
-import { Grafico, fmt } from './graficos.jsx';
-import { Cartoes, Tabela } from './ui.jsx';
+import { Grafico, fmt, compactarTextoMoeda } from './graficos.jsx';
+import { Cartoes, Seletor, Tabela } from './ui.jsx';
 import { TabelaAvancada } from './tabela-avancada.jsx';
 import { useState } from 'react';
-import { CNESMAC, BASE } from './estudo-mac.jsx';
-import { Hierarquia, Arvore, percentual, BotaoModal, QtdOuValor, trilhaNoFiltro, n, moeda, taxa, num, G, cruzamento } from './estudo-ui.jsx';
-import { REGRA_PRODUTIVIDADE, VISITAS_POR_ACS } from './modelo-aps.js';
+import { Hierarquia, Arvore, percentual, BotaoModal, trilhaNoFiltro, n, moeda, taxa, num, G, cruzamento } from './estudo-ui.jsx';
+import { REGRA_PRODUTIVIDADE, VISITAS_POR_ACS, atendimentosPorHora } from './modelo-aps.js';
 
-// Estudo APS: 10 páginas de conteúdo. Medidas e regras: ver modelo-aps.js.
+// Estudo APS: páginas de conteúdo agrupadas em 5 telas com abas (GRUPOS_APS). Medidas e regras: ver modelo-aps.js.
 const linhas1 = e => e?.[0] || {};
 
 const cores = { Ótimo: '#18794f', Bom: '#138a99', Suficiente: '#d0af5e', Regular: '#c4452d', Aprovado: '#18794f', Reprovado: '#c4452d', Duplicado: '#d0af5e', 'Não aplicado': '#9aa7ad' };
+// Dica do repasse por parcela: variação do total contra a parcela anterior e, por plano orçamentário, o valor e o que subiu, caiu ou deixou de ser pago.
+const dicaRepasse = e => {
+  const parcelas = e.repasseParcela || [], porPlano = new Map();
+  for (const y of e.repasseParcelaPlano || []) { if (!porPlano.has(y.nome)) porPlano.set(y.nome, new Map()); porPlano.get(y.nome).set(y.plano, num(y.valor)); }
+  const sinal = v => (v > 0 ? '+' : v < 0 ? '−' : '') + moeda(Math.abs(v));
+  return x => {
+    const i = parcelas.indexOf(x), antes = i > 0 ? parcelas[i - 1] : null, atual = porPlano.get(x.nome) || new Map(), ant = antes ? porPlano.get(antes.nome) || new Map() : null;
+    const linhas = [];
+    if (antes) {
+      const d = num(x.valor) - num(antes.valor), pct = num(antes.valor) ? d / num(antes.valor) * 100 : null;
+      linhas.push('Variação contra ' + antes.nome + '   ' + sinal(d) + (pct == null ? '' : ' (' + (pct > 0 ? '+' : '') + pct.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%)'));
+    }
+    const planos = [...new Set([...atual.keys(), ...(ant ? ant.keys() : [])])].sort((a, b) => (atual.get(b) || 0) - (atual.get(a) || 0) || a.localeCompare(b));
+    for (const plano of planos) {
+      const v = atual.get(plano) || 0, d = ant ? v - (ant.get(plano) || 0) : 0;
+      linhas.push(plano + '   ' + moeda(v) + (ant && Math.abs(d) >= 0.5 ? '  (' + sinal(d) + ')' : ''));
+    }
+    return linhas;
+  };
+};
 const barras = (linhas, dica) => linhas.map(x => ({ id: x.id ?? x.nome, nome: x.nome, valor: num(x.valor), dica: dica?.(x) }));
 const codigoDica = x => x.codigo ? ['Código   ' + x.codigo] : undefined;
 const serie = linhas => linhas.map(x => ({ id: x.id ?? x.nome, nome: x.nome, serie: x.serie, valor: num(x.valor) }));
+
+// '202511' → '11/2025' (competência do CNES nos subtítulos).
+const mesAno = c => /^\d{6}$/.test(String(c)) ? String(c).slice(4) + '/' + String(c).slice(0, 4) : c;
+// Nota sob o título da tela: janela de 12 meses dos dados mensais.
+const NotaJanela = ({ janela }) => { const j = linhas1(janela); return j.ini ? <p className="bi-nota">Dados dos últimos {n(j.meses)} meses: {j.ini} a {j.fim}.</p> : null; };
 
 // Início: o menu das páginas do estudo, com o resumo do município e do período dos dados.
 export function InicioAPS({ dados: e, estudo, paginas }) {
@@ -27,14 +51,15 @@ export function InicioAPS({ dados: e, estudo, paginas }) {
     <nav className="bi-inicio-grid" aria-label="Páginas do estudo">
       {paginas.map(([rota, titulo]) => <a className="bi-inicio-tile" key={rota} href={'#/aps/' + estudo.id + '/' + rota}>{titulo}</a>)}
     </nav>
-    <p className="bi-inicio-credit">Fontes: SIAPS, CNES, SIA/SUS, SIH/SUS, SISMAC e FNS. Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p>
+    <p className="bi-inicio-credit">Fontes: SIAPS, CNES, Relatório APS, SISAB e FNS. Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p>
   </section>;
 }
 
 // Cobertura: o gráfico do último mês ocupa 1/4 da linha e a evolução 3/4.
 function Cobertura({ e, sel }) {
+  const ref = linhas1(e.referencias);
   return <div className="bi-full bi-grids bi-prop-1-3">
-    <G titulo="Percentual de cobertura" subtitulo="Último mês publicado do Relatório APS." forma="coluna" unidade="taxa" classe="bi-g-medio" itens={barras(e.cobertura)} {...sel('coberturaSel')}/>
+    <G titulo="Percentual de cobertura" forma="coluna" unidade="taxa" classe="bi-g-medio" itens={barras(e.cobertura)} {...sel('coberturaSel')}/>
     <G titulo="Evolução do percentual de cobertura" forma="linha" unidade="taxa" classe="bi-g-medio" itens={serie(e.coberturaMes)}/>
   </div>;
 }
@@ -42,36 +67,40 @@ function Cobertura({ e, sel }) {
 export function VisaoGeralAPS({ dados: e, filtros, cruzar }) {
   const c = linhas1(e.cartoes), p = linhas1(e.periodo), sel = cruzamento(filtros, cruzar);
   return <>
-    <Cartoes classe="bi-cards-auto" itens={[['População', n(c.populacao)], ['Estabelecimentos sob gestão municipal', n(c.estabelecimentos)], ['Profissionais SUS', n(c.profissionais_sus)], ['Teto MAC anual', moeda(c.teto)]]}/>
+    <Cartoes classe="bi-cards-auto" itens={[['População', n(c.populacao)], ['Estabelecimentos APS sob gestão municipal', n(c.estabelecimentos)], ['Profissionais SUS', n(c.profissionais_sus)]]}/>
     <div className="bi-grids">
       <Cobertura e={e} sel={sel}/>
       <G titulo="Estabelecimentos de saúde do município" forma="barra" classe="bi-g-medio" itens={barras(e.situacao)} legenda={false} {...sel('situacaoSel')}/>
       <G titulo="Fragilidades encontradas" forma="barra" classe="bi-g-medio" itens={barras(e.fragilidades)} legenda={false} {...sel('fragSel')}/>
       <div className="bi-full"><G titulo="Atendimentos individuais na Atenção Primária" forma="linha" classe="bi-g-medio" itens={barras(e.atendimentos)} legenda={false}/></div>
     </div>
-    <p className="bi-periodo">Período dos dados — SIA: {p.sia_ini} a {p.sia_fim} · SIH: {p.sih_ini} a {p.sih_fim} · Demais fontes: {p.aps_ini} a {p.aps_fim}</p>
+    <p className="bi-periodo">Período dos dados: {p.aps_ini} a {p.aps_fim}</p>
   </>;
 }
 
 export function CoberturaEquipesAPS({ dados: e, filtros, cruzar }) {
-  const a = linhas1(e.acs), sel = cruzamento(filtros, cruzar);
-  const equipes = e.equipes.flatMap(x => [['Equipes credenciadas', x.credenciadas], ['Equipes homologadas', x.homologadas], ['Equipes pagas', x.pagas]]
-    .map(([s, v], i) => ({ nome: x.nome, serie: s, valor: num(v) })));
-  const acs = [['Teto de ACS', a.teto], ['ACS credenciados', a.credenciados], ['ACS pagos', a.pagos], ['ACS cadastrados no CNES', a.cnes]].map(([serie, v]) => ({ nome: 'ACS', serie, valor: num(v) }));
+  const a = linhas1(e.acs), ref = linhas1(e.referencias), sel = cruzamento(filtros, cruzar);
+  const referencia = 'Parcela ' + (ref.parcela || 'mais recente') + (ref.competencia_cnes ? ' · competência CNES ' + mesAno(ref.competencia_cnes) : '') + '.';
+  const equipes = e.tabela
+    .flatMap(x => [['Teto', x.teto], ['Credenciadas', x.credenciadas], ['Homologadas', x.homologadas], ['Pagas', x.pagas], ['Saldo', x.saldo]]
+    .filter(([, v]) => v != null)
+    .map(([s, v]) => ({ nome: x.equipe, serie: s, valor: num(v) })));
   return <>
     <div className="bi-grids">
       <Cobertura e={e} sel={sel}/>
-      <G titulo="Equipes sem financiamento" forma="barra" classe="bi-g-medio" itens={barras(e.semFinanciamento)} legenda={false}/>
-      <G titulo="Equipes no financiamento federal" subtitulo="Última parcela de pagamento." forma="coluna" classe="bi-g-medio" itens={equipes}/>
-      <G titulo="Agentes Comunitários de Saúde: do teto ao cadastro" subtitulo="Cada cor é uma etapa: do teto ao cadastro no CNES." forma="coluna" classe="bi-g-medio bi-acopla-baixo" itens={acs}/>
-      <section className="bi-box bi-acopla-baixo"><h2>Equipes: teto, credenciadas, pagas e saldo</h2>
-        <Tabela colunas={[['equipe', 'Equipes'], ['teto', 'Teto', n], ['credenciadas', 'Credenciadas', n], ['pagas', 'Pagas', n], ['saldo', 'Saldo', n]]} linhas={e.tabela}/></section>
+      <div className="bi-full bi-coluna-acoplada">
+        <G titulo="Equipes: teto, credenciadas, homologadas, pagas e saldo" subtitulo={referencia} forma="coluna" classe="bi-g-medio bi-acopla-baixo" itens={equipes}
+          serie={{ compactarAusentes: true, ordemSeries: ['Teto', 'Credenciadas', 'Homologadas', 'Pagas', 'Saldo'] }}/>
+      <div className="bi-cards bi-cards-acoplados bi-cards-um"><div className="bi-box bi-tom-alerta"><div className="bi-duplo">
+        <div><strong>{n(a.sem_financiamento)}</strong><span>ACS sem financiamento federal</span></div>
+        <div><strong>{compactarTextoMoeda(moeda(a.custo))}</strong><span>Custo mensal estimado dos ACS sem financiamento</span></div>
+      </div></div></div>
+      </div>
     </div>
-    <Cartoes classe="bi-cards-auto bi-cards-acoplados" itens={[['ACS sem financiamento federal', n(a.sem_financiamento), 'alerta'], ['Custo mensal estimado dos ACS sem financiamento', moeda(a.custo), 'alerta']]}/>
     <div className="bi-grids">
       <G titulo="Solicitações de credenciamento" forma="barra" empilhado classe="bi-g-medio" itens={serie(e.credenciamento)}/>
-      <G titulo="Repasse da última parcela por plano orçamentário" forma="barra" unidade="moeda" classe="bi-g-medio" itens={barras(e.repasseUltima)} legenda={false}/>
-      <div className="bi-full"><G titulo="Repasse federal da Atenção Primária por parcela" forma="linha" unidade="moeda" classe="bi-g-medio" itens={barras(e.repasseParcela, x => (e.repasseParcelaPlano || []).filter(y => y.nome === x.nome).map(y => y.plano + '   ' + moeda(num(y.valor))))} legenda={false}/></div>
+      <G titulo="Repasse da última parcela por plano orçamentário" subtitulo={ref.parcela ? 'Parcela ' + ref.parcela + '.' : undefined} forma="barra" unidade="moeda" classe="bi-g-medio" itens={barras(e.repasseUltima)} legenda={false}/>
+      <div className="bi-full"><G titulo="Repasse federal da Atenção Primária por parcela" forma="linha" unidade="moeda" classe="bi-g-medio" itens={barras(e.repasseParcela, dicaRepasse(e))} legenda={false}/></div>
     </div>
   </>;
 }
@@ -92,17 +121,27 @@ export function RedeAPS({ dados: e, filtros, cruzar }) {
   </>;
 }
 
-export function ProducaoAPS({ dados: e, filtros, cruzar }) {
+// Cadastro CNES próprio do estudo APS: uma única página, limitada aos estabelecimentos do escopo APS.
+export function CadastroCNESAPS({ dados: e }) {
+  const servicos = e.servicos.map(x => ({ ...x, valor: num(x.valor) }));
+  return <div className="bi-grids">
+    <div className="bi-full"><Arvore titulo="Serviços e classificações" subtitulo="Serviços cadastrados nos estabelecimentos do escopo APS. Clique num item para detalhar a classificação."
+      linhas={servicos} niveis={['servico', 'classificacao']} rotulos={['Serviço', 'Classificação']} rotuloRaiz="Serviços" texto={ag => n(ag.valor)}/></div>
+    <div className="bi-full"><TabelaAvancada nome="Especialidades" colunas={[["descricao", "Especialidade"], ["codigo", "CBO"], ["estabelecimentos", "Estabelecimentos", n], ["profissionais", "Profissionais SUS", n]]} linhas={e.especialidades}/></div>
+  </div>;
+}
+
+export function ProducaoAPS({ dados: e, filtros, cruzar, setFiltros, opcoes }) {
   const c = linhas1(e.cartoes), t = linhas1(e.sisabTotais), sel = cruzamento(filtros, cruzar);
   const aprov = t.enviados ? 100 * Number(t.aprovados ?? 0) / Number(t.enviados) : null;
   return <>
+    <NotaJanela janela={e.janela}/>
     <Cartoes classe="bi-cards-auto" itens={[['Atendimentos individuais', n(c.individuais)], ['Atendimentos odontológicos', n(c.odontologicos)], ['Procedimentos realizados', n(c.procedimentos)], ['Visitas domiciliares', n(c.visitas)]]}/>
     <div className="bi-grids">
-      <div className="bi-full"><G titulo="Atendimentos individuais por categoria profissional" forma="linha" classe="bi-g-alto" itens={serie(e.individuais)} {...sel('competenciaSel')}/></div>
-      <G titulo="Visitas domiciliares por mês" subtitulo={'Esperadas: ACS pagos na parcela × ' + VISITAS_POR_ACS + ' visitas por agente.'} forma="coluna" classe="bi-g-medio" serie={{ linhas: ['Visitas domiciliares esperadas'] }} cor={{ 'Visitas domiciliares esperadas': '#946800' }}
+      <ProdutividadeAPS serie={e.produtividade} filtros={filtros} setFiltros={setFiltros} opcoes={opcoes}/>
+      <div className="bi-full"><G titulo="Visitas domiciliares por mês" subtitulo={'Esperadas: ACS pagos na parcela × ' + VISITAS_POR_ACS + ' visitas por agente.'} forma="coluna" classe="bi-g-medio" serie={{ linhas: ['Visitas domiciliares esperadas'] }} cor={{ 'Visitas domiciliares esperadas': '#946800' }}
         itens={[...barras(e.visitas).map(x => ({ ...x, serie: 'Visitas domiciliares' })),
-          ...barras(e.visitasEsperadas, x => ['ACS pagos   ' + n(num(x.acs_pagos))]).map(x => ({ ...x, serie: 'Visitas domiciliares esperadas' }))]} {...sel('competenciaSel')}/>
-      <G titulo="Atendimentos odontológicos por mês" forma="coluna" classe="bi-g-medio" itens={barras(e.odontologicos)} legenda={false} {...sel('competenciaSel')}/>
+          ...barras(e.visitasEsperadas, x => ['ACS pagos   ' + n(num(x.acs_pagos))]).map(x => ({ ...x, serie: 'Visitas domiciliares esperadas' }))]} {...sel('competenciaSel')}/></div>
       <div className="bi-full bi-grids bi-prop-3-1">
         <G titulo="Qualidade dos dados enviados ao SISAB" subtitulo="Participação de cada situação de validação nos registros enviados." forma="coluna" empilhado="100" classe="bi-g-medio" cor={cores} itens={serie(e.sisab)} {...sel('competenciaSel')}/>
         <Cartoes classe="bi-cards-auto" itens={[['% de registros aprovados', taxa(aprov)]]}/>
@@ -111,10 +150,11 @@ export function ProducaoAPS({ dados: e, filtros, cruzar }) {
   </>;
 }
 
-export function ProdutividadeAPS({ dados: e, filtros }) {
+function ProdutividadeAPS({ serie: dadosSerie, filtros, setFiltros, opcoes }) {
   const ESPERADA = 'Média diária esperada de atendimentos';
-  const { diasUteis, horasDia, atendimentosHora, horasSemanaVinculo } = REGRA_PRODUTIVIDADE;
-  const itens = e.serie.flatMap(x => {
+  const { diasUteis, horasDia, horasSemanaVinculo } = REGRA_PRODUTIVIDADE;
+  const categoria = (filtros.categoriaProd || [])[0], atendimentosHora = atendimentosPorHora(categoria);
+  const itens = dadosSerie.flatMap(x => {
     const media = x.atendimentos == null || !Number(x.dias_uteis) ? null : Number(x.atendimentos) / Number(x.dias_uteis);
     // Esperado no mês = (22 × 8 × 4) × vínculos de 40 h; por dia útil, divide-se pelos mesmos 22 dias.
     const esperada = x.vinculos == null ? null : diasUteis * horasDia * atendimentosHora * Number(x.vinculos) / diasUteis;
@@ -125,10 +165,16 @@ export function ProdutividadeAPS({ dados: e, filtros }) {
     const linha = { nome: x.nome, serie: x.serie, valor: media, dica: dica.length ? dica : undefined };
     return [linha, { nome: x.nome, serie: ESPERADA, valor: esperada }];
   });
-  const categoria = (filtros.categoriaProd || [])[0];
-  return <G titulo={'Média diária de atendimentos (colunas) e média diária esperada (linha)' + (categoria ? ' · ' + categoria : '')}
+  // Os dois filtros do gráfico ficam no próprio gráfico: tipo de equipe aceita várias opções; a categoria é uma só e sempre há uma escolhida.
+  const tipos = filtros.tipoEquipeProd || [];
+  const controle = setFiltros && <div className="bi-controles-grafico">
+    <Seletor titulo="Tipo de equipe" opcoes={opcoes?.tipoEquipeProd || []} valor={tipos} aoMudar={lista => setFiltros(f => ({ ...f, tipoEquipeProd: lista }))}/>
+    <Seletor titulo="Categoria profissional" opcoes={opcoes?.categoriaProd || []} valor={filtros.categoriaProd || []}
+      aoMudar={lista => setFiltros(f => { const atual = f.categoriaProd || [], nova = lista.find(x => !atual.includes(x)); return nova ? { ...f, categoriaProd: [nova] } : f; })}/>
+  </div>;
+  return <G titulo={'Produtividade: Média diária de atendimentos e média diária esperada' + (categoria ? ' · ' + categoria : '')}
     info={'Média diária = atendimentos ÷ dias úteis do mês (segunda a sexta). Esperada = (' + diasUteis + ' dias × ' + horasDia + ' h × ' + atendimentosHora + ' atendimentos/h) × (carga horária semanal da categoria na competência do CNES ÷ ' + horasSemanaVinculo + '), dividida por ' + diasUteis + ' dias.'}
-    forma="coluna" unidade="dec1" classe="bi-g-topo bi-full" serie={{ linhas: [ESPERADA] }} cor={{ [ESPERADA]: '#946800' }} itens={itens}/>;
+    forma="coluna" unidade="dec1" classe="bi-g-topo bi-full" serie={{ linhas: [ESPERADA] }} cor={{ [ESPERADA]: '#946800' }} itens={itens} controle={controle}/>;
 }
 
 export function ProcedimentosAPS({ dados: e, filtros, setFiltros, cruzar }) {
@@ -139,6 +185,7 @@ export function ProcedimentosAPS({ dados: e, filtros, setFiltros, cruzar }) {
   const vazio = registrados == null;
   const hierarquia = e.hierarquia.map(x => ({ ...x, valor: Number(x.valor) }));
   return <>
+    <NotaJanela janela={e.janela}/>
     {vazio && <p className="bi-nota">Este município não tem a Ficha de Procedimentos (SIGTAP) no SIAPS: a base de procedimentos da APS está vazia.</p>}
     <Cartoes classe="bi-cards-auto" itens={[['Procedimentos registrados na APS', n(c.registrados)], ['Procedimentos SIGTAP diferentes', n(c.distintos)], ['% com código SIGTAP', taxa(pct)],
       ['Procedimentos da APS por habitante', porHabitante == null ? null : fmt(porHabitante, 'dec1')]]}/>
@@ -154,60 +201,27 @@ export function ProcedimentosAPS({ dados: e, filtros, setFiltros, cruzar }) {
 }
 
 export function VinculoQualidadeAPS({ dados: e }) {
-  const c = linhas1(e.cartoes);
+  const c = linhas1(e.cartoes), ref = linhas1(e.referencias), tot = linhas1(e.totalEquipes);
   const rotulos = ['Vínculo das eSF: Ótimo', 'Vínculo das eAP: Ótimo', 'Qualidade das eSF: Ótimo', 'Qualidade das eAP: Ótimo', 'Qualidade das eSB: Ótimo', 'Qualidade das eMulti: Ótimo'];
+  // Cada tipo de equipe num gráfico, lado a lado (eSF e eAP primeiro, como no SIAPS); a barra de cada quadrimestre traz as equipes válidas.
+  const ORDEM = ['eSF', 'eAP', 'eSB', 'eMulti'];
+  const tipos = linhas => [...new Set(linhas.map(x => x.tipo_equipe))].sort((x, y) => (ORDEM.indexOf(x) + 1 || 99) - (ORDEM.indexOf(y) + 1 || 99) || String(x).localeCompare(y));
+  const lado = (titulo, linhas, nomeDe, classe = 'bi-g-medio') => <div className="bi-full bi-grids">{tipos(linhas).map(t =>
+    <G key={t} titulo={titulo + ' · ' + t} forma="barra" empilhado cor={cores} classe={classe} serie={{ segmentos: true }}
+      itens={serie(linhas.filter(x => x.tipo_equipe === t).map(x => ({ ...x, nome: nomeDe(x) })))}/>)}</div>;
+  const comEquipes = x => x.nome + ' · ' + n(num(x.equipes_validas)) + ' equipes';
   return <>
+    {ref.quadrimestre && <p className="bi-nota">Classificação do quadrimestre mais recente: {ref.quadrimestre}.{tot.total != null && <> Total de {n(num(tot.total))} equipes eSF e eAP com classificação válida.</>}</p>}
     <Cartoes classe="bi-cards-auto" itens={rotulos.map((r, i) => [r, taxa(c['c' + i])])}/>
-    <div className="bi-grids">
-      <G titulo="Vínculo e Acompanhamento Territorial" forma="barra" empilhado cor={cores} classe="bi-g-medio" serie={{ segmentos: true }} itens={serie(e.vinculo)}/>
-      <G titulo="Vínculo por dimensão: cadastro e acompanhamento" forma="barra" empilhado cor={cores} classe="bi-g-medio" serie={{ segmentos: true }} itens={serie(e.dimensao)}/>
-      <div className="bi-full"><G titulo="Qualidade das equipes" forma="barra" empilhado cor={cores} classe="bi-g-alto" serie={{ segmentos: true }} itens={serie(e.qualidade)}/></div>
-      <div className="bi-full"><G titulo="Qualidade: percentual de equipes Ótimo por indicador (último quadrimestre)" forma="barra" unidade="taxa" classe="bi-g-topo" legenda={false} itens={barras(e.indicadores)}/></div>
-    </div>
-  </>;
-}
-
-export function AmbulatorialAPS({ dados: e, filtros, setFiltros, cruzar }) {
-  const c = linhas1(e.cartoes), sel = cruzamento(filtros, cruzar);
-  const razao = c.aprovado != null && c.apresentado ? 100 * Number(c.aprovado) / Number(c.apresentado) : null;
-  const meses = e.porMes.flatMap(x => [{ id: x.id, nome: x.nome, serie: 'Valor aprovado', valor: num(x.aprovado) }, { id: x.id, nome: x.nome, serie: 'Valor rejeitado', valor: num(x.rejeitado) }]);
-  const hierarquia = e.hierarquia.map(x => ({ ...x, valor: Number(x.valor), qtd: Number(x.qtd) }));
-  const [medida, definirMedida] = useState('valor'), porValor = medida === 'valor';
-  const dicaCodigo = x => ['Código do procedimento   ' + x.codigo], dicaCbo = x => ['Código CBO   ' + x.codigo];
-  return <>
-    <Cartoes classe="bi-cards-auto" itens={[['Valor aprovado', moeda(c.aprovado)], ['Valor apresentado', moeda(c.apresentado)], ['Aprovado sobre apresentado', taxa(razao)], ['Procedimentos aprovados', n(c.quantidade)]]}/>
-    <div className="bi-grids">
-      <div className="bi-full bi-grids bi-prop-5-2">
-      <G titulo="Valor aprovado e rejeitado por mês" forma="linha" unidade="moeda" classe="bi-g-medio" serie={{ area: true }} cor={{ 'Valor rejeitado': '#c4452d' }} itens={meses} {...sel('competenciaSel')}/>
-      <QtdOuValor inicial="valor" titulo="Fonte de financiamento" tipo="rosca" classe="bi-g-medio" valor={barras(e.financiamento).map(x => ({ ...x, id: x.nome }))} qtd={barras(e.financiamentoQtd).map(x => ({ ...x, id: x.nome }))} {...sel('finSel')}/>
-      </div>
-      <QtdOuValor inicial="valor" titulo="Aprovado por grupo de procedimentos" forma="barra" classe="bi-g-medio" legenda={false} serie={{ forma: 'barra' }} valor={barras(e.grupos)} qtd={barras(e.gruposQtd)} {...sel('grupoSel')}/>
-      <QtdOuValor inicial="valor" titulo="Procedimentos de maior aprovação (10)" classe="bi-g-medio" legenda={false} serie={{ forma: 'barra' }} valor={barras(e.procedimentos, dicaCodigo)} qtd={barras(e.procedimentosQtd, dicaCodigo)} {...sel('procSel')}/>
-      <QtdOuValor inicial="valor" titulo="Ocupações do executante de maior aprovação (10)" classe="bi-g-medio" legenda={false} serie={{ forma: 'barra' }} valor={barras(e.ocupacoes, dicaCbo)} qtd={barras(e.ocupacoesQtd, dicaCbo)} {...sel('cboSel')}/>
-      <Cartoes classe="bi-cards-auto" itens={[['Ocupação com mais procedimentos', linhas1(e.ocupacaoMais).nome]]}/>
-    </div>
-    <div className="bi-acoes-pagina"><button type="button" className="btn" onClick={() => definirMedida(porValor ? 'qtd' : 'valor')}>{porValor ? 'Ver quantidade' : 'Ver valor'}</button></div>
-    <Arvore key={medida} titulo={'Decomposição ' + (porValor ? 'do valor aprovado' : 'da quantidade aprovada')} subtitulo={(porValor ? 'Valor' : 'Quantidade') + ' e percentual do total aprovado. Clique num item para detalhar o próximo nível.'} linhas={hierarquia} {...trilhaNoFiltro(filtros, setFiltros, ['grupoSel', 'subSel'])} niveis={['grupo', 'subgrupo', 'procedimento']} rotulos={['Grupo', 'Subgrupo', 'Procedimento']}
-      rotuloRaiz={porValor ? 'Valor aprovado' : 'Quantidade aprovada'} medida={ag => (porValor ? ag.valor : ag.qtd) > 0 ? (porValor ? ag.valor : ag.qtd) : null}
-      texto={(ag, total) => { const v = porValor ? ag.valor : ag.qtd; return (porValor ? fmt(v, 'moeda') : fmt(v)) + '  ·  ' + percentual(v, total); }}/>
-  </>;
-}
-
-export function MacAPS({ dados: e }) {
-  const c = linhas1(e.cartoes);
-  const meses = e.porMes.flatMap(x => [{ nome: x.nome, serie: 'Ambulatorial MAC aprovado', valor: num(x.ambulatorial) }, { nome: x.nome, serie: 'Hospitalar MAC aprovado', valor: num(x.hospitalar) }]);
-  return <>
-    <Cartoes classe="bi-cards-auto" itens={[['Teto MAC anual', moeda(c.teto)], ['Ambulatorial MAC aprovado', moeda(c.ambulatorial)], ['Hospitalar MAC aprovado', moeda(c.hospitalar)],
-      ['Produção sobre o teto MAC', taxa(c.razao)], ['Repasses do FNS ao MAC', moeda(c.fns)]]}/>
-    <div className="bi-acoes-pagina"><BotaoModal rotulo="Ver portarias do teto" titulo="Portarias que compõem o teto MAC">
-      <TabelaAvancada nome="Portarias do teto" colunas={[['documento', 'Portaria'], ['data', 'Data'], ['tipo', 'Tipo'], ['assunto', 'Assunto'], ['recurso', 'Recurso'], ['parcela', 'Efeito financeiro (parcela)'], ['valor', 'Valor anual da portaria', moeda]]} linhas={e.portarias}/></BotaoModal></div>
+    <div className="bi-acoes-pagina"><BotaoModal rotulo="Ver financeiro" titulo="Financeiro da classificação">
+      <p>Classificação que valeu na parcela {(e.parcela || [])[0]?.parcela || 'mais recente'} e o valor pago no componente correspondente.</p>
+      <Tabela colunas={[['dimensao', 'Componente'], ['tipo_equipe', 'Equipes'], ['classificacao', 'Classificação'], ['valor_recebido', 'Valor pago na parcela', v => moeda(num(v))]]} linhas={e.parcela || []}/>
+      <p><strong>Ainda falta:</strong> o valor que cada classificação (Ótimo, Bom, Suficiente, Regular) paga por equipe na portaria, para mostrar o que o município receberia na faixa acima. A tabela de valores da portaria não está na base.</p></BotaoModal></div>
     <div className="bi-grids" style={{ marginTop: '1rem' }}>
-      <div className="bi-full"><G titulo="Produção MAC aprovada por mês" subtitulo="A série hospitalar mostra o total do período em todos os meses." forma="coluna" unidade="moeda" classe="bi-g-alto" itens={meses}/></div>
-      <div className="bi-full bi-grids bi-prop-2-5">
-        <G titulo="Composição do teto MAC" forma="barra" unidade="moeda" classe="bi-g-medio" legenda={false} itens={barras(e.componentes)}/>
-        <G titulo="Evolução anual do teto MAC" forma="linha" unidade="moeda" classe="bi-g-medio" legenda={false} itens={barras(e.evolucao)}/>
-      </div>
-      <div className="bi-full"><G titulo="Repasses do FNS ao MAC por mês (sem FAEC)" forma="coluna" unidade="moeda" classe="bi-g-medio" legenda={false} itens={barras(e.fns)}/></div>
+      {lado('Vínculo e Acompanhamento Territorial', e.vinculo, comEquipes)}
+      {lado('Vínculo por dimensão', e.dimensao, x => x.nome + ' · ' + n(num(x.equipes_validas)) + ' equipes')}
+      {lado('Qualidade das equipes', e.qualidade, comEquipes)}
+      <div className="bi-full"><G titulo="Qualidade: percentual de equipes Ótimo por indicador (último quadrimestre)" forma="barra" unidade="taxa" classe="bi-g-topo" legenda={false} itens={barras(e.indicadores)}/></div>
     </div>
   </>;
 }
@@ -221,31 +235,66 @@ export function FragilidadesAPS({ dados: e, filtros, cruzar }) {
     <div className="bi-grids" style={{ marginTop: '1rem' }}>
       <G titulo="Fragilidades por tipo" forma="barra" classe="bi-g-medio" legenda={false} cor={{ '': '#c4452d' }} itens={barras(e.tipos)} {...sel('fragSel')}/>
       <G titulo="Equipes sujeitas à suspensão, por motivo e tempo" forma="barra" empilhado classe="bi-g-medio" itens={serie(e.suspensao)} mensagemVazia="Nenhuma equipe sujeita à suspensão."/>
-      <div className="bi-full"><G titulo="Estabelecimentos com mais fragilidades (10 maiores)" forma="barra" classe="bi-g-medio" legenda={false} cor={{ '': '#c4452d' }} itens={barras(e.estabelecimentos, x => ['CNES   ' + x.codigo])} {...sel('estabSel')}/></div>
+      <G titulo="Equipes sem financiamento" subtitulo="Equipes cadastradas no CNES sem repasse" forma="barra" classe="bi-g-medio" itens={barras(e.semFinanciamento)} legenda={false}/>
+      <G titulo="Estabelecimentos com mais fragilidades (10 maiores)" forma="barra" classe="bi-g-medio" legenda={false} cor={{ '': '#c4452d' }} itens={barras(e.estabelecimentos, x => ['CNES   ' + x.codigo])} {...sel('estabSel')}/>
     </div>
   </>;
 }
+
+// Tela que já tem lugar na navegação, mas cuja análise espera uma fonte de dados: diz o que mostrará e o que falta, em vez de ficar escondida.
+const EmPreparacao = (titulo, mostra, falta) => function EmPreparacaoAPS() {
+  return <section className="bi-box"><h2>{titulo}</h2><p>{mostra}</p><p><strong>Depende de:</strong> {falta}</p></section>;
+};
+export function ComponentesAPS({ dados: e }) {
+  const total = (e.ultima || []).reduce((t, x) => t + num(x.valor), 0), risco = linhas1(e.risco);
+  const mensal = e.mensal || [], outras = e.outras || [];
+  return <>
+    <Cartoes classe="bi-cards-auto" itens={[['Repasse da última parcela (componentes)', moeda(total)], ['Valor deixado de receber na última parcela (faixas do componente fixo)', moeda(num(risco.parcela))], ['Valor deixado de receber acumulado' + (risco.inicio ? ' (' + risco.inicio + ' a ' + risco.fim + ')' : ''), moeda(num(risco.acumulado)), 'alerta']]}/>
+    <div className="bi-grids">
+      <G titulo="Repasse da última parcela por componente" subtitulo="Componentes do pagamento da APS (Relatório APS, relatório de pagamento)." forma="barra" unidade="moeda" classe="bi-g-medio" itens={barras(e.ultima || [])}/>
+      <G titulo="Componente e tipo de equipe" subtitulo="Cada componente aberto por tipo de equipe na última parcela." forma="barra" unidade="moeda" classe="bi-g-medio" itens={barras(e.detalhe || [])}/>
+    </div>
+    <div className="bi-full"><G titulo="Repasse por componente em cada parcela" forma="coluna" empilhado="valor" unidade="moeda" classe="bi-g-medio" itens={serie(mensal)}/></div>
+    <div className="bi-full"><G titulo="Valor deixado de receber no componente fixo" subtitulo="Diferença entre o valor cheio e o pago por faixa, em cada parcela." forma="coluna" unidade="moeda" classe="bi-g-medio" itens={barras(e.perdido || [])}/></div>
+    <div className="bi-full bi-box"><h2>Equipes de saúde da família por faixa do componente fixo (última parcela)</h2>
+      <Tabela colunas={[['faixa', 'Faixa'], ['equipes', 'Equipes', v => n(num(v))], ['valor_por_equipe', 'Valor da faixa cheia por equipe', v => moeda(num(v))], ['valor_recebido', 'Valor recebido', v => moeda(num(v))], ['valor_perdido', 'Valor deixado de receber', v => moeda(num(v))]]} linhas={e.faixasTabela || []}/></div>
+    <div className="bi-full"><G titulo="Outras fontes federais: emendas, SAMU e vigilância em saúde" subtitulo="Repasses do Fundo Nacional de Saúde por mês de competência (valor líquido)." forma="coluna" empilhado="valor" unidade="moeda" classe="bi-g-medio" itens={serie(outras)}/></div>
+  </>;
+}
+const VigilanciaAPS = EmPreparacao('Vigilância em Saúde',
+  'Relatórios de vigilância em saúde do município.', 'do coletor de Vigilância em Saúde no pipeline (os endpoints do SIAPS ainda não foram mapeados).');
+const FarmaciaAPS = EmPreparacao('Assistência Farmacêutica',
+  'Relatórios de assistência farmacêutica do município.', 'do coletor de Assistência Farmacêutica no pipeline (os endpoints do SIAPS ainda não foram mapeados).');
 
 // Competência AAAAMM → "mm/aaaa" no filtro aplicado.
 const competencia = id => { const t = String(id); return /^\d{6}$/.test(t) ? t.slice(4) + '/' + t.slice(0, 4) : t; };
 // Filtros cruzados: aparecem como filtro aplicado (chip), não no painel de filtros. [chave, rótulo, 'cruzado', opções, formatador]
 const X = {
   mes: ['competenciaSel', 'Mês', 'cruzado', null, competencia], cobertura: ['coberturaSel', 'Cobertura', 'cruzado'], situacao: ['situacaoSel', 'Situação', 'cruzado'],
-  frag: ['fragSel', 'Fragilidade', 'cruzado'], estab: ['estabSel', 'Estabelecimento', 'cruzado'], cbo: ['cboSel', 'Ocupação', 'cruzado'], grupo: ['grupoSel', 'Grupo', 'cruzado'],
-  proc: ['procSel', 'Procedimento', 'cruzado'], sub: ['subSel', 'Subgrupo', 'cruzado'], procGrupo: ['procGrupoSel', 'Grupo', 'cruzado'], procSub: ['procSubSel', 'Subgrupo', 'cruzado'], fin: ['finSel', 'Financiamento', 'cruzado']
+  frag: ['fragSel', 'Fragilidade', 'cruzado'], estab: ['estabSel', 'Estabelecimento', 'cruzado'], cbo: ['cboSel', 'Ocupação', 'cruzado'],
+  proc: ['procSel', 'Procedimento', 'cruzado'], procGrupo: ['procGrupoSel', 'Grupo', 'cruzado'], procSub: ['procSubSel', 'Subgrupo', 'cruzado']
 };
 // Páginas do estudo: rota → [título, componente, consulta, campos do painel de filtros, fonte].
 export const PAGINAS_APS = {
-  'visao-geral': ['Visão geral', VisaoGeralAPS, 'visao', [X.cobertura, X.situacao, X.frag], 'Relatório APS, SIAPS, CNES, SIA/SIH, SISMAC e FNS'],
+  'visao-geral': ['Visão geral', VisaoGeralAPS, 'visao', [X.cobertura, X.situacao, X.frag], 'Relatório APS, SIAPS, CNES, e FNS'],
   'cobertura-e-equipes': ['Cobertura e equipes', CoberturaEquipesAPS, 'cobertura', [X.cobertura], 'Relatório APS (cobertura, credenciamento e pagamento), CNES e indicadores do estudo'],
-  'rede-e-profissionais': ['Rede e profissionais', RedeAPS, 'rede', [['unidades', 'Estabelecimento'], ['tipoUnidade', 'Tipo de unidade'], X.cbo, X.estab], 'CNES (estabelecimentos, equipes e vínculos)'],
+  'rede-e-profissionais': ['Rede e profissionais', RedeAPS, 'rede', [['unidades', 'Estabelecimento'], ['tipoUnidade', 'Tipo de unidade'], ['natureza', 'Natureza jurídica'], X.cbo, X.estab], 'CNES (estabelecimentos, equipes e vínculos)'],
   'producao-da-aps': ['Produção da APS', ProducaoAPS, 'producao', [['tipoEquipe', 'Tipo de equipe'], ['catInd', 'Atendimentos individuais realizados por', 'unico'], ['catOdo', 'Atendimentos odontológicos realizados por', 'unico'], X.mes], 'SIAPS (produção), SISAB (validação) e Relatório APS (ACS pagos)'],
-  'produtividade': ['Produtividade', ProdutividadeAPS, 'produtividade', [['tipoEquipeProd', 'Tipo de equipe'], ['categoriaProd', 'Categoria profissional', 'obrigatorio']], 'SIAPS e CNES (vínculos de 40 h)'],
-  // CNES: a mesma tela e os mesmos dados do estudo MAC do município (sétimo item = estudo de onde vêm os dados).
-  'cnes': ['CNES', CNESMAC, 'cnes', [...BASE, ['especialidadeSel', 'Especialidade', 'cruzado']], 'CNES (DATASUS)', null, 'mac'],
+  'cnes': ['CNES', CadastroCNESAPS, 'cnes', [['unidades', 'Estabelecimento'], ['tipoUnidade', 'Tipo de unidade'], ['natureza', 'Natureza jurídica']], 'CNES (DATASUS), escopo exclusivo da APS'],
   'procedimentos-da-aps': ['Procedimentos da APS', ProcedimentosAPS, 'procedimentos', [X.mes, X.procGrupo, X.procSub, X.proc], 'SIAPS, Ficha de Procedimentos (SIGTAP)'],
+  'componentes': ['Componentes', ComponentesAPS, 'componentes', [], 'Relatório APS (componentes do pagamento)'],
+  'vigilancia-em-saude': ['Vigilância em Saúde', VigilanciaAPS, null, [], 'SIAPS (vigilância em saúde)'],
+  'assistencia-farmaceutica': ['Assistência Farmacêutica', FarmaciaAPS, null, [], 'SIAPS (assistência farmacêutica)'],
   'vinculo-e-qualidade': ['Vínculo e qualidade', VinculoQualidadeAPS, 'vinculo', [], 'Relatório APS (classificação de vínculo e qualidade)'],
-  'producao-ambulatorial': ['Produção ambulatorial', AmbulatorialAPS, 'ambulatorial', [['unidades', 'Estabelecimento'], ['tipoUnidade', 'Tipo de unidade'], ['financiamento', 'Fonte de financiamento'], X.mes, X.fin, X.grupo, X.sub, X.proc, X.cbo], 'SIA/SUS (DATASUS)'],
-  'media-e-alta-complexidade': ['Média e alta complexidade', MacAPS, 'mac', [], 'SISMAC (teto), SIA/SIH (produção aprovada) e FNS (repasses)'],
   'fragilidades': ['Fragilidades', FragilidadesAPS, 'fragilidades', [X.frag, X.estab], 'CNES e Relatório APS (regras de fragilidade)']
+};
+
+// Navegação do estudo: 5 telas, cada uma com abas que apontam para as páginas de conteúdo acima. URL: #/aps/<id>/<tela>/<aba>.
+// Links antigos (#/aps/<id>/<página>) continuam valendo: a casca os leva para a aba equivalente.
+export const GRUPOS_APS = {
+  'panorama': ['Panorama municipal', [['panorama', 'Panorama municipal', 'visao-geral']]],
+  'equipes-e-servicos': ['Equipes e serviços', [['cobertura', 'Cobertura e equipes', 'cobertura-e-equipes'], ['rede', 'Rede e profissionais', 'rede-e-profissionais'], ['cnes', 'Cadastro CNES', 'cnes']]],
+  'financiamento': ['Financiamento APS', [['componentes', 'Componentes', 'componentes'], ['conformidade', 'Conformidade com a portaria', 'vinculo-e-qualidade']]],
+  'producao': ['Produção e vigilância', [['producao', 'Produção da APS', 'producao-da-aps'], ['sigtap', 'Procedimentos SIGTAP', 'procedimentos-da-aps'], ['vigilancia', 'Vigilância em Saúde', 'vigilancia-em-saude'], ['farmacia', 'Assistência Farmacêutica', 'assistencia-farmaceutica']]],
+  'fragilidades': ['Fragilidades', [['fragilidades', 'Fragilidades', 'fragilidades']]]
 };

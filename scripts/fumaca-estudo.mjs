@@ -63,10 +63,9 @@ const AMOSTRA = {
     siaGrupoSel: ['ambulatorial', 'procedimentoHierarquia', x => x.n1], siaSubSel: ['ambulatorial', 'procedimentoHierarquia', x => x.n2],
     procGrupoSel: ['internacoes', 'hierarquia', x => x.n1], procSubSel: ['internacoes', 'hierarquia', x => x.n2],
     spGrupoSel: ['hospitalar', 'secundarios', x => x.n1], spSubSel: ['hospitalar', 'secundarios', x => x.n2], municipioSel: ['ambulatorial', 'origem', x => x.uf + '|' + x.municipio], spProcSel: ['hospitalar', 'secundarios', x => x.n3] },
-  aps: { competenciaSel: ['producao', 'individuais', x => x.id], coberturaSel: ['visao', 'cobertura', x => x.nome], situacaoSel: ['visao', 'situacao', x => x.nome],
+  aps: { competenciaSel: ['producao', 'visitas', x => x.id], coberturaSel: ['visao', 'cobertura', x => x.nome], situacaoSel: ['visao', 'situacao', x => x.nome],
     fragSel: ['visao', 'fragilidades', x => x.nome], estabSel: ['rede', 'estabelecimentos', x => x.nome], cboSel: ['rede', 'ocupacoesSus', x => x.nome],
-    grupoSel: ['ambulatorial', 'grupos', x => x.nome], procSel: ['ambulatorial', 'procedimentos', x => x.nome], finSel: ['ambulatorial', 'financiamento', x => x.nome],
-    subSel: ['ambulatorial', 'hierarquia', x => x.subgrupo], procGrupoSel: ['procedimentos', 'hierarquia', x => x.grupo], procSubSel: ['procedimentos', 'hierarquia', x => x.subgrupo] }
+    procSel: ['procedimentos', 'topo', x => x.nome], procGrupoSel: ['procedimentos', 'hierarquia', x => x.grupo], procSubSel: ['procedimentos', 'hierarquia', x => x.subgrupo] }
 }[estudo] || {};
 for (const [chave, [pagina, consulta_, valor]] of Object.entries(AMOSTRA)) {
   const { sql, parametros } = cfg.consultas[pagina](cfg.inicial)[consulta_];
