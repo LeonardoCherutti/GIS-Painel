@@ -3,7 +3,7 @@ import { Grafico, fmt, compactarTextoMoeda } from './graficos.jsx';
 import { Cartoes, Seletor, Tabela } from './ui.jsx';
 import { TabelaAvancada } from './tabela-avancada.jsx';
 import { useState } from 'react';
-import { Hierarquia, Arvore, percentual, BotaoModal, trilhaNoFiltro, n, moeda, taxa, num, G, cruzamento } from './estudo-ui.jsx';
+import { Hierarquia, Arvore, percentual, BotaoModal, Modal, trilhaNoFiltro, n, moeda, taxa, num, G, cruzamento } from './estudo-ui.jsx';
 import { REGRA_PRODUTIVIDADE, VISITAS_POR_ACS, atendimentosPorHora } from './modelo-aps.js';
 
 // Estudo APS: páginas de conteúdo agrupadas em 5 telas com abas (GRUPOS_APS). Medidas e regras: ver modelo-aps.js.
@@ -290,12 +290,12 @@ export function VinculoQualidadeAPS({ dados: e }) {
 }
 
 export function FragilidadesAPS({ dados: e, filtros, cruzar }) {
-  const c = linhas1(e.cartoes), sel = cruzamento(filtros, cruzar);
+  const c = linhas1(e.cartoes), sel = cruzamento(filtros, cruzar), [lista, abrirLista] = useState(false);
   return <>
-    <Cartoes classe="bi-cards-auto" itens={[['Fragilidades', n(c.fragilidades), 'alerta'], ['Equipes sujeitas a suspensão', n(c.suspensoes), 'atencao'], ['ACS sem financiamento federal', n(c.acs), 'atencao']]}/>
-    <div className="bi-acoes-pagina"><BotaoModal rotulo="Ver lista de fragilidades" titulo="Lista de fragilidades">
-      <TabelaAvancada nome="Lista de fragilidades" colunas={[['fragilidade', 'Fragilidade'], ['estabelecimento', 'Estabelecimento'], ['evidencia', 'Evidência']]} linhas={e.lista} vazio="Nenhuma fragilidade registrada."/></BotaoModal></div>
-    <div className="bi-grids" style={{ marginTop: '1rem' }}>
+    <Cartoes classe="bi-cards-auto" itens={[['Fragilidades', n(c.fragilidades), 'alerta', null, null, null, () => abrirLista(true)], ['Equipes sujeitas a suspensão', n(c.suspensoes), 'atencao'], ['ACS sem financiamento federal', n(c.acs), 'atencao']]}/>
+    {lista && <Modal titulo="Lista de fragilidades" aoFechar={() => abrirLista(false)}>
+      <TabelaAvancada nome="Lista de fragilidades" colunas={[['fragilidade', 'Fragilidade'], ['estabelecimento', 'Estabelecimento'], ['evidencia', 'Evidência']]} linhas={e.lista} vazio="Nenhuma fragilidade registrada."/></Modal>}
+    <div className="bi-grids">
       <G titulo="Fragilidades por tipo" forma="barra" classe="bi-g-medio" legenda={false} cor={{ '': '#c4452d' }} itens={barras(e.tipos)} {...sel('fragSel')}/>
       <G titulo="Equipes sujeitas à suspensão, por motivo e tempo" forma="barra" empilhado classe="bi-g-medio" itens={serie(e.suspensao)} mensagemVazia="Nenhuma equipe sujeita à suspensão."/>
       <G titulo="Equipes sem financiamento" subtitulo="Equipes cadastradas no CNES sem repasse" forma="barra" classe="bi-g-medio" cor={{ '': '#c4452d' }} itens={barras(e.semFinanciamento)} legenda={false}/>

@@ -728,3 +728,8 @@ body.bi-aberto #rodape{display:none}
 .bi-cards .bi-box small.bi-card-sub{order:1}
 .bi-cards .bi-box:has(>.bi-card-sub) span{order:2}
 .bi-variacao.bi-nota-grande{font-size:.6em;font-weight:500;color:var(--ink-2)}
+.bi-box-clicavel{transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease}
+.bi-box-clicavel:hover{transform:translateY(-2px);box-shadow:var(--shadow-h)}
+.bi-box-clicavel:active{transform:translateY(0)}
+.bi-box-clicavel:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.bi .bi-box.bi-box-clicavel{cursor:pointer}
