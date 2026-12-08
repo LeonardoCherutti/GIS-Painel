@@ -317,6 +317,10 @@ export const consultasAPS = {
       lista: consulta(`SELECT fr.fragilidade, e.nome_fantasia AS estabelecimento, fr.evidencia ${base}${w.sql} ORDER BY fr.fragilidade, e.nome_fantasia, fr.evidencia`, w.valores),
       tipos: consulta(`SELECT COALESCE(fr.fragilidade, '(Em branco)') AS nome, COUNT(*) AS valor ${base}${wTipo.sql} GROUP BY 1 ORDER BY 2 DESC, 1`, wTipo.valores),
       semFinanciamento: consulta(`SELECT COALESCE(componente, '(Em branco)') AS nome, SUM(sem_financiamento) AS valor FROM fato_equipe_sem_financiamento GROUP BY 1 ORDER BY 2 DESC NULLS LAST, 1`),
+      // Equipes sujeitas a suspensão (Relatório APS), por INE, com o estabelecimento do cadastro CNES; as de maior tempo sem produção primeiro.
+      listaSuspensao: consulta(`SELECT s.ine, COALESCE(q.tipo_equipe_nome, s.tipo_equipe) AS equipe, e.nome_fantasia AS estabelecimento, s.motivo_resumo AS motivo, s.tempo
+        FROM fato_aps_suspensao s LEFT JOIN fato_cnes_equipe q ON q.ine = s.ine LEFT JOIN dim_estabelecimento e ON e.cnes = q.cnes
+        ORDER BY s.ordem_tempo DESC, equipe, estabelecimento, s.ine`),
       suspensao: consulta(`SELECT COALESCE(motivo_resumo, '(Em branco)') AS nome, COALESCE(tempo, '(Em branco)') AS serie, COUNT(*) AS valor FROM fato_aps_suspensao
         GROUP BY 1, 2, ordem_tempo ORDER BY ordem_tempo, 1`),
       estabelecimentos: consulta(topo(`SELECT COALESCE(e.nome_fantasia, '(Em branco)') AS nome, CASE WHEN COUNT(DISTINCT fr.cnes) = 1 THEN MIN(fr.cnes) ELSE 'vários' END AS codigo, COUNT(*) AS valor

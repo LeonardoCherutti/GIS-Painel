@@ -290,11 +290,13 @@ export function VinculoQualidadeAPS({ dados: e }) {
 }
 
 export function FragilidadesAPS({ dados: e, filtros, cruzar }) {
-  const c = linhas1(e.cartoes), sel = cruzamento(filtros, cruzar), [lista, abrirLista] = useState(false);
+  const c = linhas1(e.cartoes), sel = cruzamento(filtros, cruzar), [modal, abrirModal] = useState(null);
   return <>
-    <Cartoes classe="bi-cards-auto" itens={[['Fragilidades', n(c.fragilidades), 'alerta', null, null, null, () => abrirLista(true)], ['Equipes sujeitas a suspensão', n(c.suspensoes), 'atencao'], ['ACS sem financiamento federal', n(c.acs), 'atencao']]}/>
-    {lista && <Modal titulo="Lista de fragilidades" aoFechar={() => abrirLista(false)}>
+    <Cartoes classe="bi-cards-auto" itens={[['Fragilidades', n(c.fragilidades), 'alerta', null, null, null, () => abrirModal('fragilidades')], ['Equipes sujeitas a suspensão', n(c.suspensoes), 'atencao', null, null, null, () => abrirModal('suspensao')], ['ACS sem financiamento federal', n(c.acs), 'atencao']]}/>
+    {modal === 'fragilidades' && <Modal titulo="Lista de fragilidades" aoFechar={() => abrirModal(null)}>
       <TabelaAvancada nome="Lista de fragilidades" colunas={[['fragilidade', 'Fragilidade'], ['estabelecimento', 'Estabelecimento'], ['evidencia', 'Evidência']]} linhas={e.lista} vazio="Nenhuma fragilidade registrada."/></Modal>}
+    {modal === 'suspensao' && <Modal titulo="Equipes sujeitas à suspensão" aoFechar={() => abrirModal(null)}>
+      <TabelaAvancada nome="Equipes sujeitas à suspensão" colunas={[['ine', 'INE'], ['equipe', 'Tipo de equipe'], ['estabelecimento', 'Estabelecimento'], ['motivo', 'Motivo'], ['tempo', 'Tempo sem produção']]} linhas={e.listaSuspensao} vazio="Nenhuma equipe sujeita à suspensão."/></Modal>}
     <div className="bi-grids">
       <G titulo="Fragilidades por tipo" forma="barra" classe="bi-g-medio" legenda={false} cor={{ '': '#c4452d' }} itens={barras(e.tipos)} {...sel('fragSel')}/>
       <G titulo="Equipes sujeitas à suspensão, por motivo e tempo" forma="barra" empilhado classe="bi-g-medio" itens={serie(e.suspensao)} mensagemVazia="Nenhuma equipe sujeita à suspensão."/>
