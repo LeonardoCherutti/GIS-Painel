@@ -325,6 +325,31 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
   const areaMultipla = area && forma === 'linha' && !horizontal && series.length > 1;
   // Nome da série única (aparece na dica): "Valor" só para dinheiro; quantidades, taxas e médias têm o próprio nome.
   const nomePadrao = { moeda: 'Valor', moeda0: 'Valor', moeda2: 'Valor', taxa: 'Variação', taxaPublicada: 'Taxa', dias: 'Média de permanência', dec1: 'Média' }[unidade] || 'Quantidade';
+  // rotulosNaVariacao (linhas): o primeiro mês sempre mostra o valor; os seguintes só quando o valor mostrado muda em relação ao mês anterior.
+  // Rótulos do mesmo mês que se encostariam são empilhados na vertical (o de valor menor fica rente ao ponto), sem se sobrepor.
+  const variacaoLinha = rotulosNaVariacao && forma === 'linha' && !horizontal && !linhaZero;
+  const mostraRotulo = (c, indice, nome) => {
+    const v = valor.get(c + SEP + nome);
+    if (v == null) return false;
+    const anterior = indice > 0 ? valor.get(cats[indice - 1] + SEP + nome) : null;
+    return anterior == null || rotulo(anterior, nome) !== rotulo(v, nome);
+  };
+  const deslocRotulo = new Map();
+  let deslocMax = 0;
+  if (variacaoLinha) {
+    const todos = itens.map(x => Number(x.valor)).filter(Number.isFinite), maior = Math.max(0, ...todos), faixa = Math.max(1e-9, maior - Math.min(0, ...todos));
+    const ALTURA_PLOTAGEM = 300, ALTURA_ROTULO = 21, FOLGA = 2, DIST = 7;
+    cats.forEach((c, indice) => {
+      let topo = Infinity;
+      series.filter(n => mostraRotulo(c, indice, n)).map(n => ({ n, v: Number(valor.get(c + SEP + n)) })).sort((a, b) => a.v - b.v).forEach(({ n, v }) => {
+        const y = (maior - v) / faixa * ALTURA_PLOTAGEM, base = y - DIST;
+        const desloc = Number.isFinite(topo) && base > topo - FOLGA ? base - (topo - FOLGA) : 0;
+        topo = base - desloc - ALTURA_ROTULO;
+        deslocRotulo.set(c + SEP + n, desloc);
+        deslocMax = Math.max(deslocMax, desloc);
+      });
+    });
+  }
   const lista = series.map((nome, i) => {
     const linha = eixo2.includes(nome) || nomesLinha.includes(nome) || (forma === 'linha' && !horizontal);
     const cd = cores[cor[nome]] ?? cor[nome] ?? paleta[i % paleta.length]; // cor[nome]: nome de tom do tema (alerta, atencao, ok) ou cor CSS
@@ -365,10 +390,9 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
       areaStyle: linha && areaUnica ? (linhaZero ? areaGradienteZero(cd, cores.alerta, cats.map(c => valor.get(c + SEP + nome))) : areaGradiente(cd)) : linha && areaMultipla ? areaGradiente(cd, .4, .24) : undefined,
       label: { show: linha ? rotulos : comRotulo, position: dentro && !linha ? 'inside' : horizontal ? (espelhado ? 'left' : 'right') : 'top', distance: 5, color: dentro && !linha ? '#fff' : texto, fontSize: fonteRotulo, fontWeight: 600,
         // rotulosNaVariacao: o rótulo leva o fundo da cor da linha da série.
-        ...(linha && rotulosNaVariacao ? { color: textoSobre(cd), backgroundColor: cd, borderRadius: 4, padding: [2, 5], distance: 7 } : {}),
+        ...(linha && variacaoLinha ? { color: textoSobre(cd), backgroundColor: cd, borderRadius: 4, padding: [2, 5], distance: 7 } : {}),
         formatter: p => segmentos && !p.value ? '' : rotulo(p.data?.real ?? p.value, nome) },
-      // Com rotulosNaVariacao os rótulos de todas as séries se afastam na vertical em vez de sumir quando se encostam.
-      labelLayout: linha && rotulosNaVariacao ? { moveOverlap: 'shiftY' } : { hideOverlap: true },
+      labelLayout: linha && variacaoLinha ? undefined : { hideOverlap: true },
       data: cats.map((c, indice) => {
         const v = valor.get(c + SEP + nome);
         if (v == null) return { name: c, value: null };
@@ -379,11 +403,7 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
           ...(destaque.size ? { itemStyle: realce, symbolSize: linha && !apagado ? 12 : undefined } : {}),
           // Taxas de evolução: o rótulo de valores negativos vai abaixo do ponto, longe da linha do zero.
           ...(linha && linhaZero && !horizontal && Number(v) < 0 ? { label: { position: 'bottom' } } : {}) };
-        // rotulosNaVariacao: o primeiro mês sempre mostra o valor; os seguintes só quando o valor mostrado muda em relação ao mês anterior.
-        if (linha && rotulosNaVariacao && indice > 0) {
-          const anterior = valor.get(cats[indice - 1] + SEP + nome);
-          if (anterior != null && rotulo(anterior, nome) === rotulo(v, nome)) ponto.label = { ...(ponto.label || {}), show: false };
-        }
+        if (linha && variacaoLinha) ponto.label = mostraRotulo(c, indice, nome) ? { ...(ponto.label || {}), distance: 7 + (deslocRotulo.get(c + SEP + nome) || 0) } : { ...(ponto.label || {}), show: false };
         if (!empilhado || linha || topo.get(c) !== nome) return ponto;
         return { ...ponto, itemStyle: { ...realce, borderRadius: raio }, label: somaNoTopo && rotulos ? { show: true, position: horizontal ? (espelhado ? 'left' : 'right') : 'top', distance: 5, color: texto, fontSize: fonteRotulo, fontWeight: 600,
           formatter: () => breve(total(c), unidade) } : undefined };
@@ -405,7 +425,7 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
   if (eixo2.length) yValor.push({ ...eixo, type: 'value', show: false, position: 'right' });
   return {
     legend: legenda && series.length > 1 ? { top: 0, left: 0, type: 'scroll', data: segmentos ? series.filter(Boolean) : undefined, icon: 'circle', itemWidth: 9, itemHeight: 9, textStyle: { color: texto } } : undefined,
-    grid: horizontal ? { left: espelhado ? 80 : espaco + 10, right: espelhado ? espaco + 10 : 80, top: legenda && series.length > 1 ? 34 : 14, bottom: 12 } : { left: 14, right: 14, top: legenda && series.length > 1 ? 50 : 32, bottom: 34 + (linhasRotulo - 1) * 16 },
+    grid: horizontal ? { left: espelhado ? 80 : espaco + 10, right: espelhado ? espaco + 10 : 80, top: legenda && series.length > 1 ? 34 : 14, bottom: 12 } : { left: 14, right: 14, top: (legenda && series.length > 1 ? 50 : 32) + deslocMax, bottom: 34 + (linhasRotulo - 1) * 16 },
     tooltip: { trigger: 'axis', renderMode: 'richText', confine: true, axisPointer: { type: barras.length ? 'shadow' : 'line' },
       formatter: pontos => {
         const lista2 = [].concat(pontos).filter(p => p.value != null && p.seriesName !== '__total');
