@@ -287,7 +287,7 @@ const textoSobre = cor => {
 
 // Gráfico genérico de séries (colunas, linhas ou barras; agrupado, empilhado ou 100%). Itens: { nome (categoria), serie, valor }.
 function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
-  const { forma = 'coluna', empilhado = false, eixo2 = [], unidade2 = '', rotulos = true, cor = {}, legenda = true, area = false, espelhado = false, linhaZero = false, segmentos = false, compactarAusentes = false, rotulosNaVariacao = false, linhas: nomesLinha = [] } = cfg; // linhas: séries desenhadas como linha no mesmo eixo das colunas
+  const { forma = 'coluna', empilhado = false, eixo2 = [], unidade2 = '', rotulos = true, cor = {}, legenda = true, area = false, espelhado = false, piramide = false, linhaZero = false, segmentos = false, compactarAusentes = false, rotulosNaVariacao = false, linhas: nomesLinha = [] } = cfg; // linhas: séries desenhadas como linha no mesmo eixo das colunas
   const destaque = new Set((cfg.destaque || []).map(String));
   const texto = cores.texto, SEP = '\u0000';
   const cats = [...new Set(itens.map(x => x.nome))];
@@ -299,6 +299,8 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
   const horizontal = forma === 'barra';
   // Segmentos: cada fatia tem um comprimento mínimo (5% da maior barra) para caber o próprio valor; rótulos e dicas seguem mostrando o valor real.
   const maiorTotal = Math.max(0, ...cats.map(c => series.filter(n => !eixo2.includes(n)).reduce((soma, n) => soma + Number(valor.get(c + SEP + n) || 0), 0)));
+  // piramide: duas séries lado a lado no mesmo eixo; a primeira (Homens) é desenhada à esquerda do zero, mas rótulos e dicas mostram o valor real.
+  const lado = nome => piramide && nome === series[0] ? -1 : 1;
   const visual = v => segmentos && horizontal && empilhado && empilhado !== '100' && Number(v) > 0 ? Math.max(Number(v), maiorTotal * .05) : v;
   // Poucas colunas = barras largas e espaço de sobra: o valor cresce. Muitas colunas: fonte compacta.
   const fonteRotulo = horizontal || forma === 'linha' ? 11 : cats.length <= 4 ? 16 : cats.length <= 8 ? 14 : cats.length <= 14 ? 12 : 11;
@@ -354,7 +356,7 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
     const linha = eixo2.includes(nome) || nomesLinha.includes(nome) || (forma === 'linha' && !horizontal);
     const cd = cores[cor[nome]] ?? cor[nome] ?? paleta[i % paleta.length]; // cor[nome]: nome de tom do tema (alerta, atencao, ok) ou cor CSS
     const raio = horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0];
-    const espessura = linha ? {} : empilhado || barras.length === 1 ? (horizontal ? BARRA : COLUNA)
+    const espessura = linha ? {} : empilhado || piramide || barras.length === 1 ? (horizontal ? BARRA : COLUNA)
       : { barMaxWidth: horizontal ? 30 : 40, barGap: '10%', barCategoryGap: horizontal ? '26%' : '30%' };
     if (colunaCompacta && !linha) return {
       name: nome || nomePadrao, type: 'custom', yAxisIndex: 0,
@@ -383,12 +385,12 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
     };
     return {
       name: nome || nomePadrao, type: linha ? 'line' : 'bar', yAxisIndex: eixo2.includes(nome) ? 1 : 0,
-      stack: empilhado && !linha ? 'total' : undefined, smooth: linha ? 0.3 : undefined, smoothMonotone: linha ? 'x' : undefined, symbol: linha ? 'circle' : undefined, symbolSize: linha ? 7 : undefined,
+      stack: piramide && !linha ? 'piramide' : empilhado && !linha ? 'total' : undefined, smooth: linha ? 0.3 : undefined, smoothMonotone: linha ? 'x' : undefined, symbol: linha ? 'circle' : undefined, symbolSize: linha ? 7 : undefined,
       ...espessura, itemStyle: { color: cd, borderWidth: 0, borderRadius: linha || empilhado ? undefined : raio }, lineStyle: linha ? { width: 2.5, color: cd } : undefined, emphasis: { focus: 'series' },
       // linhaZero: referência tracejada em zero (taxas de evolução, que ficam acima e abaixo de zero).
       markLine: linha && linhaZero ? { silent: true, symbol: 'none', label: { show: false }, lineStyle: { type: 'dashed', width: 1.2, color: cores.texto, opacity: .55 }, data: [{ yAxis: 0 }] } : undefined,
       areaStyle: linha && areaUnica ? (linhaZero ? areaGradienteZero(cd, cores.alerta, cats.map(c => valor.get(c + SEP + nome))) : areaGradiente(cd)) : linha && areaMultipla ? areaGradiente(cd, .4, .24) : undefined,
-      label: { show: linha ? rotulos : comRotulo, position: dentro && !linha ? 'inside' : horizontal ? (espelhado ? 'left' : 'right') : 'top', distance: 5, color: dentro && !linha ? '#fff' : texto, fontSize: fonteRotulo, fontWeight: 600,
+      label: { show: linha ? rotulos : comRotulo, position: dentro && !linha ? 'inside' : horizontal ? (espelhado || lado(nome) < 0 ? 'left' : 'right') : 'top', distance: 5, color: dentro && !linha ? '#fff' : texto, fontSize: fonteRotulo, fontWeight: 600,
         // rotulosNaVariacao: o rótulo leva o fundo da cor da linha da série.
         ...(linha && variacaoLinha ? { color: textoSobre(cd), backgroundColor: cd, borderRadius: 4, padding: [2, 5], distance: 7 } : {}),
         formatter: p => segmentos && !p.value ? '' : rotulo(p.data?.real ?? p.value, nome) },
@@ -399,7 +401,7 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
         // Seleção do filtro cruzado: o item escolhido fica em evidência e os demais esmaecem.
         const apagado = destaque.size > 0 && !destaque.has(String(c));
         const realce = destaque.size === 0 ? {} : linha ? (apagado ? { opacity: .35 } : { borderColor: '#fff', borderWidth: 2 }) : apagado ? { opacity: .3 } : {};
-        const ponto = { name: c, value: empilhado === '100' && !eixo2.includes(nome) ? (total(c) ? 100 * v / total(c) : null) : visual(v), real: v,
+        const ponto = { name: c, value: empilhado === '100' && !eixo2.includes(nome) ? (total(c) ? 100 * v / total(c) : null) : lado(nome) * visual(v), real: v,
           ...(destaque.size ? { itemStyle: realce, symbolSize: linha && !apagado ? 12 : undefined } : {}),
           // Taxas de evolução: o rótulo de valores negativos vai abaixo do ponto, longe da linha do zero.
           ...(linha && linhaZero && !horizontal && Number(v) < 0 ? { label: { position: 'bottom' } } : {}) };
@@ -421,6 +423,8 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
   // Linhas que cada rótulo ocupa ao quebrar por palavras (aproximação com 6,8 px por caractere); a margem inferior do gráfico acompanha a maior.
   const linhasDe = texto => { let linhas = 1, atual = 0; for (const palavra of String(texto).split(/\s+/)) { const w = palavra.length * 7.2; if (atual && atual + 7.2 + w > larguraRotulo) { linhas++; atual = w; } else atual += (atual ? 7.2 : 0) + w; } return linhas; };
   const linhasRotulo = quebra ? Math.min(4, Math.max(...cats.map(linhasDe))) : 1;
+  // Eixo simétrico: o zero fica no centro e as duas metades têm a mesma escala (com folga para os rótulos).
+  const maiorLado = Math.max(1, ...itens.map(x => Math.abs(Number(x.valor) || 0))) * 1.18;
   const yValor = [{ ...eixo, type: 'value', max: empilhado === '100' ? 100 : undefined, ...(colunas ? { axisLabel: { show: false }, ...gradeTracejada(cores) } : { show: false }) }];
   if (eixo2.length) yValor.push({ ...eixo, type: 'value', show: false, position: 'right' });
   return {
@@ -436,9 +440,9 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
           return p.marker + ' ' + p.seriesName + '   ' + fmt(real, u(p.seriesName)) + (empilhado === '100' ? '  (' + Number(p.value).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%)' : '');
         }), ...(dicas.get(String(cabecalho)) || [])].join('\n');
       } },
-    xAxis: horizontal ? { ...eixo, type: 'value', show: false, inverse: espelhado, max: empilhado === '100' ? 100 : undefined }
+    xAxis: horizontal ? { ...eixo, type: 'value', show: false, inverse: espelhado, max: empilhado === '100' ? 100 : piramide ? maiorLado : undefined, min: piramide ? -maiorLado : undefined }
       : { ...eixo, type: 'category', data: cats, axisLabel: quebra ? { color: texto, interval: 0, width: larguraRotulo, overflow: 'break', lineHeight: 15, margin: 10 } : { color: texto, hideOverlap: true, margin: 10 } },
-    yAxis: horizontal ? { ...eixo, type: 'category', inverse: true, position: espelhado ? 'right' : 'left', data: cats, axisLabel: { interval: 0, color: texto, width: espaco, overflow: 'truncate', fontSize: largura < 500 ? 10 : 12 } }
+    yAxis: horizontal ? { ...eixo, type: 'category', inverse: true, position: espelhado ? 'right' : 'left', ...(piramide ? { axisLine: { show: false, onZero: false } } : {}), data: cats, axisLabel: { interval: 0, color: texto, width: espaco, overflow: 'truncate', fontSize: largura < 500 ? 10 : 12 } }
       : yValor.length > 1 ? yValor : yValor[0],
     series: lista
   };
@@ -556,7 +560,7 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
   }, [assinatura, temDados, compacto]);
   const plot = <div className="bi-plot" ref={ref} role="img" aria-label={titulo}
     style={rolagem ? { minWidth: nCats * porCategoria + 28 } :
-      barrasVert ? { minHeight: Math.max(230, nCats * (serie?.empilhado ? 1 : nSeries) * 26 + 32) } : undefined}/>;
+      barrasVert ? { minHeight: Math.max(230, nCats * (serie?.empilhado || serie?.piramide ? 1 : nSeries) * (serie?.piramide ? 24 : 26) + 32) } : undefined}/>;
   return <section className={'bi-box bi-chart '+classe+(carregando?' bi-chart-carregando':'')} aria-label={titulo} aria-busy={carregando||undefined}>
     <div className="bi-chart-head"><div><h2>{titulo}{info && <span className="bi-info" tabIndex={0} role="note" aria-label={info}><svg viewBox="0 0 16 16" width="9" height="9" fill="currentColor" aria-hidden="true"><circle cx="8" cy="2.6" r="1.6"/><rect x="6.6" y="5.6" width="2.8" height="9" rx="1.2"/></svg><span className="bi-info-texto">{info}</span></span>}</h2>{subtitulo && <p>{subtitulo}</p>}</div>
       <div className="bi-actions">{controle}{voltar && <button onClick={voltar}>Subir um nível</button>}

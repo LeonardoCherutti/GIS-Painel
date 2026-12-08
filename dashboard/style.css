@@ -744,3 +744,7 @@ body.bi-aberto #rodape{display:none}
 .bi-modal-largo.bi-modal-extra{width:min(1600px,calc(100vw - 2rem))}
 /* Tabelas dentro de modais: altura limitada, para a rolagem acontecer na tabela e as linhas carregarem sob demanda (100 por vez), como nas telas de detalhe. */
 .bi-modal-largo .bi-tav-scroll{max-height:min(58dvh,560px)}
+/* Pirâmide etária: gráfico único com cartões-resumo em coluna ao lado. */
+.bi-piramide{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);gap:1rem;align-items:stretch}
+.bi-piramide .bi-cards{display:grid;grid-template-columns:1fr;grid-auto-rows:1fr;gap:1rem;margin:0}
+@media (max-width:900px){.bi-piramide{grid-template-columns:minmax(0,1fr)}}

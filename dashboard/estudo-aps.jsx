@@ -85,14 +85,23 @@ function Cobertura({ e, sel }) {
 // Faixas etárias da pirâmide: soma entre duas faixas de `ordem` (idade inicial) e total geral.
 const faixaEtaria = (linhas, de, ate = 999) => (linhas || []).filter(x => num(x.ordem) >= de && num(x.ordem) <= ate).reduce((t, x) => t + num(x.valor), 0);
 
-// Pirâmide etária: homens à esquerda e mulheres à direita, da faixa mais velha (topo) para a mais jovem.
+// Pirâmide etária: um só gráfico, homens à esquerda e mulheres à direita (da faixa mais velha, no topo, para a mais jovem), com cartões-resumo ao lado.
 function Piramide({ linhas }) {
   if (!linhas?.length) return <div className="bi-full"><p className="bi-nota">Estrutura etária indisponível nesta versão dos dados: trate e envie o município de novo para incluí-la.</p></div>;
-  const subtitulo = 'População por faixa etária (IBGE). Total na pirâmide: ' + n(faixaEtaria(linhas, 0)) + ' pessoas.';
-  const lado = sexo => linhas.filter(x => x.serie === sexo).sort((a, b) => num(b.ordem) - num(a.ordem)).map(x => ({ nome: x.nome, valor: num(x.valor) }));
-  return <div className="bi-full bi-grids">
-    <G titulo="Estrutura etária · Homens" subtitulo={subtitulo} forma="barra" unidade="numero" classe="bi-g-alto" itens={lado('Homens')} legenda={false} cor={{ '': '#2f6fa8' }} espelhado/>
-    <G titulo="Estrutura etária · Mulheres" subtitulo={subtitulo} forma="barra" unidade="numero" classe="bi-g-alto" itens={lado('Mulheres')} legenda={false} cor={{ '': '#c4577a' }}/>
+  const total = faixaEtaria(linhas, 0), subtitulo = 'População por faixa etária (IBGE). Total na pirâmide: ' + n(total) + ' pessoas.';
+  const itens = ['Homens', 'Mulheres'].flatMap(sexo => linhas.filter(x => x.serie === sexo).sort((a, b) => num(b.ordem) - num(a.ordem)).map(x => ({ nome: x.nome, serie: sexo, valor: num(x.valor) })));
+  const pct = v => total ? (v / total * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '% da população' : undefined;
+  const soma = (de, ate, sexo) => faixaEtaria(linhas.filter(x => !sexo || x.serie === sexo), de, ate);
+  // Faixas de 5 anos: "20 a 49 anos" = 20 a 24 ... 45 a 49; idade fértil = mulheres de 15 a 49 anos.
+  const cartoes = [
+    ['20 a 49 anos', n(soma(20, 45)), null, null, null, pct(soma(20, 45))],
+    ['Mulheres em idade fértil (15 a 49 anos)', n(soma(15, 45, 'Mulheres')), null, null, null, pct(soma(15, 45, 'Mulheres'))],
+    ['Crianças menores de 5 anos', n(soma(0, 0)), null, null, null, pct(soma(0, 0))],
+    ['Idosos de 60 anos ou mais', n(soma(60)), null, null, null, pct(soma(60))]
+  ];
+  return <div className="bi-full bi-piramide">
+    <G titulo="Estrutura etária" subtitulo={subtitulo} forma="barra" unidade="numero" classe="bi-g-topo" itens={itens} cor={{ Homens: '#2f6fa8', Mulheres: '#c4577a' }} serie={{ piramide: true }}/>
+    <Cartoes classe="bi-cards-coluna" itens={cartoes}/>
   </div>;
 }
 
