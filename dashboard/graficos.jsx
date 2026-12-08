@@ -381,9 +381,9 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
   const colunas = !horizontal && barras.length > 0;
   // Poucas categorias com nome longo (colunas): o rótulo do eixo X quebra em linhas em vez de ficar oculto por sobreposição.
   const larguraRotulo = Math.max(44, (largura - 28) / Math.max(cats.length, 1) - 10);
-  const quebra = !horizontal && cats.length > 1 && cats.length <= 8 && cats.some(c => String(c).length * 6.5 > larguraRotulo);
+  const quebra = !horizontal && cats.length > 1 && cats.length <= 12 && cats.some(c => String(c).length * 7.2 > larguraRotulo);
   // Linhas que cada rótulo ocupa ao quebrar por palavras (aproximação com 6,8 px por caractere); a margem inferior do gráfico acompanha a maior.
-  const linhasDe = texto => { let linhas = 1, atual = 0; for (const palavra of String(texto).split(/\s+/)) { const w = palavra.length * 6.8; if (atual && atual + 6.8 + w > larguraRotulo) { linhas++; atual = w; } else atual += (atual ? 6.8 : 0) + w; } return linhas; };
+  const linhasDe = texto => { let linhas = 1, atual = 0; for (const palavra of String(texto).split(/\s+/)) { const w = palavra.length * 7.2; if (atual && atual + 7.2 + w > larguraRotulo) { linhas++; atual = w; } else atual += (atual ? 7.2 : 0) + w; } return linhas; };
   const linhasRotulo = quebra ? Math.min(4, Math.max(...cats.map(linhasDe))) : 1;
   const yValor = [{ ...eixo, type: 'value', max: empilhado === '100' ? 100 : undefined, ...(colunas ? { axisLabel: { show: false }, ...gradeTracejada(cores) } : { show: false }) }];
   if (eixo2.length) yValor.push({ ...eixo, type: 'value', show: false, position: 'right' });

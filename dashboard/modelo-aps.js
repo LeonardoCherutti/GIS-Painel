@@ -148,9 +148,16 @@ export const consultasAPS = {
       (SELECT SUM(credenciado) FROM fato_aps_equipe_pagamento WHERE ultima_parcela AND componente = 'ACS (direto)') AS credenciados,
       (SELECT SUM(pago) FROM fato_aps_equipe_pagamento WHERE ultima_parcela AND componente = 'ACS (direto)') AS pagos,
       ${indicador('ACS_CNES')} AS cnes, ${indicador('ACS_SEM_FINANCIAMENTO')} AS sem_financiamento, ${indicador('ACS_CUSTO_MENSAL')} AS custo`),
-    tabela: consulta(`SELECT COALESCE(componente, '(Em branco)') AS equipe, SUM(teto) AS teto, NULLIF(GREATEST(SUM(credenciado), 0), 0) AS credenciadas,
-        NULLIF(GREATEST(SUM(homologado), 0), 0) AS homologadas, NULLIF(GREATEST(SUM(pago), 0), 0) AS pagas, SUM(saldo_ate_teto) AS saldo
-      FROM fato_aps_equipe_pagamento WHERE ultima_parcela GROUP BY 1 ORDER BY teto DESC NULLS LAST, 1`),
+    // Teto, credenciadas, homologadas, pagas e saldo (Relatório APS, última parcela) ao lado das equipes ativas no CNES (escopo APS).
+    // O CNES não distingue a modalidade da eSB: as eSB entram em "eSB 40h". ACS: profissionais com CBO de agente cadastrados no CNES. eCR não tem componente no pagamento.
+    tabela: consulta(`WITH pg AS (SELECT COALESCE(componente, '(Em branco)') AS equipe, SUM(teto) AS teto, NULLIF(GREATEST(SUM(credenciado), 0), 0) AS credenciadas,
+          NULLIF(GREATEST(SUM(homologado), 0), 0) AS homologadas, NULLIF(GREATEST(SUM(pago), 0), 0) AS pagas, SUM(saldo_ate_teto) AS saldo
+        FROM fato_aps_equipe_pagamento WHERE ultima_parcela GROUP BY 1),
+      cn AS (SELECT CASE CAST(q.tipo_equipe AS VARCHAR) WHEN '70' THEN 'eSF' WHEN '71' THEN 'eSB 40h' WHEN '72' THEN 'eMulti' WHEN '73' THEN 'eCR' WHEN '74' THEN 'eAPP' WHEN '76' THEN 'eAP' END AS equipe,
+          COUNT(*) AS cnes FROM fato_cnes_equipe q JOIN dim_estabelecimento e ON e.co_unidade = q.co_unidade WHERE e.no_escopo AND q.ativa GROUP BY 1)
+      SELECT COALESCE(pg.equipe, cn.equipe) AS equipe, pg.teto, pg.credenciadas, pg.homologadas, pg.pagas, pg.saldo,
+        COALESCE(cn.cnes, CASE WHEN pg.equipe = 'ACS (direto)' THEN ${indicador('ACS_CNES')} END) AS cadastradas
+      FROM pg FULL JOIN cn ON cn.equipe = pg.equipe WHERE COALESCE(pg.equipe, cn.equipe) IS NOT NULL ORDER BY pg.teto DESC NULLS LAST, 1`),
     credenciamento: consulta(`SELECT COALESCE(categoria, '(Em branco)') AS nome, COALESCE(situacao, '(Em branco)') AS serie, COUNT(*) AS valor
       FROM fato_aps_credenciamento GROUP BY 1, 2 ORDER BY 1, 2`),
     repasseUltima: consulta(`SELECT COALESCE(plano_orcamentario, '(Em branco)') AS nome, SUM(repasse_efetivo) AS valor FROM fato_aps_plano WHERE ultima_parcela

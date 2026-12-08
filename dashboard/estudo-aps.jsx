@@ -130,7 +130,7 @@ export function CoberturaEquipesAPS({ dados: e, filtros, cruzar }) {
   const a = linhas1(e.acs), ref = linhas1(e.referencias), sel = cruzamento(filtros, cruzar);
   const referencia = 'Parcela ' + (ref.parcela || 'mais recente') + (ref.competencia_cnes ? ' · competência CNES ' + mesAno(ref.competencia_cnes) : '') + '.';
   const equipes = e.tabela
-    .flatMap(x => [['Teto', x.teto], ['Credenciadas', x.credenciadas], ['Homologadas', x.homologadas], ['Pagas', x.pagas], ['Saldo', x.saldo]]
+    .flatMap(x => [['Teto', x.teto], ['Cadastradas no CNES', x.cadastradas], ['Credenciadas', x.credenciadas], ['Homologadas', x.homologadas], ['Pagas', x.pagas], ['Saldo', x.saldo]]
     .filter(([, v]) => v != null)
     .map(([s, v]) => ({ nome: x.equipe, serie: s, valor: num(v) })));
   return <>
@@ -138,7 +138,7 @@ export function CoberturaEquipesAPS({ dados: e, filtros, cruzar }) {
     <div className="bi-grids">
       <Cobertura e={e} sel={sel}/>
       <div className="bi-full bi-coluna-acoplada">
-        <G titulo="Equipes: teto, credenciadas, homologadas, pagas e saldo" subtitulo={referencia} forma="coluna" classe="bi-g-medio bi-acopla-baixo" itens={equipes}
+        <G titulo="Equipes: teto, cadastradas no CNES, credenciadas, homologadas, pagas e saldo" subtitulo={referencia} forma="coluna" classe="bi-g-medio bi-acopla-baixo" itens={equipes}
           serie={{ compactarAusentes: true, ordemSeries: ['Teto', 'Credenciadas', 'Homologadas', 'Pagas', 'Saldo'] }}/>
       <div className="bi-cards bi-cards-acoplados bi-cards-um"><div className="bi-box bi-tom-alerta"><div className="bi-duplo">
         <div><strong>{n(a.sem_financiamento)}</strong><span>ACS sem financiamento federal</span></div>
@@ -188,8 +188,8 @@ function ResumoVisitas({ visitas, pessoas, esperadas }) {
   const acs = new Map((esperadas || []).map(x => [x.nome, num(x.acs_pagos)]));
   const pares = v.filter(x => acs.get(x.nome)), porAcs = pares.length ? pares.reduce((t, x) => t + x.valor / acs.get(x.nome), 0) / pares.length : null;
   const pes = (pessoas || []).reduce((t, x) => t + (num(x.valor) || 0), 0);
-  return <Cartoes classe="bi-cards-auto" itens={[['Visitas no período', n(total)], ['Pessoas visitadas (soma mensal)', n(pes)], ['Média mensal de visitas', n(Math.round(total / v.length))],
-    ['Maior produção · ' + pico.nome, n(pico.valor)], ['Média mensal por ACS pago', porAcs == null ? '—' : n(Math.round(porAcs)) + ' (meta ' + VISITAS_POR_ACS + ')']]}/>;
+  return <Cartoes classe="bi-cards-auto" itens={[['Pessoas visitadas (soma mensal)', n(pes)], ['Média mensal de visitas', n(Math.round(total / v.length))],
+    ['Maior produção · ' + pico.nome, n(pico.valor)], ['Média mensal por ACS pago', porAcs == null ? '—' : n(Math.round(porAcs))]]}/>;
 }
 
 export function ProducaoAPS({ dados: e, filtros, cruzar, setFiltros, opcoes }) {
