@@ -74,12 +74,13 @@ function coberturaItens(linhas) {
 }
 
 // Cobertura: o gráfico do último mês ocupa 1/4 da linha e a evolução 3/4.
-function Cobertura({ e, sel }) {
-  const ref = linhas1(e.referencias);
-  return <div className="bi-full bi-grids bi-prop-1-3">
-    <G titulo="Percentual de cobertura" forma="coluna" unidade="taxa" classe="bi-g-medio" itens={barras(e.cobertura)} {...sel('coberturaSel')}/>
-    <G titulo="Evolução do percentual de cobertura" forma="linha" unidade="taxa" classe="bi-g-medio" rotulosNaVariacao itens={coberturaItens(e.coberturaMes)}/>
-  </div>;
+// Cobertura: o gráfico de barras fica no Panorama municipal e a evolução mensal, em Equipes e serviços.
+function CoberturaBarras({ e, sel }) {
+  return <G titulo="Percentual de cobertura" forma="coluna" unidade="taxa" classe="bi-g-medio" itens={barras(e.cobertura)} {...sel('coberturaSel')}/>;
+}
+
+function CoberturaEvolucao({ e }) {
+  return <div className="bi-full"><G titulo="Evolução do percentual de cobertura" forma="linha" unidade="taxa" classe="bi-g-medio" rotulosNaVariacao itens={coberturaItens(e.coberturaMes)}/></div>;
 }
 
 // Faixas etárias da pirâmide: soma entre duas faixas de `ordem` (idade inicial) e total geral.
@@ -111,7 +112,7 @@ export function VisaoGeralAPS({ dados: e, filtros, cruzar }) {
     <Cartoes classe="bi-cards-auto" itens={[['População', n(c.populacao)], ['Estabelecimentos APS sob gestão municipal', n(c.estabelecimentos)], ['Profissionais SUS', n(c.profissionais_sus)]]}/>
     {e.homologadas?.length > 0 && <Cartoes classe="bi-cards-auto" itens={e.homologadas.map(x => ['', n(num(x.homologadas)), null, null, { texto: x.nome, grande: true }, 'Pagas: ' + (n(num(x.pagas)) ?? '—')])}/>}
     <div className="bi-grids">
-      <Cobertura e={e} sel={sel}/>
+      <CoberturaBarras e={e} sel={sel}/>
       <G titulo="Estabelecimentos por tipo de unidade" subtitulo="Estabelecimentos do escopo APS." forma="barra" classe="bi-g-medio" itens={barras(e.tipos, x => ['Com fragilidade   ' + n(num(x.com_fragilidade))])} legenda={false}/>
       <G titulo="Equipes ativas no CNES" forma="barra" classe="bi-g-medio" itens={barras(e.equipesTipo, x => ['Credenciadas   ' + (n(num(x.credenciadas)) ?? '—'), 'Homologadas   ' + (n(num(x.homologadas)) ?? '—'), 'Pagas   ' + (n(num(x.pagas)) ?? '—')])} legenda={false}/>
       <div className="bi-full"><G titulo="Atendimentos individuais na Atenção Primária" forma="linha" classe="bi-g-medio" itens={barras(e.atendimentos, dicaPorTipo(e.atendimentosTipo))} legenda={false}/></div>
@@ -182,7 +183,7 @@ export function CoberturaEquipesAPS({ dados: e, filtros, cruzar }) {
   return <>
     <ResumoRepasse linhas={e.repasseParcela} lista={e.repasseLista}/>
     <div className="bi-grids">
-      <Cobertura e={e} sel={sel}/>
+      <CoberturaEvolucao e={e}/>
       <div className="bi-full bi-coluna-acoplada">
         <G titulo="Equipes: credenciadas, homologadas e pagas" subtitulo={referencia} forma="coluna" classe="bi-g-medio bi-acopla-baixo" itens={equipes}
           serie={{ compactarAusentes: true, ordemSeries: ['Credenciadas', 'Homologadas', 'Pagas'] }}/>
