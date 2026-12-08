@@ -74,7 +74,7 @@ export function PaginasSidebar({ itens, aria }) {
     {createPortal(<>
       <aside ref={painel} id="bi-sidebar" className={'bi-sidebar' + (aberto ? ' aberta' : '')} aria-label={aria} aria-hidden={!aberto} inert={!aberto ? '' : undefined}
         onMouseEnter={manter} onMouseLeave={fecharComAtraso}>
-        <div className="bi-sidebar-topo">{logo && <img src={logo} alt="GIS – Gestão Inteligente em Saúde"/>}<span>Páginas do relatório</span></div>
+        <div className="bi-sidebar-topo">{logo && <img src={logo} alt="GIS – Gestão Inteligente em Saúde"/>}</div>
         <nav className="bi-sidebar-lista">
           {itens.map(i => {
             if (i.filhos?.length) {
