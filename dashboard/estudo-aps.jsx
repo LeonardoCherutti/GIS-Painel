@@ -264,12 +264,12 @@ export function ProcedimentosAPS({ dados: e, filtros, setFiltros, cruzar }) {
     <NotaJanela janela={e.janela}/>
     {vazio && <p className="bi-nota">Este município não tem a Ficha de Procedimentos (SIGTAP) no SIAPS: a base de procedimentos da APS está vazia.</p>}
     <div className="bi-grids">
-      <div className="bi-full"><Hierarquia titulo="Procedimentos da APS por grupo, subgrupo e procedimento" linhas={hierarquia} {...trilhaNoFiltro(filtros, setFiltros, ['procGrupoSel', 'procSubSel'])} niveis={['grupo', 'subgrupo', 'procedimento']}
-        dica={ag => ag.codigo ? ['Código do procedimento   ' + ag.codigo] : undefined} classe="bi-g-topo bi-full"
-        aoFolha={(x, o) => cruzar('procSel', x.nome, o)} selecionados={filtros.procSel}/></div>
+      <div className="bi-full"><G titulo="Procedimentos registrados por mês" forma="linha" classe="bi-g-alto" legenda={false} itens={barras(e.registradosMes)} {...sel('competenciaSel')}/></div>
       <div className="bi-full"><G titulo="Procedimentos da APS por mês e grupo" forma="coluna" empilhado classe="bi-g-alto" itens={serie(e.porMes)} {...sel('competenciaSel')}/></div>
       <G titulo="Procedimentos mais realizados (15)" subtitulo="Somente procedimentos com código SIGTAP." forma="barra" classe="bi-g-alto" legenda={false} itens={barras(e.topo, x => ['Código do procedimento   ' + x.codigo])} {...sel('procSel')}/>
-      <G titulo="Procedimentos registrados por mês" forma="linha" classe="bi-g-alto" legenda={false} itens={barras(e.registradosMes)} {...sel('competenciaSel')}/>
+      <Hierarquia titulo="Procedimentos da APS por grupo, subgrupo e procedimento" linhas={hierarquia} {...trilhaNoFiltro(filtros, setFiltros, ['procGrupoSel', 'procSubSel'])} niveis={['grupo', 'subgrupo', 'procedimento']}
+        dica={ag => ag.codigo ? ['Código do procedimento   ' + ag.codigo] : undefined} classe="bi-g-alto"
+        aoFolha={(x, o) => cruzar('procSel', x.nome, o)} selecionados={filtros.procSel}/>
     </div>
   </>;
 }
@@ -306,9 +306,10 @@ export function FragilidadesAPS({ dados: e, filtros, cruzar }) {
     const t = setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250);
     return () => clearTimeout(t);
   }, []);
-  const c = linhas1(e.cartoes), sel = cruzamento(filtros, cruzar), [modal, abrirModal] = useState(null);
+  const c = linhas1(e.cartoes), sel = cruzamento(filtros, cruzar), [modal, abrirModal] = useState(null), risco = linhas1(e.risco);
+  const rolarAteGrafico = () => document.getElementById(ID_VALOR_PERDIDO)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   return <>
-    <Cartoes classe="bi-cards-auto" itens={[['Fragilidades', n(c.fragilidades), 'alerta', null, null, null, () => abrirModal('fragilidades')], ['Equipes sujeitas a suspensão', n(c.suspensoes), 'atencao', null, null, null, () => abrirModal('suspensao')], ['ACS sem financiamento federal', n(c.acs), 'atencao']]}/>
+    <Cartoes classe="bi-cards-auto" itens={[['Fragilidades', n(c.fragilidades), 'alerta', null, null, null, () => abrirModal('fragilidades')], ['Equipes sujeitas a suspensão', n(c.suspensoes), 'atencao', null, null, null, () => abrirModal('suspensao')], ['ACS sem financiamento federal', n(c.acs), 'atencao'], ['Valor deixado de receber acumulado' + (risco.inicio ? ' (' + risco.inicio + ' a ' + risco.fim + ')' : ''), moeda(num(risco.acumulado)), 'alerta', null, null, null, rolarAteGrafico]]}/>
     {modal === 'fragilidades' && <Modal titulo="Lista de fragilidades" aoFechar={() => abrirModal(null)}>
       <TabelaAvancada nome="Lista de fragilidades" colunas={[['fragilidade', 'Fragilidade'], ['estabelecimento', 'Estabelecimento'], ['evidencia', 'Evidência']]} linhas={e.lista} vazio="Nenhuma fragilidade registrada."/></Modal>}
     {modal === 'suspensao' && <Modal titulo="Equipes sujeitas à suspensão" aoFechar={() => abrirModal(null)}>

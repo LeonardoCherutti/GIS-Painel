@@ -329,6 +329,8 @@ export const consultasAPS = {
     const w = W(f), wTipo = W(sem(f, 'fragSel')), wEstab = W(sem(f, 'estabSel'));
     const base = 'FROM fato_fragilidade_cnes fr LEFT JOIN dim_estabelecimento e ON e.cnes = fr.cnes';
     return {
+    risco: consulta(`SELECT SUM(valor_perdido) FILTER (WHERE ultima_parcela) AS parcela, SUM(valor_perdido) AS acumulado, COUNT(DISTINCT parcela) AS parcelas, MIN(parcela_rotulo) FILTER (WHERE parcela = (SELECT MIN(parcela) FROM fato_aps_faixa_pagamento)) AS inicio,
+        MAX(parcela_rotulo) FILTER (WHERE ultima_parcela) AS fim FROM fato_aps_faixa_pagamento`),
     perdido: consulta(`SELECT parcela_rotulo AS nome, SUM(valor_perdido) AS valor FROM fato_aps_faixa_pagamento GROUP BY parcela, parcela_rotulo ORDER BY parcela`),
       cartoes: consulta(`SELECT (SELECT COUNT(*) ${base}${w.sql}) AS fragilidades, (SELECT COUNT(*) FROM fato_aps_suspensao) AS suspensoes, ${indicador('ACS_SEM_FINANCIAMENTO')} AS acs`, w.valores),
       lista: consulta(`SELECT fr.fragilidade, e.nome_fantasia AS estabelecimento, fr.evidencia ${base}${w.sql} ORDER BY fr.fragilidade, e.nome_fantasia, fr.evidencia`, w.valores),
