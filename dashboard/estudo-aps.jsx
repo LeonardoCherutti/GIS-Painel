@@ -2,7 +2,7 @@ import React from 'react';
 import { Grafico, fmt, compactarTextoMoeda } from './graficos.jsx';
 import { Cartoes, Seletor, Tabela } from './ui.jsx';
 import { TabelaAvancada } from './tabela-avancada.jsx';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Hierarquia, Arvore, percentual, BotaoModal, Modal, trilhaNoFiltro, n, moeda, taxa, num, G, cruzamento } from './estudo-ui.jsx';
 import { REGRA_PRODUTIVIDADE, VISITAS_POR_ACS, atendimentosPorHora } from './modelo-aps.js';
 
@@ -122,6 +122,39 @@ export function VisaoGeralAPS({ dados: e, filtros, cruzar }) {
 }
 
 // Resumo da série de repasses: total, média, maiores e menores parcelas e variação da última contra a anterior.
+// Repasses agrupados por parcela (como no painel do CONASEMS): cada parcela é uma linha-resumo que se abre no detalhamento por plano orçamentário.
+function RepassesPorParcela({ lista }) {
+  const parcelas = useMemo(() => {
+    const por = new Map();
+    for (const x of lista) {
+      if (!por.has(x.parcela)) por.set(x.parcela, { parcela: x.parcela, competencia: x.competencia_cnes, itens: [], desconto: 0, implantacao: 0, efetivo: 0 });
+      const g = por.get(x.parcela);
+      g.itens.push({ plano: x.plano, esfera: x.esfera, integral: num(x.valor_integral) || 0, ajuste: num(x.ajuste) || 0, desconto: num(x.desconto) || 0, implantacao: num(x.implantacao) || 0, efetivo: num(x.repasse_efetivo) || 0 });
+      g.desconto += num(x.desconto) || 0; g.implantacao += num(x.implantacao) || 0; g.efetivo += num(x.repasse_efetivo) || 0;
+    }
+    const cron = [...por.values()].sort((a, b) => String(a.parcela).localeCompare(String(b.parcela)));
+    cron.forEach((g, i) => { g.variacao = i > 0 && cron[i - 1].efetivo ? 100 * (g.efetivo - cron[i - 1].efetivo) / cron[i - 1].efetivo : null; g.itens.sort((a, b) => b.efetivo - a.efetivo || b.integral - a.integral || a.plano.localeCompare(b.plano)); });
+    return cron.reverse();  // a parcela mais recente primeiro
+  }, [lista]);
+  const [abertas, setAbertas] = useState(() => new Set(parcelas.slice(0, 1).map(g => g.parcela)));
+  const alternar = p => setAbertas(a => { const b = new Set(a); b.has(p) ? b.delete(p) : b.add(p); return b; });
+  const tudoAberto = abertas.size === parcelas.length;
+  return <div className="bi-rep">
+    <div className="bi-rep-acoes"><span>{parcelas.length} parcelas</span>
+      <button type="button" className="btn" onClick={() => setAbertas(tudoAberto ? new Set() : new Set(parcelas.map(g => g.parcela)))}>{tudoAberto ? 'Recolher todas' : 'Expandir todas'}</button></div>
+    <div className="bi-rep-linha bi-rep-cab" role="row"><span/><span>Parcela</span><span>Competência CNES</span><span>Desconto</span><span>Valor efetivo de repasse</span><span>Implantação</span></div>
+    {parcelas.map(g => { const aberta = abertas.has(g.parcela); return <div key={g.parcela} className={'bi-rep-grupo' + (aberta ? ' aberta' : '')}>
+      <button type="button" className="bi-rep-linha bi-rep-resumo" aria-expanded={aberta} onClick={() => alternar(g.parcela)}>
+        <span className="bi-rep-seta" aria-hidden="true">›</span><span>{mesAno(g.parcela)}</span><span>{mesAno(g.competencia)}</span><span>{moeda(g.desconto)}</span>
+        <span className="bi-rep-efetivo"><strong>{moeda(g.efetivo)}</strong>{g.variacao != null && Number.isFinite(g.variacao) && <small className={g.variacao > 0 ? 'alta' : g.variacao < 0 ? 'baixa' : ''}>{g.variacao > 0 ? '▲' : g.variacao < 0 ? '▼' : '■'} {(g.variacao > 0 ? '+' : '') + g.variacao.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% vs parcela anterior</small>}</span>
+        <span>{moeda(g.implantacao)}</span></button>
+      {aberta && <div className="bi-rep-detalhe"><p>Detalhamento por plano orçamentário</p>
+        <table><thead><tr><th>Plano orçamentário</th><th>Gestão</th><th>Valor integral</th><th>Ajuste</th><th>Desconto</th><th>Implantação</th><th>Repasse efetivo</th></tr></thead>
+          <tbody>{g.itens.map((x, i) => <tr key={i}><td>{x.plano}</td><td><span className="bi-rep-selo">{x.esfera}</span></td><td>{moeda(x.integral)}</td><td>{moeda(x.ajuste)}</td><td>{moeda(x.desconto)}</td><td>{moeda(x.implantacao)}</td><td>{moeda(x.efetivo)}</td></tr>)}</tbody></table></div>}
+    </div>; })}
+  </div>;
+}
+
 function ResumoRepasse({ linhas, lista }) {
   const [aberto, abrir] = useState(false);
   const v = (linhas || []).map(x => ({ nome: x.nome, valor: num(x.valor) })).filter(x => x.valor != null && !Number.isNaN(x.valor));
@@ -131,14 +164,10 @@ function ResumoRepasse({ linhas, lista }) {
   const cartoes = <Cartoes classe="bi-cards-auto" itens={[['Repasse total no período', moeda(total), null, null, null, null, lista?.length ? () => abrir(true) : undefined], ['Média mensal', moeda(total / v.length)],
     ['Maior parcela · ' + maior.nome, moeda(maior.valor)], ['Menor parcela · ' + menor.nome, moeda(menor.valor)],
     ['Última parcela · ' + ult.nome, moeda(ult.valor), null, dif]]}/>;
-  const valorMoeda = x => moeda(num(x)), tipoNumero = { tipo: 'numero' };
   return <>
     {cartoes}
     {aberto && <Modal titulo="Repasses da Atenção Primária por parcela" classe="bi-modal-extra" aoFechar={() => abrir(false)}>
-      <TabelaAvancada nome="Repasses da Atenção Primária" linhas={lista.map(x => ({ ...x, valor_integral: num(x.valor_integral), ajuste: num(x.ajuste), desconto: num(x.desconto), implantacao: num(x.implantacao), repasse_efetivo: num(x.repasse_efetivo) }))}
-        colunas={[['parcela', 'Parcela', mesAno, 'digitos'], ['competencia_cnes', 'Competência CNES', mesAno, 'digitos'], ['plano', 'Plano orçamentário'], ['esfera', 'Esfera'],
-          ['valor_integral', 'Valor integral', valorMoeda, tipoNumero], ['ajuste', 'Ajuste', valorMoeda, tipoNumero], ['desconto', 'Desconto', valorMoeda, tipoNumero],
-          ['implantacao', 'Implantação', valorMoeda, tipoNumero], ['repasse_efetivo', 'Repasse efetivo', valorMoeda, tipoNumero]]} vazio="Nenhum repasse registrado."/>
+      <RepassesPorParcela lista={lista}/>
     </Modal>}
   </>;
 }
