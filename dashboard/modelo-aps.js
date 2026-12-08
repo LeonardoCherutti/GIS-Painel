@@ -123,7 +123,7 @@ export const consultasAPS = {
       (SELECT rotulo FROM dim_competencia_APS ORDER BY ordem LIMIT 1) AS aps_ini, (SELECT rotulo FROM dim_competencia_APS ORDER BY ordem DESC LIMIT 1) AS aps_fim`)
   }),
   visao: f => ({
-    cartoes: consulta(`SELECT ${populacao} AS populacao, (SELECT COUNT(*) FROM dim_estabelecimento WHERE no_escopo) AS estabelecimentos,
+    cartoes: consulta(`SELECT ${populacao} AS populacao, (SELECT MAX(ano) FROM fato_populacao) AS populacao_ano, (SELECT MAX(fonte) FROM fato_populacao WHERE ano = (SELECT MAX(ano) FROM fato_populacao)) AS populacao_fonte, (SELECT COUNT(*) FROM dim_estabelecimento WHERE no_escopo) AS estabelecimentos,
       (SELECT COUNT(DISTINCT v.profissional) FROM fato_cnes_vinculo v JOIN dim_estabelecimento e ON e.co_unidade = v.co_unidade WHERE e.no_escopo AND v.vinculo_sus) AS profissionais_sus`),
     cobertura: cobertura(f)[0], coberturaMes: cobertura(f)[1],
     // Equipes homologadas e pagas na última parcela (Relatório APS); as duas modalidades de eSB somam.
@@ -134,12 +134,6 @@ export const consultasAPS = {
         COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM fato_fragilidade_cnes f WHERE f.cnes = e.cnes)) AS com_fragilidade
       FROM dim_estabelecimento e WHERE e.no_escopo GROUP BY 1 ORDER BY 2 DESC, 1`),
     // Equipes ativas no CNES (estabelecimentos do escopo APS), por tipo de equipe.
-    equipesTipo: consulta(`SELECT COALESCE(q.tipo_equipe_nome, '(Em branco)') AS nome, COUNT(*) AS valor, MAX(pg.credenciadas) AS credenciadas, MAX(pg.homologadas) AS homologadas, MAX(pg.pagas) AS pagas
-      FROM fato_cnes_equipe q JOIN dim_estabelecimento e ON e.co_unidade = q.co_unidade
-      LEFT JOIN (SELECT CASE WHEN componente LIKE 'eSB%' THEN 'eSB' ELSE componente END AS comp, SUM(credenciado) AS credenciadas, SUM(homologado) AS homologadas, SUM(pago) AS pagas
-        FROM fato_aps_equipe_pagamento WHERE ultima_parcela GROUP BY 1) pg
-        ON pg.comp = CASE CAST(q.tipo_equipe AS VARCHAR) WHEN '70' THEN 'eSF' WHEN '71' THEN 'eSB' WHEN '72' THEN 'eMulti' WHEN '74' THEN 'eAPP' WHEN '76' THEN 'eAP' END
-      WHERE e.no_escopo AND q.ativa GROUP BY 1 ORDER BY 2 DESC, 1`),
     atendimentos: porMesAPS(L.amb), periodo, referencias,
     // O mesmo total de atendimentos individuais aberto por tipo de equipe (a dica do gráfico mensal).
     atendimentosTipo: consulta(`SELECT c.rotulo AS nome, p.tipo_equipe AS tipo, SUM(p.valor) AS valor
@@ -342,7 +336,7 @@ export const consultasAPS = {
     risco: consulta(`SELECT SUM(valor_perdido) FILTER (WHERE ultima_parcela) AS parcela, SUM(valor_perdido) AS acumulado, COUNT(DISTINCT parcela) AS parcelas, MIN(parcela_rotulo) FILTER (WHERE parcela = (SELECT MIN(parcela) FROM fato_aps_faixa_pagamento)) AS inicio,
         MAX(parcela_rotulo) FILTER (WHERE ultima_parcela) AS fim FROM fato_aps_faixa_pagamento`),
     perdido: consulta(`SELECT parcela_rotulo AS nome, SUM(valor_perdido) AS valor FROM fato_aps_faixa_pagamento GROUP BY parcela, parcela_rotulo ORDER BY parcela`),
-      cartoes: consulta(`SELECT (SELECT COUNT(*) ${base}${w.sql}) AS fragilidades, (SELECT COUNT(*) FROM fato_aps_suspensao) AS suspensoes, ${indicador('ACS_SEM_FINANCIAMENTO')} AS acs`, w.valores),
+      cartoes: consulta(`SELECT (SELECT COUNT(*) ${base}${w.sql}) AS fragilidades, (SELECT COUNT(*) FROM fato_aps_suspensao) AS suspensoes, ${indicador('ACS_SEM_FINANCIAMENTO')} AS acs, ${indicador('ACS_CUSTO_MENSAL')} AS acs_custo`, w.valores),
       lista: consulta(`SELECT fr.fragilidade, e.nome_fantasia AS estabelecimento, fr.evidencia ${base}${w.sql} ORDER BY fr.fragilidade, e.nome_fantasia, fr.evidencia`, w.valores),
       tipos: consulta(`SELECT COALESCE(fr.fragilidade, '(Em branco)') AS nome, COUNT(*) AS valor ${base}${wTipo.sql} GROUP BY 1 ORDER BY 2 DESC, 1`, wTipo.valores),
       semFinanciamento: consulta(`SELECT COALESCE(componente, '(Em branco)') AS nome, SUM(sem_financiamento) AS valor FROM fato_equipe_sem_financiamento GROUP BY 1 ORDER BY 2 DESC NULLS LAST, 1`),

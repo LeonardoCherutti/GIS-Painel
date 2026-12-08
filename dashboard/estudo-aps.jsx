@@ -89,7 +89,7 @@ const faixaEtaria = (linhas, de, ate = 999) => (linhas || []).filter(x => num(x.
 // Pirâmide etária: um só gráfico, homens à esquerda e mulheres à direita (da faixa mais velha, no topo, para a mais jovem), com cartões-resumo ao lado.
 function Piramide({ linhas }) {
   if (!linhas?.length) return <div className="bi-full"><p className="bi-nota">Estrutura etária indisponível nesta versão dos dados: trate e envie o município de novo para incluí-la.</p></div>;
-  const total = faixaEtaria(linhas, 0), subtitulo = 'População por faixa etária (IBGE). Total na pirâmide: ' + n(total) + ' pessoas.';
+  const total = faixaEtaria(linhas, 0), subtitulo = 'População por faixa etária (Censo 2022, IBGE). Total na pirâmide: ' + n(total) + ' pessoas.';
   const itens = ['Homens', 'Mulheres'].flatMap(sexo => linhas.filter(x => x.serie === sexo).sort((a, b) => num(b.ordem) - num(a.ordem)).map(x => ({ nome: x.nome, serie: sexo, valor: num(x.valor) })));
   const pct = v => total ? (v / total * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '% da população' : undefined;
   const soma = (de, ate, sexo) => faixaEtaria(linhas.filter(x => !sexo || x.serie === sexo), de, ate);
@@ -106,15 +106,21 @@ function Piramide({ linhas }) {
   </div>;
 }
 
+// Rótulo do cartão de população: informa a origem (estimativa ou censo) e o ano de referência.
+const rotuloPopulacao = c => {
+  if (!c.populacao_ano) return 'População';
+  const fonte = String(c.populacao_fonte || 'IBGE').replace(/\s*\(.*\)/, '');
+  return /estimativa/i.test(fonte) ? `População (estimativa IBGE ${c.populacao_ano})` : `População (${fonte} ${c.populacao_ano})`;
+};
+
 export function VisaoGeralAPS({ dados: e, filtros, cruzar }) {
   const c = linhas1(e.cartoes), p = linhas1(e.periodo), sel = cruzamento(filtros, cruzar);
   return <>
-    <Cartoes classe="bi-cards-auto" itens={[['População', n(c.populacao)], ['Estabelecimentos APS sob gestão municipal', n(c.estabelecimentos)], ['Profissionais SUS', n(c.profissionais_sus)]]}/>
+    <Cartoes classe="bi-cards-auto" itens={[[rotuloPopulacao(c), n(c.populacao)], ['Estabelecimentos APS sob gestão municipal', n(c.estabelecimentos)], ['Profissionais SUS', n(c.profissionais_sus)]]}/>
     {e.homologadas?.length > 0 && <Cartoes classe="bi-cards-auto" itens={e.homologadas.map(x => [num(x.homologadas) === 1 ? 'homologada' : 'homologadas', n(num(x.homologadas)), null, null, { texto: x.nome, grande: true }])}/>}
     <div className="bi-grids">
       <CoberturaBarras e={e} sel={sel}/>
       <G titulo="Estabelecimentos por tipo de unidade" subtitulo="Estabelecimentos do escopo APS." forma="barra" classe="bi-g-medio" itens={barras(e.tipos, x => ['Com fragilidade   ' + n(num(x.com_fragilidade))])} legenda={false}/>
-      <G titulo="Equipes ativas no CNES" forma="barra" classe="bi-g-medio" itens={barras(e.equipesTipo, x => ['Credenciadas   ' + (n(num(x.credenciadas)) ?? '—'), 'Homologadas   ' + (n(num(x.homologadas)) ?? '—'), 'Pagas   ' + (n(num(x.pagas)) ?? '—')])} legenda={false}/>
       <div className="bi-full"><G titulo="Atendimentos individuais na Atenção Primária" forma="linha" classe="bi-g-medio" itens={barras(e.atendimentos, dicaPorTipo(e.atendimentosTipo))} legenda={false}/></div>
       <Piramide linhas={e.piramide}/>
     </div>
@@ -174,7 +180,7 @@ function ResumoRepasse({ linhas, lista }) {
 }
 
 export function CoberturaEquipesAPS({ dados: e, filtros, cruzar }) {
-  const a = linhas1(e.acs), ref = linhas1(e.referencias), sel = cruzamento(filtros, cruzar);
+  const ref = linhas1(e.referencias);
   const referencia = 'Parcela ' + (ref.parcela || 'mais recente') + (ref.competencia_cnes ? ' · competência CNES ' + mesAno(ref.competencia_cnes) : '') + '.';
   const equipes = e.tabela
     .flatMap(x => [['Credenciadas', x.credenciadas], ['Homologadas', x.homologadas], ['Pagas', x.pagas]]
@@ -184,17 +190,12 @@ export function CoberturaEquipesAPS({ dados: e, filtros, cruzar }) {
     <ResumoRepasse linhas={e.repasseParcela} lista={e.repasseLista}/>
     <div className="bi-grids">
       <CoberturaEvolucao e={e}/>
-      <div className="bi-full bi-coluna-acoplada">
-        <G titulo="Equipes: credenciadas, homologadas e pagas" subtitulo={referencia} forma="coluna" classe="bi-g-medio bi-acopla-baixo" itens={equipes}
+      <div className="bi-full bi-grids bi-prop-3-1">
+        <G titulo="Equipes: credenciadas, homologadas e pagas" subtitulo={referencia} forma="coluna" classe="bi-g-medio" itens={equipes}
           serie={{ compactarAusentes: true, ordemSeries: ['Credenciadas', 'Homologadas', 'Pagas'] }}/>
-      <div className="bi-cards bi-cards-acoplados bi-cards-um"><div className="bi-box bi-tom-alerta"><div className="bi-duplo">
-        <div><strong>{n(a.sem_financiamento)}</strong><span>ACS sem financiamento federal</span></div>
-        <div><strong>{compactarTextoMoeda(moeda(a.custo))}</strong><span>Custo mensal estimado dos ACS sem financiamento</span></div>
-      </div></div></div>
+        <div className="bi-box bi-box-tabela"><h2>Teto, CNES, pagas e saldo</h2>
+          <Tabela colunas={[['equipe', 'Tipo'], ['teto', 'Teto', v => n(num(v))], ['cadastradas', 'CNES', v => n(num(v))], ['pagas', 'Pagas', v => n(num(v))], ['saldo', 'Saldo', v => n(num(v))]]} linhas={e.tabela || []}/></div>
       </div>
-      <div className="bi-full bi-box"><h2>Teto, cadastradas no CNES e saldo por tipo de equipe</h2>
-        <p className="bi-nota">{referencia} Cadastradas no CNES: cadastro mais recente (eSB entram como 40h; ACS são profissionais, não equipes).</p>
-        <Tabela colunas={[['equipe', 'Tipo de equipe'], ['teto', 'Teto', v => n(num(v))], ['cadastradas', 'Cadastradas no CNES', v => n(num(v))], ['saldo', 'Saldo até o teto', v => n(num(v))]]} linhas={e.tabela || []}/></div>
     </div>
     <div className="bi-grids">
       <G titulo="Histórico de solicitações de credenciamento" subtitulo={(() => { const a = e.credenciamentoAnos?.[0]; return `Serviços solicitados e deferidos${a?.de ? ` em pedidos de ${a.de}${a.ate && a.ate !== a.de ? ` a ${a.ate}` : ''}` : ''}. Histórico de pedidos, não o estoque atual de equipes credenciadas.`; })()} forma="barra" empilhado classe="bi-g-medio" itens={serie(e.credenciamento)}/>
@@ -357,7 +358,7 @@ export function FragilidadesAPS({ dados: e, filtros, cruzar }) {
   const c = linhas1(e.cartoes), sel = cruzamento(filtros, cruzar), [modal, abrirModal] = useState(null), risco = linhas1(e.risco);
   const rolarAteGrafico = () => document.getElementById(ID_VALOR_PERDIDO)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   return <>
-    <Cartoes classe="bi-cards-auto" itens={[['Fragilidades', n(c.fragilidades), 'alerta', null, null, null, () => abrirModal('fragilidades')], ['Equipes sujeitas a suspensão', n(c.suspensoes), 'atencao', null, null, null, () => abrirModal('suspensao')], ['ACS sem financiamento federal', n(c.acs), 'atencao'], ['Valor deixado de receber acumulado' + (risco.inicio ? ' (' + risco.inicio + ' a ' + risco.fim + ')' : ''), moeda(num(risco.acumulado)), 'alerta', null, null, null, rolarAteGrafico]]}/>
+    <Cartoes classe="bi-cards-auto" itens={[['Fragilidades', n(c.fragilidades), 'alerta', null, null, null, () => abrirModal('fragilidades')], ['Equipes sujeitas a suspensão', n(c.suspensoes), 'atencao', null, null, null, () => abrirModal('suspensao')], ['ACS sem financiamento federal', n(c.acs), 'atencao'], ['Custo mensal estimado dos ACS sem financiamento', compactarTextoMoeda(moeda(num(c.acs_custo))), 'atencao'], ['Valor deixado de receber acumulado' + (risco.inicio ? ' (' + risco.inicio + ' a ' + risco.fim + ')' : ''), moeda(num(risco.acumulado)), 'alerta', null, null, null, rolarAteGrafico]]}/>
     {modal === 'fragilidades' && <Modal titulo="Lista de fragilidades" aoFechar={() => abrirModal(null)}>
       <TabelaAvancada nome="Lista de fragilidades" colunas={[['fragilidade', 'Fragilidade'], ['estabelecimento', 'Estabelecimento'], ['evidencia', 'Evidência']]} linhas={e.lista} vazio="Nenhuma fragilidade registrada."/></Modal>}
     {modal === 'suspensao' && <Modal titulo="Equipes sujeitas à suspensão" aoFechar={() => abrirModal(null)}>

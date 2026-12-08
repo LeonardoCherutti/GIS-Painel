@@ -772,3 +772,6 @@ body.bi-aberto #rodape{display:none}
 .bi-rep-detalhe th:first-child,.bi-rep-detalhe td:first-child,.bi-rep-detalhe th:nth-child(2),.bi-rep-detalhe td:nth-child(2){text-align:left}
 .bi-rep-detalhe th{color:var(--ink-2);font-weight:600}
 .bi-rep-selo{display:inline-block;padding:.05rem .45rem;border:1px solid var(--line);border-radius:5px;font-size:.68rem;font-weight:600;background:var(--surface)}
+
+.bi-box-tabela{min-width:0;overflow:hidden}
+.bi-box-tabela table{font-size:.82rem}
