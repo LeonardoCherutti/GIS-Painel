@@ -2,7 +2,7 @@ import React from 'react';
 import { Grafico, fmt, compactarTextoMoeda } from './graficos.jsx';
 import { Cartoes, Seletor, Tabela } from './ui.jsx';
 import { TabelaAvancada } from './tabela-avancada.jsx';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Hierarquia, Arvore, percentual, BotaoModal, Modal, trilhaNoFiltro, n, moeda, taxa, num, G, cruzamento } from './estudo-ui.jsx';
 import { REGRA_PRODUTIVIDADE, VISITAS_POR_ACS, atendimentosPorHora } from './modelo-aps.js';
 
@@ -160,7 +160,11 @@ export function RedeAPS({ dados: e, filtros, cruzar }) {
   const c = linhas1(e.cartoes), sel = cruzamento(filtros, cruzar);
   const pct = c.sus == null || !c.cadastrados ? null : 100 * Number(c.sus) / Number(c.cadastrados);
   const [lista, abrirLista] = useState(null), abrir = qual => e.listaProfissionais?.length ? () => abrirLista(qual) : undefined;
-  const colunasLista = [['estabelecimento', 'Estabelecimento'], ['ine', 'INE', null, 'digitos'], ['nome', 'Nome do profissional'], ['ocupacao', 'Ocupação']];
+  // Cadastrados: vínculo no CNES (estabelecimento, ocupação, CBO e carga horária semanal total). SUS: os dados de equipe (INE e tipo).
+  const colunasLista = {
+    todos: [['cnes', 'CNES', null, 'digitos'], ['estabelecimento', 'Estabelecimento'], ['nome', 'Nome do profissional'], ['ocupacao', 'Ocupação'], ['cbo', 'CBO', null, 'digitos'], ['ch_semanal', 'Carga horária semanal', null, 'numero']],
+    sus: [['estabelecimento', 'Estabelecimento'], ['nome', 'Nome do profissional'], ['ocupacao', 'Ocupação'], ['ine', 'INE', null, 'texto'], ['tipo_equipe', 'Tipo de equipe']]
+  };
   return <>
     <Cartoes classe="bi-cards-auto" itens={[['Profissionais cadastrados', n(c.cadastrados), null, null, null, null, abrir('todos')], ['Profissionais SUS', n(c.sus), null, null, null, null, abrir('sus')], ['% de profissionais SUS', taxa(pct)], ['Carga horária SUS semanal (horas)', n(c.ch)]]}/>
     <div className="bi-grids">
@@ -172,8 +176,8 @@ export function RedeAPS({ dados: e, filtros, cruzar }) {
       <G titulo="Equipes ativas nos estabelecimentos selecionados" forma="barra" classe="bi-g-medio" itens={barras(e.equipes)} legenda={false}/>
     </div>
     {lista && <Modal titulo={lista === 'sus' ? 'Profissionais SUS' : 'Profissionais cadastrados'} classe="bi-modal-extra" aoFechar={() => abrirLista(null)}>
-      <TabelaAvancada nome={lista === 'sus' ? 'Profissionais SUS' : 'Profissionais cadastrados'} colunas={colunasLista}
-        linhas={e.listaProfissionais.filter(x => lista === 'todos' || x.sus)} vazio="Nenhum profissional para os filtros selecionados."/>
+      <TabelaAvancada nome={lista === 'sus' ? 'Profissionais SUS' : 'Profissionais cadastrados'} colunas={colunasLista[lista]}
+        linhas={e.listaProfissionais.filter(x => lista === 'todos' || x.sus).map(x => ({ ...x, ch_semanal: num(x.ch_semanal) }))} vazio="Nenhum profissional para os filtros selecionados."/>
     </Modal>}
   </>;
 }
@@ -276,9 +280,9 @@ export function VinculoQualidadeAPS({ dados: e }) {
   // Cada tipo de equipe num gráfico, lado a lado (eSF e eAP primeiro, como no SIAPS); a barra de cada quadrimestre traz as equipes válidas.
   const ORDEM = ['eSF', 'eAP', 'eSB', 'eMulti'];
   const tipos = linhas => [...new Set(linhas.map(x => x.tipo_equipe))].sort((x, y) => (ORDEM.indexOf(x) + 1 || 99) - (ORDEM.indexOf(y) + 1 || 99) || String(x).localeCompare(y));
-  const lado = (titulo, linhas, nomeDe, classe = 'bi-g-medio') => <div className="bi-full bi-grids">{tipos(linhas).map(t =>
+  const lado = (titulo, linhas, nomeDe, classe = 'bi-g-medio', extra = null) => <div className="bi-full bi-grids">{tipos(linhas).map(t =>
     <G key={t} titulo={titulo + ' · ' + t} forma="barra" empilhado cor={cores} classe={classe} serie={{ segmentos: true }}
-      itens={serie(linhas.filter(x => x.tipo_equipe === t).map(x => ({ ...x, nome: nomeDe(x) })))}/>)}</div>;
+      itens={serie(linhas.filter(x => x.tipo_equipe === t).map(x => ({ ...x, nome: nomeDe(x) })))}/>)}{extra}</div>;
   const comEquipes = x => x.nome + ' · ' + n(num(x.equipes_validas)) + ' equipes';
   return <>
     {ref.quadrimestre && <p className="bi-nota">Classificação do quadrimestre mais recente: {ref.quadrimestre}.{tot.total != null && <> Total de {n(num(tot.total))} equipes eSF e eAP com classificação válida.</>}</p>}
@@ -290,13 +294,18 @@ export function VinculoQualidadeAPS({ dados: e }) {
     <div className="bi-grids" style={{ marginTop: '1rem' }}>
       {lado('Vínculo e Acompanhamento Territorial', e.vinculo, comEquipes)}
       {lado('Vínculo por dimensão', e.dimensao, x => x.nome + ' · ' + n(num(x.equipes_validas)) + ' equipes')}
-      {lado('Qualidade das equipes', e.qualidade, comEquipes)}
-      <div className="bi-full"><G titulo="Qualidade: percentual de equipes Ótimo por indicador (último quadrimestre)" forma="barra" unidade="taxa" classe="bi-g-topo" legenda={false} itens={barras(e.indicadores)}/></div>
+      {lado('Qualidade das equipes', e.qualidade, comEquipes, 'bi-g-medio', <G titulo="Qualidade: percentual de equipes Ótimo por indicador (último quadrimestre)" forma="barra" unidade="taxa" classe="bi-g-medio" legenda={false} itens={barras(e.indicadores)}/>)}
     </div>
   </>;
 }
 
 export function FragilidadesAPS({ dados: e, filtros, cruzar }) {
+  useEffect(() => {
+    const id = window.__rolarPara; if (!id) return;
+    window.__rolarPara = null;
+    const t = setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250);
+    return () => clearTimeout(t);
+  }, []);
   const c = linhas1(e.cartoes), sel = cruzamento(filtros, cruzar), [modal, abrirModal] = useState(null);
   return <>
     <Cartoes classe="bi-cards-auto" itens={[['Fragilidades', n(c.fragilidades), 'alerta', null, null, null, () => abrirModal('fragilidades')], ['Equipes sujeitas a suspensão', n(c.suspensoes), 'atencao', null, null, null, () => abrirModal('suspensao')], ['ACS sem financiamento federal', n(c.acs), 'atencao']]}/>
@@ -309,6 +318,7 @@ export function FragilidadesAPS({ dados: e, filtros, cruzar }) {
       <G titulo="Equipes sujeitas à suspensão, por motivo e tempo" forma="barra" empilhado classe="bi-g-medio" itens={serie(e.suspensao)} mensagemVazia="Nenhuma equipe sujeita à suspensão."/>
       <G titulo="Equipes sem financiamento" subtitulo="Equipes cadastradas no CNES sem repasse" forma="barra" classe="bi-g-medio" cor={{ '': '#c4452d' }} itens={barras(e.semFinanciamento)} legenda={false}/>
       <G titulo="Estabelecimentos com mais fragilidades (10 maiores)" forma="barra" classe="bi-g-medio" legenda={false} cor={{ '': '#c4452d' }} itens={barras(e.estabelecimentos, x => ['CNES   ' + x.codigo])} {...sel('estabSel')}/>
+      <div className="bi-full" id={ID_VALOR_PERDIDO}><G titulo="Valor deixado de receber no componente fixo" subtitulo="Diferença entre o valor cheio e o pago por faixa, em cada parcela." forma="coluna" unidade="moeda" classe="bi-g-medio" cor={{ '': '#c4452d' }} legenda={false} itens={barras(e.perdido || [])}/></div>
     </div>
   </>;
 }
@@ -317,20 +327,27 @@ export function FragilidadesAPS({ dados: e, filtros, cruzar }) {
 const EmPreparacao = (titulo, mostra, falta) => function EmPreparacaoAPS() {
   return <section className="bi-box"><h2>{titulo}</h2><p>{mostra}</p><p><strong>Depende de:</strong> {falta}</p></section>;
 };
+// O card de valor acumulado deixado de receber leva ao gráfico mensal, que fica na tela Fragilidades: muda a rota e a tela rola até o gráfico ao abrir.
+const ID_VALOR_PERDIDO = 'grafico-valor-perdido';
+function irParaValorPerdido() {
+  const h = location.hash.split('/');
+  window.__rolarPara = ID_VALOR_PERDIDO;
+  location.hash = '#/' + h[1] + '/' + h[2] + '/fragilidades/fragilidades';
+}
+
 export function ComponentesAPS({ dados: e }) {
   const total = (e.ultima || []).reduce((t, x) => t + num(x.valor), 0), risco = linhas1(e.risco);
   const mensal = e.mensal || [], outras = e.outras || [];
   return <>
-    <Cartoes classe="bi-cards-auto" itens={[['Repasse da última parcela (componentes)', moeda(total)], ['Valor deixado de receber na última parcela (faixas do componente fixo)', moeda(num(risco.parcela))], ['Valor deixado de receber acumulado' + (risco.inicio ? ' (' + risco.inicio + ' a ' + risco.fim + ')' : ''), moeda(num(risco.acumulado)), 'alerta']]}/>
+    <Cartoes classe="bi-cards-auto" itens={[['Repasse da última parcela (componentes)', moeda(total)], ['Valor deixado de receber na última parcela (faixas do componente fixo)', moeda(num(risco.parcela))], ['Valor deixado de receber acumulado' + (risco.inicio ? ' (' + risco.inicio + ' a ' + risco.fim + ')' : ''), moeda(num(risco.acumulado)), 'alerta', null, null, null, irParaValorPerdido]]}/>
     <div className="bi-grids">
       <G titulo="Repasse da última parcela por componente" subtitulo="Componentes do pagamento da APS (Relatório APS, relatório de pagamento)." forma="barra" unidade="moeda" classe="bi-g-medio" itens={barras(e.ultima || [])}/>
       <G titulo="Componente e tipo de equipe" subtitulo="Cada componente aberto por tipo de equipe na última parcela." forma="barra" unidade="moeda" classe="bi-g-medio" itens={barras(e.detalhe || [])}/>
+      <div className="bi-full"><G titulo="Repasse por componente em cada parcela" forma="coluna" empilhado="valor" unidade="moeda" classe="bi-g-medio" itens={serie(mensal)}/></div>
+      <div className="bi-full bi-box"><h2>Equipes de saúde da família por faixa do componente fixo (última parcela)</h2>
+        <Tabela colunas={[['faixa', 'Faixa'], ['equipes', 'Equipes', v => n(num(v))], ['valor_por_equipe', 'Valor da faixa cheia por equipe', v => moeda(num(v))], ['valor_recebido', 'Valor recebido', v => moeda(num(v))], ['valor_perdido', 'Valor deixado de receber', v => moeda(num(v))]]} linhas={e.faixasTabela || []}/></div>
+      <div className="bi-full"><G titulo="Outras fontes federais: emendas, SAMU e vigilância em saúde" subtitulo="Repasses do Fundo Nacional de Saúde por mês de competência (valor líquido)." forma="coluna" empilhado="valor" unidade="moeda" classe="bi-g-medio" itens={serie(outras)}/></div>
     </div>
-    <div className="bi-full"><G titulo="Repasse por componente em cada parcela" forma="coluna" empilhado="valor" unidade="moeda" classe="bi-g-medio" itens={serie(mensal)}/></div>
-    <div className="bi-full"><G titulo="Valor deixado de receber no componente fixo" subtitulo="Diferença entre o valor cheio e o pago por faixa, em cada parcela." forma="coluna" unidade="moeda" classe="bi-g-medio" itens={barras(e.perdido || [])}/></div>
-    <div className="bi-full bi-box"><h2>Equipes de saúde da família por faixa do componente fixo (última parcela)</h2>
-      <Tabela colunas={[['faixa', 'Faixa'], ['equipes', 'Equipes', v => n(num(v))], ['valor_por_equipe', 'Valor da faixa cheia por equipe', v => moeda(num(v))], ['valor_recebido', 'Valor recebido', v => moeda(num(v))], ['valor_perdido', 'Valor deixado de receber', v => moeda(num(v))]]} linhas={e.faixasTabela || []}/></div>
-    <div className="bi-full"><G titulo="Outras fontes federais: emendas, SAMU e vigilância em saúde" subtitulo="Repasses do Fundo Nacional de Saúde por mês de competência (valor líquido)." forma="coluna" empilhado="valor" unidade="moeda" classe="bi-g-medio" itens={serie(outras)}/></div>
   </>;
 }
 const VigilanciaAPS = EmPreparacao('Vigilância em Saúde',

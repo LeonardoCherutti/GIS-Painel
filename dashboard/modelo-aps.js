@@ -107,7 +107,6 @@ export const consultasAPS = {
     detalhe: consulta(`SELECT componente || ' · ' || tipo_equipe AS nome, SUM(valor) AS valor FROM fato_aps_componente WHERE ultima_parcela GROUP BY 1 HAVING SUM(valor) <> 0 ORDER BY 2 DESC, 1`),
     mensal: consulta(`SELECT parcela_rotulo AS nome, componente AS serie, SUM(valor) AS valor FROM fato_aps_componente GROUP BY parcela, parcela_rotulo, componente ORDER BY parcela, 2`),
     faixas: consulta(`SELECT faixa_rotulo AS nome, SUM(equipes) AS valor FROM fato_aps_faixa_pagamento WHERE ultima_parcela GROUP BY faixa, faixa_rotulo ORDER BY faixa DESC`),
-    perdido: consulta(`SELECT parcela_rotulo AS nome, SUM(valor_perdido) AS valor FROM fato_aps_faixa_pagamento GROUP BY parcela, parcela_rotulo ORDER BY parcela`),
     // Valor em risco: o que as eSF deixaram de receber por estarem abaixo de 100% do componente fixo (parcela mais recente e acumulado da janela).
     risco: consulta(`SELECT SUM(valor_perdido) FILTER (WHERE ultima_parcela) AS parcela, SUM(valor_perdido) AS acumulado, COUNT(DISTINCT parcela) AS parcelas, MIN(parcela_rotulo) FILTER (WHERE parcela = (SELECT MIN(parcela) FROM fato_aps_faixa_pagamento)) AS inicio,
         MAX(parcela_rotulo) FILTER (WHERE ultima_parcela) AS fim FROM fato_aps_faixa_pagamento`),
@@ -193,9 +192,11 @@ export const consultasAPS = {
       cartoes: consulta(`SELECT COUNT(DISTINCT v.profissional) AS cadastrados, COUNT(DISTINCT v.profissional) FILTER (WHERE v.vinculo_sus) AS sus,
         SUM(v.ch_sus) FILTER (WHERE v.vinculo_sus) AS ch FROM fato_cnes_vinculo v JOIN dim_estabelecimento e ON e.co_unidade = v.co_unidade${w.sql}`, w.valores),
       // Um vínculo por linha (profissional × estabelecimento × ocupação), com o INE das equipes ativas em que o profissional está e o nome (ou nome social) do CNES.
-      listaProfissionais: consulta(`SELECT e.nome_fantasia AS estabelecimento, eq.ine, v.profissional_nome AS nome, v.profissional, v.cbo_desc AS ocupacao, v.vinculo_sus AS sus
+      listaProfissionais: consulta(`SELECT v.cnes, e.nome_fantasia AS estabelecimento, eq.ine, eq.tipo_equipe, v.profissional_nome AS nome, v.profissional, v.cbo_desc AS ocupacao, v.cbo,
+        COALESCE(v.ch_ambulatorial, 0) + COALESCE(v.ch_outros, 0) + COALESCE(v.ch_hospitalar_sus, 0) AS ch_semanal, v.vinculo_sus AS sus
         FROM fato_cnes_vinculo v JOIN dim_estabelecimento e ON e.co_unidade = v.co_unidade
-        LEFT JOIN (SELECT ep.co_unidade, ep.profissional, ep.cbo, string_agg(DISTINCT q.ine, ', ' ORDER BY q.ine) AS ine
+        LEFT JOIN (SELECT ep.co_unidade, ep.profissional, ep.cbo, string_agg(q.ine, ' / ' ORDER BY q.ine) AS ine,
+            string_agg(COALESCE(q.tipo_equipe_nome, '—'), ' / ' ORDER BY q.ine) AS tipo_equipe
           FROM fato_cnes_equipe_profissional ep JOIN fato_cnes_equipe q ON q.co_unidade = ep.co_unidade AND q.seq_equipe = ep.seq_equipe GROUP BY 1, 2, 3) eq
           ON eq.co_unidade = v.co_unidade AND eq.profissional = v.profissional AND eq.cbo = v.cbo${w.sql}
         ORDER BY e.nome_fantasia, v.cbo_desc, v.profissional_nome, v.profissional`, w.valores),
@@ -328,6 +329,7 @@ export const consultasAPS = {
     const w = W(f), wTipo = W(sem(f, 'fragSel')), wEstab = W(sem(f, 'estabSel'));
     const base = 'FROM fato_fragilidade_cnes fr LEFT JOIN dim_estabelecimento e ON e.cnes = fr.cnes';
     return {
+    perdido: consulta(`SELECT parcela_rotulo AS nome, SUM(valor_perdido) AS valor FROM fato_aps_faixa_pagamento GROUP BY parcela, parcela_rotulo ORDER BY parcela`),
       cartoes: consulta(`SELECT (SELECT COUNT(*) ${base}${w.sql}) AS fragilidades, (SELECT COUNT(*) FROM fato_aps_suspensao) AS suspensoes, ${indicador('ACS_SEM_FINANCIAMENTO')} AS acs`, w.valores),
       lista: consulta(`SELECT fr.fragilidade, e.nome_fantasia AS estabelecimento, fr.evidencia ${base}${w.sql} ORDER BY fr.fragilidade, e.nome_fantasia, fr.evidencia`, w.valores),
       tipos: consulta(`SELECT COALESCE(fr.fragilidade, '(Em branco)') AS nome, COUNT(*) AS valor ${base}${wTipo.sql} GROUP BY 1 ORDER BY 2 DESC, 1`, wTipo.valores),
