@@ -79,14 +79,6 @@ function Cobertura({ e, sel }) {
 // Faixas etárias da pirâmide: soma entre duas faixas de `ordem` (idade inicial) e total geral.
 const faixaEtaria = (linhas, de, ate = 999) => (linhas || []).filter(x => num(x.ordem) >= de && num(x.ordem) <= ate).reduce((t, x) => t + num(x.valor), 0);
 
-// Cartões etários (ficam no topo da tela, com os demais cartões).
-function CartoesEtarios({ linhas }) {
-  if (!linhas?.length) return null;
-  const total = faixaEtaria(linhas, 0), cartao = (rotulo, v) => [rotulo, n(v) + (total ? ' · ' + taxa(100 * v / total) : '')];
-  return <Cartoes classe="bi-cards-auto" itens={[cartao('Crianças de 0 a 4 anos', faixaEtaria(linhas, 0, 0)), cartao('Pessoas de 20 a 59 anos', faixaEtaria(linhas, 20, 55)),
-    cartao('Idosos de 60 anos ou mais', faixaEtaria(linhas, 60)), cartao('Idosos de 80 anos ou mais', faixaEtaria(linhas, 80))]}/>;
-}
-
 // Pirâmide etária: homens à esquerda e mulheres à direita, da faixa mais velha (topo) para a mais jovem.
 function Piramide({ linhas }) {
   if (!linhas?.length) return <div className="bi-full"><p className="bi-nota">Estrutura etária indisponível nesta versão dos dados: trate e envie o município de novo para incluí-la.</p></div>;
@@ -103,7 +95,6 @@ export function VisaoGeralAPS({ dados: e, filtros, cruzar }) {
   return <>
     <Cartoes classe="bi-cards-auto" itens={[['População', n(c.populacao)], ['Estabelecimentos APS sob gestão municipal', n(c.estabelecimentos)], ['Profissionais SUS', n(c.profissionais_sus)]]}/>
     {e.homologadas?.length > 0 && <Cartoes classe="bi-cards-auto" itens={e.homologadas.map(x => ['', n(num(x.homologadas)), null, null, { texto: x.nome, grande: true }, 'Pagas: ' + (n(num(x.pagas)) ?? '—')])}/>}
-    <CartoesEtarios linhas={e.piramide}/>
     <div className="bi-grids">
       <Cobertura e={e} sel={sel}/>
       <G titulo="Estabelecimentos por tipo de unidade" subtitulo="Estabelecimentos do escopo APS; a dica mostra quantos têm fragilidade." forma="barra" classe="bi-g-medio" itens={barras(e.tipos, x => ['Com fragilidade   ' + n(num(x.com_fragilidade))])} legenda={false}/>

@@ -68,13 +68,16 @@ export function PaginasSidebar({ itens, aria }) {
     return () => { document.removeEventListener('keydown', fechar); document.removeEventListener('pointerdown', fora); };
   }, [aberto]);
   const [expandido, setExpandido] = useState({});
-  const logo = typeof document !== 'undefined' ? document.querySelector('#topo .marca img')?.getAttribute('src') : null;
   return <>
     {/* No <body>: o cabeçalho tem backdrop-filter, que prenderia o position:fixed da barra. */}
     {createPortal(<>
       <aside ref={painel} id="bi-sidebar" className={'bi-sidebar' + (aberto ? ' aberta' : '')} aria-label={aria} aria-hidden={!aberto} inert={!aberto ? '' : undefined}
         onMouseEnter={manter} onMouseLeave={fecharComAtraso}>
-        <div className="bi-sidebar-topo">{logo && <img src={logo} alt="GIS – Gestão Inteligente em Saúde"/>}</div>
+        <div className="bi-sidebar-topo">
+          {/* As duas versões da logo ficam no DOM e o CSS mostra a do tema atual: troca na hora, sem depender do tema no momento da montagem. */}
+          <img className="logo-claro" src="./assets/gis-cor.webp" alt="GIS – Gestão Inteligente em Saúde"/>
+          <img className="logo-escuro" src="./assets/gis-branco.webp" alt="" aria-hidden="true"/>
+        </div>
         <nav className="bi-sidebar-lista">
           {itens.map(i => {
             if (i.filhos?.length) {
