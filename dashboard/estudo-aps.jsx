@@ -102,6 +102,7 @@ export function VisaoGeralAPS({ dados: e, filtros, cruzar }) {
   const c = linhas1(e.cartoes), p = linhas1(e.periodo), sel = cruzamento(filtros, cruzar);
   return <>
     <Cartoes classe="bi-cards-auto" itens={[['População', n(c.populacao)], ['Estabelecimentos APS sob gestão municipal', n(c.estabelecimentos)], ['Profissionais SUS', n(c.profissionais_sus)]]}/>
+    {e.homologadas?.length > 0 && <Cartoes classe="bi-cards-auto" itens={e.homologadas.map(x => ['Equipes ' + x.nome + ' homologadas', n(num(x.homologadas)), null, null, null, 'Pagas: ' + (n(num(x.pagas)) ?? '—')])}/>}
     <CartoesEtarios linhas={e.piramide}/>
     <div className="bi-grids">
       <Cobertura e={e} sel={sel}/>

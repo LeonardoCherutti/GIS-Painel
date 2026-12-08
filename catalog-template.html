@@ -48,10 +48,14 @@ header.rolou{border-color:var(--line)}
 .marca picture{display:block;width:145px;height:auto;line-height:0}
 .marca img{display:block;width:100%;height:auto;object-fit:contain}
 .crumbs{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--ink-3);margin-left:12px;min-width:0;overflow:hidden}
-.crumbs button{padding:6px 10px;border-radius:8px;color:var(--ink-2);white-space:nowrap}
-.crumbs button:hover{background:var(--surface-2)}
+.crumbs button{padding:6px 10px;border-radius:8px;color:var(--ink-2);white-space:nowrap;transition:background-color .18s ease,color .18s ease}
+.crumbs button:hover{background:var(--surface-2);color:var(--ink)}
 .crumbs .atual{color:var(--ink);font-weight:600;padding:6px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .crumbs svg{width:14px;height:14px;stroke:var(--ink-3);flex:none}
+.crumbs.ctx{margin-left:-6px;gap:2px;user-select:none;-webkit-user-select:none;cursor:default}
+.crumbs.ctx[hidden]{display:none}
+.crumbs.ctx .atual{font-weight:500;color:var(--ink-2);animation:ctx-entra .18s ease-out both}
+@keyframes ctx-entra{from{opacity:0;transform:translateX(-4px)}to{opacity:1;transform:none}}
 .sp{flex:1}
 #acoes-topo{display:flex;align-items:center;gap:8px}
 #conta{position:relative}
@@ -160,6 +164,7 @@ footer{padding:8px 16px;text-align:center;font-size:12.5px;color:var(--ink-3)}
 <header id="topo">
   <a class="marca" href="#/" aria-label="Ir para o início" title="Início"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/gis-branco.webp" id="logo-auto-escuro"><img src="./assets/gis-cor.webp" alt="GIS – Gestão Inteligente em Saúde"></picture></a>
   <nav class="crumbs" id="crumbs" aria-label="Navegação"></nav>
+  <nav class="crumbs ctx" id="ctx" aria-label="Tela atual" hidden></nav>
   <div class="sp"></div>
   <div id="acoes-topo"></div>
   <div id="conta" hidden>
@@ -326,6 +331,30 @@ document.addEventListener('keydown', ev => {
 });
 addEventListener('hashchange', rota);
 addEventListener('scroll', () => $('#topo').classList.toggle('rolou', scrollY>4), {passive:true});
+
+/* Contexto no cabeçalho: quando a rolagem cobre o título da tela, a trilha passa a mostrar a tela e a aba atuais */
+let ctxAgendado = false, ctxTexto = null;
+function atualizarContexto(){
+  ctxAgendado = false;
+  const alvo = $('#ctx'), h1 = document.querySelector('#app .bi-heading h1');
+  let texto = '';
+  if (h1) {
+    const coberto = h1.getBoundingClientRect().bottom <= $('#topo').offsetHeight;
+    if (coberto) {
+      const aba = document.querySelector('#app .bi-navbar .atual');
+      texto = h1.textContent.trim() + (aba ? ' • ' + aba.textContent.trim() : '');
+    }
+  }
+  if (texto === ctxTexto) return;
+  ctxTexto = texto;
+  alvo.hidden = !texto;
+  alvo.innerHTML = texto ? ICO.chev + `<span class="atual">${esc(texto)}</span>` : '';
+}
+const agendarContexto = () => { if (!ctxAgendado) { ctxAgendado = true; requestAnimationFrame(atualizarContexto); } };
+addEventListener('scroll', agendarContexto, {passive:true});
+addEventListener('resize', agendarContexto);
+addEventListener('hashchange', () => { ctxTexto = null; agendarContexto(); });
+new MutationObserver(agendarContexto).observe($('#app'), {childList:true, subtree:true, characterData:true, attributes:true, attributeFilter:['class']});
 
 /* tema */
 const raiz = document.documentElement;

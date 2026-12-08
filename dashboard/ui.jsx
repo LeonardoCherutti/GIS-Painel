@@ -61,10 +61,10 @@ export function Seletor({ titulo, opcoes = [], valor, aoMudar }) {
 // Valor ausente aparece como "(Em branco)". tom: 'alerta' | 'atencao' | 'ok' colore o cartão.
 export function Cartoes({ itens, classe = '' }) {
   // Valores em reais a partir de R$ 10.000 aparecem compactos (R$ 10 mil, R$ 1,1Mi).
-  // Quarto elemento opcional: variação em % (seta e cor de alta ou baixa); quinto: nota em texto (ex.: meta). Ambos em fonte pequena ao lado do valor.
-  return <div className={'bi-cards ' + classe}>{itens.map(([rotulo, texto, tom, variacao, nota]) => <div key={rotulo} className={'bi-box' + (tom ? ' bi-tom-' + tom : '')}>
+  // Quarto elemento opcional: variação em % (seta e cor de alta ou baixa); quinto: nota em texto (ex.: meta), ambos em fonte pequena ao lado do valor; sexto: linha pequena abaixo do valor.
+  return <div className={'bi-cards ' + classe}>{itens.map(([rotulo, texto, tom, variacao, nota, sub]) => <div key={rotulo} className={'bi-box' + (tom ? ' bi-tom-' + tom : '')}>
     <strong>{compactarTextoMoeda(texto) ?? '(Em branco)'}{nota && <small className="bi-variacao">{nota}</small>}{variacao != null && Number.isFinite(variacao) && <small className={'bi-variacao ' + (variacao > 0 ? 'alta' : variacao < 0 ? 'baixa' : '')}>
-      {variacao > 0 ? '▲' : variacao < 0 ? '▼' : '■'} {Math.abs(variacao).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%</small>}</strong><span>{rotulo}</span></div>)}</div>;
+      {variacao > 0 ? '▲' : variacao < 0 ? '▼' : '■'} {Math.abs(variacao).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%</small>}</strong>{sub && <small className="bi-card-sub">{sub}</small>}<span>{rotulo}</span></div>)}</div>;
 }
 
 // Tabela simples: colunas [campo, título, formatador?]. Valores nulos aparecem em branco.

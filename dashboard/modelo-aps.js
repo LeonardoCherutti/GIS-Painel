@@ -122,6 +122,9 @@ export const consultasAPS = {
     cartoes: consulta(`SELECT ${populacao} AS populacao, (SELECT COUNT(*) FROM dim_estabelecimento WHERE no_escopo) AS estabelecimentos,
       (SELECT COUNT(DISTINCT v.profissional) FROM fato_cnes_vinculo v JOIN dim_estabelecimento e ON e.co_unidade = v.co_unidade WHERE e.no_escopo AND v.vinculo_sus) AS profissionais_sus`),
     cobertura: cobertura(f)[0], coberturaMes: cobertura(f)[1],
+    // Equipes homologadas e pagas na última parcela (Relatório APS); as duas modalidades de eSB somam.
+    homologadas: consulta(`SELECT CASE WHEN componente LIKE 'eSB%' THEN 'eSB' ELSE componente END AS nome, SUM(homologado) AS homologadas, SUM(pago) AS pagas
+      FROM fato_aps_equipe_pagamento WHERE ultima_parcela AND componente <> 'ACS (direto)' GROUP BY 1 HAVING SUM(homologado) > 0 ORDER BY homologadas DESC, 1`),
     // Estabelecimentos do escopo por tipo de unidade, com as fragilidades encontradas em cada tipo.
     tipos: consulta(`SELECT COALESCE(e.tipo_unidade_desc, '(Em branco)') AS nome, COUNT(*) AS valor,
         COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM fato_fragilidade_cnes f WHERE f.cnes = e.cnes)) AS com_fragilidade
