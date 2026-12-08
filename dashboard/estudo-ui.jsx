@@ -14,7 +14,7 @@ export function trilhaNoFiltro(filtros, setFiltros, chaves) {
 }
 
 // Janela sobreposta (Esc, clique fora ou × fecham). BotaoModal: botão que abre a janela com o conteúdo.
-export function Modal({ titulo, aoFechar, children }) {
+export function Modal({ titulo, aoFechar, classe = '', children }) {
   useEffect(() => {
     const fechar = e => { if (e.key === 'Escape') aoFechar(); };
     const overflow = document.body.style.overflow;
@@ -23,7 +23,7 @@ export function Modal({ titulo, aoFechar, children }) {
     return () => { document.body.style.overflow = overflow; document.removeEventListener('keydown', fechar); };
   }, []);
   return <div className="bi-page-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) aoFechar(); }}>
-    <section className="bi-page-modal bi-modal-largo" role="dialog" aria-modal="true" aria-label={titulo}>
+    <section className={'bi-page-modal bi-modal-largo ' + classe} role="dialog" aria-modal="true" aria-label={titulo}>
       <div className="bi-page-modal-head"><h2>{titulo}</h2><button type="button" className="bi-page-modal-close" aria-label="Fechar" onClick={aoFechar}>×</button></div>
       {children}
     </section>

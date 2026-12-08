@@ -107,15 +107,25 @@ export function VisaoGeralAPS({ dados: e, filtros, cruzar }) {
 }
 
 // Resumo da série de repasses: total, média, maiores e menores parcelas e variação da última contra a anterior.
-function ResumoRepasse({ linhas }) {
+function ResumoRepasse({ linhas, lista }) {
+  const [aberto, abrir] = useState(false);
   const v = (linhas || []).map(x => ({ nome: x.nome, valor: num(x.valor) })).filter(x => x.valor != null && !Number.isNaN(x.valor));
   if (!v.length) return null;
   const total = v.reduce((t, x) => t + x.valor, 0), maior = v.reduce((a, x) => x.valor > a.valor ? x : a), menor = v.reduce((a, x) => x.valor < a.valor ? x : a);
   const ult = v[v.length - 1], ant = v[v.length - 2], dif = ant && ant.valor ? 100 * (ult.valor - ant.valor) / ant.valor : null;
-  const cartoes = <Cartoes classe="bi-cards-auto" itens={[['Repasse total no período', moeda(total)], ['Média mensal', moeda(total / v.length)],
+  const cartoes = <Cartoes classe="bi-cards-auto" itens={[['Repasse total no período', moeda(total), null, null, null, null, lista?.length ? () => abrir(true) : undefined], ['Média mensal', moeda(total / v.length)],
     ['Maior parcela · ' + maior.nome, moeda(maior.valor)], ['Menor parcela · ' + menor.nome, moeda(menor.valor)],
     ['Última parcela · ' + ult.nome, moeda(ult.valor), null, dif]]}/>;
-  return cartoes;
+  const valorMoeda = x => moeda(num(x)), tipoNumero = { tipo: 'numero' };
+  return <>
+    {cartoes}
+    {aberto && <Modal titulo="Repasses da Atenção Primária por parcela" classe="bi-modal-extra" aoFechar={() => abrir(false)}>
+      <TabelaAvancada nome="Repasses da Atenção Primária" linhas={lista.map(x => ({ ...x, valor_integral: num(x.valor_integral), ajuste: num(x.ajuste), desconto: num(x.desconto), implantacao: num(x.implantacao), repasse_efetivo: num(x.repasse_efetivo) }))}
+        colunas={[['parcela', 'Parcela', mesAno, 'digitos'], ['competencia_cnes', 'Competência CNES', mesAno, 'digitos'], ['plano', 'Plano orçamentário'], ['esfera', 'Esfera'],
+          ['valor_integral', 'Valor integral', valorMoeda, tipoNumero], ['ajuste', 'Ajuste', valorMoeda, tipoNumero], ['desconto', 'Desconto', valorMoeda, tipoNumero],
+          ['implantacao', 'Implantação', valorMoeda, tipoNumero], ['repasse_efetivo', 'Repasse efetivo', valorMoeda, tipoNumero]]} vazio="Nenhum repasse registrado."/>
+    </Modal>}
+  </>;
 }
 
 export function CoberturaEquipesAPS({ dados: e, filtros, cruzar }) {
@@ -126,7 +136,7 @@ export function CoberturaEquipesAPS({ dados: e, filtros, cruzar }) {
     .filter(([, v]) => v != null)
     .map(([s, v]) => ({ nome: x.equipe, serie: s, valor: num(v) })));
   return <>
-    <ResumoRepasse linhas={e.repasseParcela}/>
+    <ResumoRepasse linhas={e.repasseParcela} lista={e.repasseLista}/>
     <div className="bi-grids">
       <Cobertura e={e} sel={sel}/>
       <div className="bi-full bi-coluna-acoplada">
@@ -149,8 +159,10 @@ export function CoberturaEquipesAPS({ dados: e, filtros, cruzar }) {
 export function RedeAPS({ dados: e, filtros, cruzar }) {
   const c = linhas1(e.cartoes), sel = cruzamento(filtros, cruzar);
   const pct = c.sus == null || !c.cadastrados ? null : 100 * Number(c.sus) / Number(c.cadastrados);
+  const [lista, abrirLista] = useState(null), abrir = qual => e.listaProfissionais?.length ? () => abrirLista(qual) : undefined;
+  const colunasLista = [['estabelecimento', 'Estabelecimento'], ['ine', 'INE', null, 'digitos'], ['nome', 'Nome do profissional'], ['ocupacao', 'Ocupação']];
   return <>
-    <Cartoes classe="bi-cards-auto" itens={[['Profissionais cadastrados', n(c.cadastrados)], ['Profissionais SUS', n(c.sus)], ['% de profissionais SUS', taxa(pct)], ['Carga horária SUS semanal (horas)', n(c.ch)]]}/>
+    <Cartoes classe="bi-cards-auto" itens={[['Profissionais cadastrados', n(c.cadastrados), null, null, null, null, abrir('todos')], ['Profissionais SUS', n(c.sus), null, null, null, null, abrir('sus')], ['% de profissionais SUS', taxa(pct)], ['Carga horária SUS semanal (horas)', n(c.ch)]]}/>
     <div className="bi-grids">
       <G titulo="Profissionais SUS por ocupação (10 maiores)" forma="barra" classe="bi-g-medio" itens={barras(e.ocupacoesSus, x => ['Código CBO   ' + x.codigo])} legenda={false} {...sel('cboSel')}/>
       <G titulo="Carga horária SUS semanal por ocupação (10 maiores)" forma="barra" classe="bi-g-medio" itens={barras(e.ocupacoesCh, x => ['Código CBO   ' + x.codigo])} legenda={false} {...sel('cboSel')}/>
@@ -159,6 +171,10 @@ export function RedeAPS({ dados: e, filtros, cruzar }) {
       <G titulo="Profissionais SUS por estabelecimento (10 maiores)" forma="barra" classe="bi-g-medio" itens={barras(e.estabelecimentos, x => ['CNES   ' + x.codigo])} legenda={false} {...sel('estabSel')}/>
       <G titulo="Equipes ativas nos estabelecimentos selecionados" forma="barra" classe="bi-g-medio" itens={barras(e.equipes)} legenda={false}/>
     </div>
+    {lista && <Modal titulo={lista === 'sus' ? 'Profissionais SUS' : 'Profissionais cadastrados'} classe="bi-modal-extra" aoFechar={() => abrirLista(null)}>
+      <TabelaAvancada nome={lista === 'sus' ? 'Profissionais SUS' : 'Profissionais cadastrados'} colunas={colunasLista}
+        linhas={e.listaProfissionais.filter(x => lista === 'todos' || x.sus)} vazio="Nenhum profissional para os filtros selecionados."/>
+    </Modal>}
   </>;
 }
 

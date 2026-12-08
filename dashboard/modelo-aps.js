@@ -16,6 +16,9 @@ fato_equipe_sem_financiamento fato_fns_repasse fato_fragilidade_cnes fato_indica
 fato_sisab_validacao`.split(/\s+/);
 // Tabelas opcionais: o município tratado por uma versão anterior do pipeline não as tem, e a tela mostra estado vazio em vez de falhar.
 export const OPCIONAIS_APS = {
+  // Composição das equipes (INE de cada profissional na lista de Rede e profissionais): versões enviadas antes de 2026-12 não a trazem.
+  fato_cnes_equipe_profissional: `SELECT NULL::VARCHAR AS competencia_cnes, NULL::VARCHAR AS co_unidade, NULL::VARCHAR AS cnes, NULL::VARCHAR AS seq_equipe, NULL::VARCHAR AS profissional,
+    NULL::VARCHAR AS cbo, NULL::BOOLEAN AS vinculo_sus, NULL::VARCHAR AS dt_entrada, NULL::VARCHAR AS dt_desligamento, NULL::BOOLEAN AS ativo, NULL::BOOLEAN AS unidade_no_escopo WHERE false`,
   // Serviços CNES foram incorporados ao modelo APS em 2026-12; versões anteriores abrem a tela vazia durante a transição.
   fato_cnes_servico: `SELECT NULL::VARCHAR AS co_unidade, NULL::VARCHAR AS servico, NULL::VARCHAR AS servico_desc,
     NULL::VARCHAR AS classificacao, NULL::VARCHAR AS classificacao_desc WHERE false`,
@@ -35,7 +38,9 @@ export const OPCIONAIS_APS = {
 };
 // Colunas incorporadas depois da primeira versão de cada Parquet; entram nulas ao abrir um manifesto antigo.
 export const COLUNAS_APS = {
-  fato_cnes_servico: { servico_desc: 'VARCHAR', classificacao_desc: 'VARCHAR' }
+  fato_cnes_servico: { servico_desc: 'VARCHAR', classificacao_desc: 'VARCHAR' },
+  // Nome (ou nome social) do profissional, coletado a partir de 2026-12; versões anteriores abrem com o nome vazio.
+  fato_cnes_vinculo: { profissional_nome: 'VARCHAR' }
 };
 // Regra de produtividade (metodologia do estudo, não dado do município):
 // atendimentos esperados no mês = (22 dias úteis × 8 h × atendimentos/h da categoria; 4 por padrão, 2 para cirurgião dentista, cujo atendimento dura 30 min) × (carga horária semanal por CBO e CNES ÷ 40), isto é, × vinculos_40h.
@@ -166,6 +171,9 @@ export const consultasAPS = {
     repasseUltima: consulta(`SELECT COALESCE(plano_orcamentario, '(Em branco)') AS nome, SUM(repasse_efetivo) AS valor FROM fato_aps_plano WHERE ultima_parcela
       GROUP BY 1 HAVING SUM(repasse_efetivo) IS NOT NULL ORDER BY 2 DESC, 1`),
     repasseParcela: consulta(`SELECT parcela_rotulo AS nome, SUM(repasse_efetivo) + SUM(implantacao) AS valor FROM fato_aps_plano GROUP BY parcela, parcela_rotulo ORDER BY parcela`),
+    // Listagem de repasses por parcela e plano orçamentário (como no Relatório APS/SIAPS): valor integral, ajuste, desconto, implantação e repasse efetivo.
+    repasseLista: consulta(`SELECT parcela, competencia_cnes, COALESCE(plano_orcamentario, '(Em branco)') AS plano, esfera, valor_integral, ajuste, desconto, implantacao, repasse_efetivo
+      FROM fato_aps_plano ORDER BY parcela DESC, repasse_efetivo DESC, plano`),
     repasseParcelaPlano: consulta(`SELECT parcela_rotulo AS nome, COALESCE(plano_orcamentario, '(Em branco)') AS plano, SUM(repasse_efetivo) + SUM(implantacao) AS valor FROM fato_aps_plano GROUP BY parcela, parcela_rotulo, 2 HAVING SUM(repasse_efetivo) + SUM(implantacao) <> 0 ORDER BY parcela, 3 DESC`)
   }),
   rede: f0 => {
@@ -184,6 +192,13 @@ export const consultasAPS = {
     return {
       cartoes: consulta(`SELECT COUNT(DISTINCT v.profissional) AS cadastrados, COUNT(DISTINCT v.profissional) FILTER (WHERE v.vinculo_sus) AS sus,
         SUM(v.ch_sus) FILTER (WHERE v.vinculo_sus) AS ch FROM fato_cnes_vinculo v JOIN dim_estabelecimento e ON e.co_unidade = v.co_unidade${w.sql}`, w.valores),
+      // Um vínculo por linha (profissional × estabelecimento × ocupação), com o INE das equipes ativas em que o profissional está e o nome (ou nome social) do CNES.
+      listaProfissionais: consulta(`SELECT e.nome_fantasia AS estabelecimento, eq.ine, v.profissional_nome AS nome, v.profissional, v.cbo_desc AS ocupacao, v.vinculo_sus AS sus
+        FROM fato_cnes_vinculo v JOIN dim_estabelecimento e ON e.co_unidade = v.co_unidade
+        LEFT JOIN (SELECT ep.co_unidade, ep.profissional, ep.cbo, string_agg(DISTINCT q.ine, ', ' ORDER BY q.ine) AS ine
+          FROM fato_cnes_equipe_profissional ep JOIN fato_cnes_equipe q ON q.co_unidade = ep.co_unidade AND q.seq_equipe = ep.seq_equipe GROUP BY 1, 2, 3) eq
+          ON eq.co_unidade = v.co_unidade AND eq.profissional = v.profissional AND eq.cbo = v.cbo${w.sql}
+        ORDER BY e.nome_fantasia, v.cbo_desc, v.profissional_nome, v.profissional`, w.valores),
       ocupacoesSus: consulta(topo(`SELECT COALESCE(nome, '(Em branco)') AS nome, codigo, sus AS valor FROM (${porOcupacao}) WHERE sus > 0`, 10), vezes(1)),
       ocupacoesCh: consulta(topo(`SELECT COALESCE(nome, '(Em branco)') AS nome, codigo, ch AS valor FROM (${porOcupacao}) WHERE ch > 0`, 10), vezes(1)),
       // Ocupações com 5 ou mais cadastrados; as 5 de menor % SUS, desempate pelo menor número de cadastrados (ranking denso).

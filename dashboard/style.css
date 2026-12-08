@@ -741,3 +741,6 @@ body.bi-aberto #rodape{display:none}
   :root:not([data-theme]) .bi-sidebar-topo .logo-claro{display:none}
   :root:not([data-theme]) .bi-sidebar-topo .logo-escuro{display:block}
 }
+.bi-modal-largo.bi-modal-extra{width:min(1600px,calc(100vw - 2rem))}
+/* Tabelas dentro de modais: altura limitada, para a rolagem acontecer na tabela e as linhas carregarem sob demanda (100 por vez), como nas telas de detalhe. */
+.bi-modal-largo .bi-tav-scroll{max-height:min(58dvh,560px)}
