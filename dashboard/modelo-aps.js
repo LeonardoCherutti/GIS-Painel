@@ -161,16 +161,16 @@ export const consultasAPS = {
         FROM fato_aps_equipe_pagamento WHERE ultima_parcela GROUP BY 1),
       cn AS (SELECT CASE CAST(q.tipo_equipe AS VARCHAR) WHEN '70' THEN 'eSF' WHEN '71' THEN 'eSB 40h' WHEN '72' THEN 'eMulti' WHEN '73' THEN 'eCR' WHEN '74' THEN 'eAPP' WHEN '76' THEN 'eAP' END AS equipe,
           COUNT(*) AS cnes FROM fato_cnes_equipe q JOIN dim_estabelecimento e ON e.co_unidade = q.co_unidade WHERE e.no_escopo AND q.ativa GROUP BY 1)
-      SELECT COALESCE(pg.equipe, cn.equipe) AS equipe, pg.teto, pg.credenciadas, pg.homologadas, pg.pagas, pg.saldo,
-        COALESCE(cn.cnes, CASE WHEN pg.equipe = 'ACS (direto)' THEN ${indicador('ACS_CNES')} END) AS cadastradas
-      FROM pg FULL JOIN cn ON cn.equipe = pg.equipe WHERE COALESCE(pg.equipe, cn.equipe) IS NOT NULL ORDER BY pg.teto DESC NULLS LAST, 1`),
-    credenciamento: consulta(`SELECT COALESCE(categoria, '(Em branco)') AS nome, serie, valor FROM (
-        SELECT categoria, 'Serviços deferidos' AS serie, SUM(COALESCE(servicos_deferidos, 0)) AS valor, 1 AS o FROM fato_aps_credenciamento GROUP BY 1
-        UNION ALL
-        SELECT categoria, 'Solicitados e não deferidos', SUM(GREATEST(COALESCE(servicos_solicitados, 0) - COALESCE(servicos_deferidos, 0), 0)), 2 FROM fato_aps_credenciamento GROUP BY 1)
-      WHERE valor > 0 ORDER BY 1, o`),
-    credenciamentoAnos: consulta(`SELECT MIN(TRY_CAST(regexp_extract(solicitacao, '\.(\d{4})\.', 1) AS INTEGER)) AS de,
-      MAX(TRY_CAST(regexp_extract(solicitacao, '\.(\d{4})\.', 1) AS INTEGER)) AS ate FROM fato_aps_credenciamento`),
+      SELECT equipe, teto, credenciadas, homologadas, pagas, saldo, cadastradas FROM (
+        SELECT COALESCE(pg.equipe, cn.equipe) AS equipe, pg.teto, pg.credenciadas, pg.homologadas, pg.pagas, pg.saldo,
+          COALESCE(cn.cnes, CASE WHEN pg.equipe = 'ACS (direto)' THEN ${indicador('ACS_CNES')} END) AS cadastradas,
+          CASE WHEN COALESCE(pg.equipe, cn.equipe) LIKE 'eMulti%' THEN 'eMulti' ELSE COALESCE(pg.equipe, cn.equipe) END AS grupo
+        FROM pg FULL JOIN cn ON cn.equipe = pg.equipe WHERE COALESCE(pg.equipe, cn.equipe) IS NOT NULL)
+      -- As modalidades da eMulti ficam logo abaixo da linha total, e o grupo todo segue a ordem do teto.
+      ORDER BY MAX(teto) OVER (PARTITION BY grupo) DESC NULLS LAST, grupo, (equipe <> grupo), teto DESC NULLS LAST`),
+    // Solicitações ainda sem decisão (situação "Solicitada"): nem deferidas, nem indeferidas, nem canceladas.
+    credenciamento: consulta(`SELECT COALESCE(categoria, '(Em branco)') AS nome, 'Serviços solicitados' AS serie, SUM(COALESCE(servicos_solicitados, 0)) AS valor
+      FROM fato_aps_credenciamento WHERE situacao ILIKE 'solicitada%' GROUP BY 1 HAVING SUM(COALESCE(servicos_solicitados, 0)) > 0 ORDER BY 3 DESC, 1`),
     repasseUltima: consulta(`SELECT COALESCE(plano_orcamentario, '(Em branco)') AS nome, SUM(repasse_efetivo) AS valor FROM fato_aps_plano WHERE ultima_parcela
       GROUP BY 1 HAVING SUM(repasse_efetivo) IS NOT NULL ORDER BY 2 DESC, 1`),
     repasseParcela: consulta(`SELECT parcela_rotulo AS nome, SUM(repasse_efetivo) + SUM(implantacao) AS valor FROM fato_aps_plano GROUP BY parcela, parcela_rotulo ORDER BY parcela`),
@@ -206,10 +206,6 @@ export const consultasAPS = {
         ORDER BY e.nome_fantasia, v.cbo_desc, v.profissional_nome, v.profissional`, w.valores),
       ocupacoesSus: consulta(topo(`SELECT COALESCE(nome, '(Em branco)') AS nome, codigo, sus AS valor FROM (${porOcupacao}) WHERE sus > 0`, 10), vezes(1)),
       ocupacoesCh: consulta(topo(`SELECT COALESCE(nome, '(Em branco)') AS nome, codigo, ch AS valor FROM (${porOcupacao}) WHERE ch > 0`, 10), vezes(1)),
-      // Ocupações com 5 ou mais cadastrados; as 5 de menor % SUS, desempate pelo menor número de cadastrados (ranking denso).
-      menorVinculo: consulta(`SELECT * FROM (SELECT *, DENSE_RANK() OVER (ORDER BY escore) AS posicao FROM (
-          SELECT COALESCE(nome, '(Em branco)') AS nome, codigo, 100.0 * sus / cad AS valor, sus::DOUBLE / cad - cad / 1e9 AS escore FROM (${porOcupacao}) WHERE cad >= 5 AND sus > 0))
-        WHERE posicao <= 5 ORDER BY escore, nome`, vezes(1)),
       estabelecimentos: consulta(topo(`SELECT COALESCE(e.nome_fantasia, '(Em branco)') AS nome, MIN(e.cnes) AS codigo, COUNT(DISTINCT v.profissional) AS valor
         FROM fato_cnes_vinculo v JOIN dim_estabelecimento e ON e.co_unidade = v.co_unidade LEFT JOIN dim_cbo c ON c.cbo = v.cbo${wEstab.sql}
         GROUP BY e.nome_fantasia`, 10), wEstab.valores),

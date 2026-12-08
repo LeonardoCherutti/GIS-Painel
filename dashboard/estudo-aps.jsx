@@ -198,7 +198,9 @@ export function CoberturaEquipesAPS({ dados: e, filtros, cruzar }) {
       </div>
     </div>
     <div className="bi-grids">
-      <G titulo="Histórico de solicitações de credenciamento" subtitulo={(() => { const a = e.credenciamentoAnos?.[0]; return `Serviços solicitados e deferidos${a?.de ? ` em pedidos de ${a.de}${a.ate && a.ate !== a.de ? ` a ${a.ate}` : ''}` : ''}. Histórico de pedidos, não o estoque atual de equipes credenciadas.`; })()} forma="barra" empilhado classe="bi-g-medio" itens={serie(e.credenciamento)}/>
+      {e.credenciamento?.length > 0
+        ? <G titulo="Solicitações de credenciamento pendentes" subtitulo="Serviços solicitados que ainda aguardam deferimento ou indeferimento." forma="barra" classe="bi-g-medio" itens={serie(e.credenciamento)} legenda={false}/>
+        : <div className="bi-box"><h2>Solicitações de credenciamento pendentes</h2><p className="bi-nota">Nenhuma solicitação aguardando deferimento ou indeferimento.</p></div>}
       <G titulo="Repasse da última parcela por plano orçamentário" subtitulo={ref.parcela ? 'Parcela ' + ref.parcela + '.' : undefined} forma="barra" unidade="moeda" classe="bi-g-medio" itens={barras(e.repasseUltima)} legenda={false}/>
       <div className="bi-full"><G titulo="Repasse federal da Atenção Primária por parcela" forma="linha" unidade="moeda" classe="bi-g-medio" itens={barras(e.repasseParcela, dicaRepasse(e))} legenda={false}/></div>
     </div>
@@ -219,8 +221,6 @@ export function RedeAPS({ dados: e, filtros, cruzar }) {
     <div className="bi-grids">
       <G titulo="Profissionais SUS por ocupação (10 maiores)" forma="barra" classe="bi-g-medio" itens={barras(e.ocupacoesSus, x => ['Código CBO   ' + x.codigo])} legenda={false} {...sel('cboSel')}/>
       <G titulo="Carga horária SUS semanal por ocupação (10 maiores)" forma="barra" classe="bi-g-medio" itens={barras(e.ocupacoesCh, x => ['Código CBO   ' + x.codigo])} legenda={false} {...sel('cboSel')}/>
-      <G titulo="Ocupações com menor percentual de profissionais SUS" subtitulo="Ocupações com 5 ou mais profissionais cadastrados." forma="barra" unidade="taxa" classe="bi-g-medio"
-        itens={barras(e.menorVinculo, x => ['Código CBO   ' + x.codigo])} legenda={false} {...sel('cboSel')}/>
       <G titulo="Profissionais SUS por estabelecimento (10 maiores)" forma="barra" classe="bi-g-medio" itens={barras(e.estabelecimentos, x => ['CNES   ' + x.codigo])} legenda={false} {...sel('estabSel')}/>
       <G titulo="Equipes ativas nos estabelecimentos selecionados" forma="barra" classe="bi-g-medio" itens={barras(e.equipes)} legenda={false}/>
     </div>
