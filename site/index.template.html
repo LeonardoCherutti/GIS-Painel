@@ -138,6 +138,20 @@ section{padding:84px 0;scroll-margin-top:60px}
 .sol summary::after{content:" +"}
 .sol details[open] summary::after{content:" –"}
 .sol details ul{margin-top:8px}
+.solucoes{grid-template-columns:repeat(6,1fr)}
+.solucoes .sol{grid-column:span 3}
+.solucoes .sol-wide{grid-column:1/-1}
+.frentes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-items:start}
+.frentes details{margin:0;border:1px solid var(--line);border-radius:12px;padding:4px 14px;background:color-mix(in srgb,var(--cor) 4%,var(--surface))}
+.frentes summary{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:15px;padding:10px 0}
+.frentes summary::after{margin-left:auto;color:var(--cor)}
+.sol summary::after{display:inline-block;transition:transform .3s ease}
+.sol details ul{overflow:hidden}
+.frentes details{transition:background-color .3s ease,border-color .3s ease,box-shadow .3s ease}
+.frentes details[open]{border-color:color-mix(in srgb,var(--cor) 45%,var(--line));background:color-mix(in srgb,var(--cor) 8%,var(--surface))}
+.frentes .n{font-weight:700;color:var(--cor)}
+.frentes details ul{margin:0 0 12px}
+@media(max-width:1020px){.solucoes{grid-template-columns:1fr}.solucoes .sol,.solucoes .sol-wide{grid-column:auto}.frentes{grid-template-columns:1fr}}
 
 /* clientes */
 .logos{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
@@ -150,6 +164,12 @@ section{padding:84px 0;scroll-margin-top:60px}
 .equipe .foto img{width:100%;height:100%;object-fit:cover;object-position:50% 20%;display:block}
 .equipe h3{font-size:24px;line-height:1.2}
 .equipe .cargo{color:var(--accent);font-weight:600;font-size:14.5px;margin:4px 0 14px}
+.equipe .destaque{margin:0 0 18px;padding-left:16px;border-left:3px solid var(--accent);font-style:italic;font-size:17px;line-height:1.5;color:var(--accent)}
+.perfil{display:grid;grid-template-columns:1fr 1fr;gap:8px 28px}
+.perfil h4{font-size:16px;margin-bottom:4px}
+.perfil ul{list-style:none;font-size:14.5px;color:var(--ink-2)}
+.perfil li{padding:9px 0;border-top:1px solid var(--line);line-height:1.4}
+@media(max-width:640px){.perfil{grid-template-columns:1fr}}
 .equipe p{color:var(--ink-2);font-size:15px;line-height:1.7}
 
 /* depoimentos */
@@ -308,6 +328,63 @@ body{overflow-x:clip}
     <div class="wrap">
       <div class="cab"><div class="eyebrow">Soluções</div><h2>Nossas soluções</h2><p class="lead">Consultoria médica e empresarial, para sociedades médicas e para municípios, apoiando a gestão local. Realizamos as melhores negociações com cada cliente.</p></div>
       <div class="solucoes">
+        <article class="card sol sol-wide">
+          <span class="sigla">ASSESSORIA</span>
+          <h3>Assessoria Técnica</h3>
+          <div class="frentes">
+            <details><summary><span class="n">01</span>Gestão e financiamento do SUS</summary><ul>
+              <li>Captação de recursos e repasses</li>
+              <li>Monitoramento e recuperação de recursos públicos</li>
+              <li>Planos de trabalho para emendas parlamentares</li>
+            </ul></details>
+            <details><summary><span class="n">02</span>Planejamento e instrumentos de gestão</summary><ul>
+              <li>Plano Municipal de Saúde (PMS)</li>
+              <li>Programação Anual de Saúde (PAS)</li>
+              <li>RDQA e Relatório Anual de Gestão (RAG)</li>
+              <li>Diagnóstico, metas e monitoramento</li>
+            </ul></details>
+            <details><summary><span class="n">03</span>Sistemas e informação</summary><ul>
+              <li>e-SUS APS e seus módulos</li>
+              <li>SCNES, SIA/SUS e SIH/SUS</li>
+              <li>SISAB, SIAPS, InvestSUS e SAIPS</li>
+              <li>e-Gestor e SISMOB</li>
+              <li>SIOPS</li>
+            </ul></details>
+            <details><summary><span class="n">04</span>Faturamento e auditoria</summary><ul>
+              <li>BPA, RAAS e APAC (SIA/SUS)</li>
+              <li>AIH e SIHD (internação e hospital-dia)</li>
+              <li>Auditoria retrospectiva, preventiva e concorrente</li>
+              <li>Saúde suplementar (CBHPM)</li>
+            </ul></details>
+            <details><summary><span class="n">05</span>Hospitais e rede assistencial</summary><ul>
+              <li>Plano operativo hospitalar</li>
+              <li>Gestão de casos médicos</li>
+              <li>Financiamento da assistência: metas, faturamento, FAEC e alta complexidade</li>
+            </ul></details>
+            <details><summary><span class="n">06</span>Sociedades médicas</summary><ul>
+              <li>Assessoria técnica e relações governamentais</li>
+              <li>Defesa médica</li>
+              <li>Projetos e estratégias para especialidades médicas</li>
+            </ul></details>
+          </div>
+        </article>
+        <article class="card sol">
+          <span class="sigla">CAPACITAÇÃO</span>
+          <h3>Treinamento e Capacitação</h3>
+          <ul>
+            <li>e-SUS APS</li>
+            <li>e-SUS CDS</li>
+            <li>e-SUS Território</li>
+            <li>e-SUS Atividade Coletiva</li>
+          </ul>
+          <details><summary>Ver todos os treinamentos</summary><ul>
+            <li>Humanização do atendimento</li>
+            <li>Qualidade da gestão da informação em saúde</li>
+            <li>Faturamento SUS</li>
+            <li>Faturamento Saúde Suplementar</li>
+            <li>Automedicação</li>
+          </ul></details>
+        </article>
         <article class="card sol">
           <span class="sigla">SOCIEDADES</span>
           <h3>Consultoria Técnica para as Sociedades Médicas</h3>
@@ -332,40 +409,6 @@ body{overflow-x:clip}
             <li>Serviço de auditoria de 2ª e 3ª opinião para os neurocirurgiões da SBN</li>
           </ul></details>
         </article>
-        <article class="card sol">
-          <span class="sigla">CAPACITAÇÃO</span>
-          <h3>Treinamento e Capacitação</h3>
-          <ul>
-            <li>e-SUS APS</li>
-            <li>e-SUS CDS</li>
-            <li>e-SUS Território</li>
-            <li>e-SUS Atividade Coletiva</li>
-          </ul>
-          <details><summary>Ver todos os treinamentos</summary><ul>
-            <li>Humanização do atendimento</li>
-            <li>Qualidade da gestão da informação em saúde</li>
-            <li>Faturamento SUS</li>
-            <li>Faturamento Saúde Suplementar</li>
-            <li>Automedicação</li>
-          </ul></details>
-        </article>
-        <article class="card sol">
-          <span class="sigla">ASSESSORIA</span>
-          <h3>Assessoria Técnica</h3>
-          <ul>
-            <li>Captação de recursos</li>
-            <li>Relações governamentais</li>
-            <li>Sistemas CNES, SIA/SUS, SIH/SUS e SISAB</li>
-            <li>Sistemas e-SUS CDS e e-SUS PEC</li>
-          </ul>
-          <details><summary>Ver todos os serviços</summary><ul>
-            <li>InvestSUS e SAIPS</li>
-            <li>Aplicação de recursos</li>
-            <li>Indicação de emendas parlamentares</li>
-            <li>Demais sistemas do Ministério (consulte-nos)</li>
-            <li>Consultoria hospitalar e empresarial</li>
-          </ul></details>
-        </article>
       </div>
     </div>
   </section>
@@ -388,11 +431,25 @@ body{overflow-x:clip}
     <div class="wrap">
       <div class="cab"><div class="eyebrow">Diretoria</div><h2>Conheça a nossa diretoria</h2><p class="lead">Expertise em treinamentos e faturamento municipal ou hospitalar.</p></div>
       <article class="card equipe">
-        <div class="foto"><img src="/assets/andrea.webp" alt="Andréa Souza Coelho Pieper Kuntze" loading="lazy"></div>
+        <div class="foto"><img src="/assets/andrea.webp" alt="Andréa Souza Coelho Pieper" loading="lazy"></div>
         <div>
-          <h3>Andréa Souza Coelho Pieper Kuntze</h3>
+          <h3>Andréa Souza Coelho Pieper</h3>
           <div class="cargo">Fundadora e CEO</div>
-          <p>Sanitarista, auditora em saúde, pós-graduada em Gestão Saúde Municipal, Gestão de Negócios e Gestão Hospitalar, graduada em Pedagogia, mestranda em Saúde Pública e graduanda de Enfermagem. Elaborou as regras de negócio de desenvolvimento do e-SUS APS; implantação de Prontuário Eletrônico e processo de trabalho com foco na humanização. Especialista em PDCA Saúde; assessora técnica de Faturamento SUS e Saúde da Sociedade Brasileira de Neurocirurgia (SBN). Assessora técnica de apoio à gestão municipal em Alfredo Wagner (SC), Caparaó (MG), Juti (MS) e Laguna Carapã (MS). Sócia da Fórmula da Codificação, sócia da BIOSERVICE Serviços Médicos e sócia fundadora da Gestão Inteligente de Saúde – GIS.</p>
+          <blockquote class="destaque">Uma das autoras das regras de negócio do e-SUS APS e do Prontuário Eletrônico do Cidadão (PEC), elaboradas junto ao Ministério da Saúde.</blockquote>
+          <div class="perfil">
+            <div><h4>Formação</h4><ul>
+              <li>Mestre em Saúde Pública</li>
+              <li>Sanitarista e auditora em saúde</li>
+              <li>Pós-graduada em Gestão Hospitalar e em Gestão Municipal da Saúde</li>
+              <li>Graduada em Pedagogia; graduanda em Gerontologia</li>
+            </ul></div>
+            <div><h4>Especialidades</h4><ul>
+              <li>PDCA Saúde e Sistema de Custos e Resultados</li>
+              <li>Faturamento SUS e saúde suplementar</li>
+              <li>Implantação de prontuário eletrônico com foco na humanização</li>
+              <li>Auditoria em saúde</li>
+            </ul></div>
+          </div>
         </div>
       </article>
     </div>
@@ -506,6 +563,30 @@ body{overflow-x:clip}
     nota.textContent = 'Abrimos o seu aplicativo de e-mail. Se nada abriu, escreva para andrea@gisconsultoria.com.br.';
   });
 })();
+
+  // dropdowns animados (abre/fecha com altura suave)
+  (function(){
+    var reduz=matchMedia('(prefers-reduced-motion:reduce)').matches;
+    document.querySelectorAll('.sol details').forEach(function(d){
+      var sum=d.querySelector('summary'),ul=d.querySelector('ul'),anim=null;
+      if(!sum||!ul||reduz||!ul.animate)return;
+      function roda(de,para,fim){
+        if(anim)anim.cancel();
+        anim=ul.animate({height:[de+'px',para+'px'],opacity:[de?1:0,para?1:0]},{duration:320,easing:'cubic-bezier(.4,0,.2,1)'});
+        anim.onfinish=function(){anim=null;fim()};
+        anim.oncancel=function(){anim=null};
+      }
+      sum.addEventListener('click',function(e){
+        e.preventDefault();
+        if(d.open){
+          roda(ul.offsetHeight,0,function(){d.open=false});
+        }else{
+          d.open=true;
+          roda(0,ul.scrollHeight,function(){});
+        }
+      });
+    });
+  })();
 </script>
 </body>
 </html>
