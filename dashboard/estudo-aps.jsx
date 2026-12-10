@@ -217,15 +217,15 @@ export function RedeAPS({ dados: e, filtros, cruzar }) {
     sus: [['estabelecimento', 'Estabelecimento'], ['nome', 'Nome do profissional'], ['ocupacao', 'Ocupação'], ['ine', 'INE', null, 'texto'], ['tipo_equipe', 'Tipo de equipe']]
   };
   return <>
-    <Cartoes classe="bi-cards-auto" itens={[['Profissionais cadastrados', n(c.cadastrados), null, null, null, null, abrir('todos')], ['Profissionais SUS', n(c.sus), null, null, null, null, abrir('sus')], ['% de profissionais SUS', taxa(pct)], ['Carga horária SUS semanal (horas)', n(c.ch)]]}/>
+    <Cartoes classe="bi-cards-auto" itens={[['Profissionais cadastrados (MAC não inclusos)', n(c.cadastrados), null, null, null, null, abrir('todos')], ['Profissionais SUS (MAC não inclusos)', n(c.sus), null, null, null, null, abrir('sus')], ['% de profissionais SUS', taxa(pct)], ['Carga horária SUS semanal (horas)', n(c.ch)]]}/>
     <div className="bi-grids">
       <G titulo="Profissionais SUS por ocupação (10 maiores)" forma="barra" classe="bi-g-medio" itens={barras(e.ocupacoesSus, x => ['Código CBO   ' + x.codigo])} legenda={false} {...sel('cboSel')}/>
       <G titulo="Carga horária SUS semanal por ocupação (10 maiores)" forma="barra" classe="bi-g-medio" itens={barras(e.ocupacoesCh, x => ['Código CBO   ' + x.codigo])} legenda={false} {...sel('cboSel')}/>
       <G titulo="Profissionais SUS por estabelecimento (10 maiores)" forma="barra" classe="bi-g-medio" itens={barras(e.estabelecimentos, x => ['CNES   ' + x.codigo])} legenda={false} {...sel('estabSel')}/>
       <G titulo="Equipes ativas nos estabelecimentos selecionados" forma="barra" classe="bi-g-medio" itens={barras(e.equipes)} legenda={false}/>
     </div>
-    {lista && <Modal titulo={lista === 'sus' ? 'Profissionais SUS' : 'Profissionais cadastrados'} classe="bi-modal-extra" aoFechar={() => abrirLista(null)}>
-      <TabelaAvancada nome={lista === 'sus' ? 'Profissionais SUS' : 'Profissionais cadastrados'} colunas={colunasLista[lista]}
+    {lista && <Modal titulo={lista === 'sus' ? 'Profissionais SUS (APS)' : 'Profissionais cadastrados (APS)'} classe="bi-modal-extra" aoFechar={() => abrirLista(null)}>
+      <TabelaAvancada nome={lista === 'sus' ? 'Profissionais SUS (APS)' : 'Profissionais cadastrados (APS)'} colunas={colunasLista[lista]}
         linhas={e.listaProfissionais.filter(x => lista === 'todos' || x.sus).map(x => ({ ...x, ch_semanal: num(x.ch_semanal) }))} vazio="Nenhum profissional para os filtros selecionados."/>
     </Modal>}
   </>;
@@ -325,7 +325,8 @@ export function ProcedimentosAPS({ dados: e, filtros, setFiltros, cruzar }) {
 
 export function VinculoQualidadeAPS({ dados: e }) {
   const c = linhas1(e.cartoes), ref = linhas1(e.referencias), tot = linhas1(e.totalEquipes);
-  const rotulos = ['Vínculo das eSF: Ótimo', 'Vínculo das eAP: Ótimo', 'Qualidade das eSF: Ótimo', 'Qualidade das eAP: Ótimo', 'Qualidade das eSB: Ótimo', 'Qualidade das eMulti: Ótimo'];
+  // eSF e eAP: um cartão cada, com Vínculo e Qualidade. eSB e eMulti não têm Vínculo e seguem no cartão comum (c0..c5 seguem a ordem dos códigos em modelo-aps.js).
+  const resumo = [['eSF', 'c0', 'c2'], ['eAP', 'c1', 'c3']], simples = [['Qualidade das eSB: Ótimo', 'c4'], ['Qualidade das eMulti: Ótimo', 'c5']];
   // Cada tipo de equipe num gráfico, lado a lado (eSF e eAP primeiro, como no SIAPS); a barra de cada quadrimestre traz as equipes válidas.
   const ORDEM = ['eSF', 'eAP', 'eSB', 'eMulti'];
   const tipos = linhas => [...new Set(linhas.map(x => x.tipo_equipe))].sort((x, y) => (ORDEM.indexOf(x) + 1 || 99) - (ORDEM.indexOf(y) + 1 || 99) || String(x).localeCompare(y));
@@ -335,7 +336,12 @@ export function VinculoQualidadeAPS({ dados: e }) {
   const comEquipes = x => x.nome + ' · ' + n(num(x.equipes_validas)) + ' equipes';
   return <>
     {ref.quadrimestre && <p className="bi-nota">Classificação do quadrimestre mais recente: {ref.quadrimestre}.{tot.total != null && <> Total de {n(num(tot.total))} equipes eSF e eAP com classificação válida.</>}</p>}
-    <Cartoes classe="bi-cards-auto" itens={rotulos.map((r, i) => [r, taxa(c['c' + i])])}/>
+    <div className="bi-cards bi-cards-auto bi-cards-equipe">
+      {resumo.map(([equipe, vinculo, qualidade]) => <div key={equipe} className="bi-box bi-box-equipe">
+        <h3>{equipe}</h3><span className="bi-card-sub">Percentual de equipes com classificação Ótimo</span>
+        <dl>{[['Vínculo', vinculo], ['Qualidade', qualidade]].map(([nome, chave]) => <div key={nome}><dt>{nome}</dt><dd>{taxa(c[chave])}</dd></div>)}</dl></div>)}
+      {simples.map(([rotulo, chave]) => <div key={chave} className="bi-box"><strong>{taxa(c[chave])}</strong><span>{rotulo}</span></div>)}
+    </div>
     <div className="bi-acoes-pagina"><BotaoModal rotulo="Ver financeiro" titulo="Financeiro da classificação">
       <p>Classificação que valeu na parcela {(e.parcela || [])[0]?.parcela || 'mais recente'} e o valor pago no componente correspondente.</p>
       <Tabela colunas={[['dimensao', 'Componente'], ['tipo_equipe', 'Equipes'], ['classificacao', 'Classificação'], ['valor_recebido', 'Valor pago na parcela', v => moeda(num(v))]]} linhas={e.parcela || []}/>
@@ -391,8 +397,7 @@ export function ComponentesAPS({ dados: e }) {
   return <>
     <Cartoes classe="bi-cards-auto" itens={[['Repasse da última parcela (componentes)', moeda(total)], ['Valor deixado de receber na última parcela (faixas do componente fixo)', moeda(num(risco.parcela))], ['Valor deixado de receber acumulado' + (risco.inicio ? ' (' + risco.inicio + ' a ' + risco.fim + ')' : ''), moeda(num(risco.acumulado)), 'alerta', null, null, null, irParaValorPerdido]]}/>
     <div className="bi-grids">
-      <G titulo="Repasse da última parcela por componente" subtitulo="Componentes do pagamento da APS (Relatório APS, relatório de pagamento)." forma="barra" unidade="moeda" classe="bi-g-medio" itens={barras(e.ultima || [])}/>
-      <G titulo="Componente e tipo de equipe" subtitulo="Cada componente aberto por tipo de equipe na última parcela." forma="barra" unidade="moeda" classe="bi-g-medio" itens={barras(e.detalhe || [])}/>
+      <Hierarquia titulo="Repasse da última parcela por componente" subtitulo="Componentes do pagamento da APS (Relatório APS, relatório de pagamento)." linhas={(e.detalhe || []).map(x => ({ ...x, valor: num(x.valor) }))} niveis={['componente', 'tipo_equipe']} unidade="moeda" classe="bi-g-medio bi-full"/>
       <div className="bi-full"><G titulo="Repasse por componente em cada parcela" forma="coluna" empilhado="valor" unidade="moeda" classe="bi-g-medio" itens={serie(mensal)}/></div>
       <div className="bi-full bi-box"><h2>Equipes de saúde da família por faixa do componente fixo (última parcela)</h2>
         <Tabela colunas={[['faixa', 'Faixa'], ['equipes', 'Equipes', v => n(num(v))], ['valor_por_equipe', 'Valor da faixa cheia por equipe', v => moeda(num(v))], ['valor_recebido', 'Valor recebido', v => moeda(num(v))], ['valor_perdido', 'Valor deixado de receber', v => moeda(num(v))]]} linhas={e.faixasTabela || []}/></div>

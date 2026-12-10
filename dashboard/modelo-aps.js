@@ -104,7 +104,7 @@ export const consultasAPS = {
   // Financiamento APS: componentes do pagamento por parcela (Relatório APS), faixas do componente fixo e outras fontes federais (FNS).
   componentes: () => ({
     ultima: consulta(`SELECT componente AS nome, SUM(valor) AS valor FROM fato_aps_componente WHERE ultima_parcela GROUP BY 1 HAVING SUM(valor) <> 0 ORDER BY 2 DESC, 1`),
-    detalhe: consulta(`SELECT componente || ' · ' || tipo_equipe AS nome, SUM(valor) AS valor FROM fato_aps_componente WHERE ultima_parcela GROUP BY 1 HAVING SUM(valor) <> 0 ORDER BY 2 DESC, 1`),
+    detalhe: consulta(`SELECT componente, COALESCE(tipo_equipe, 'Sem tipo de equipe') AS tipo_equipe, SUM(valor) AS valor FROM fato_aps_componente WHERE ultima_parcela GROUP BY 1, 2 HAVING SUM(valor) <> 0 ORDER BY 3 DESC, 1, 2`),
     mensal: consulta(`SELECT parcela_rotulo AS nome, componente AS serie, SUM(valor) AS valor FROM fato_aps_componente GROUP BY parcela, parcela_rotulo, componente ORDER BY parcela, 2`),
     faixas: consulta(`SELECT faixa_rotulo AS nome, SUM(equipes) AS valor FROM fato_aps_faixa_pagamento WHERE ultima_parcela GROUP BY faixa, faixa_rotulo ORDER BY faixa DESC`),
     // Valor em risco: o que as eSF deixaram de receber por estarem abaixo de 100% do componente fixo (parcela mais recente e acumulado da janela).
