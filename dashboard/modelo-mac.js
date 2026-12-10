@@ -240,7 +240,7 @@ export const consultasMAC = {
       cboQtd: consulta(`SELECT * FROM (${por(...cbo)}) WHERE qtd IS NOT NULL ORDER BY qtd DESC, nome`, aCbo.v),
       cboValor: consulta(`SELECT * FROM (${por(...cbo)}) WHERE valor IS NOT NULL ORDER BY valor DESC, nome`, aCbo.v),
       procedimentoHierarquia: consulta(`SELECT COALESCE(g.DescGrupo, '(Em branco)') AS n1, COALESCE(sg.DescSubGrupo, '(Em branco)') AS n2, COALESCE(p.DescProc, '(Em branco)') AS n3,
-        SUM(a.QTDAPR) AS qtd, SUM(a.VALAPR) AS valor FROM sia a LEFT JOIN sia_grupo g ON g.CódGrupo = a.CódGrupoProc LEFT JOIN sia_subgrupo sg ON sg.CódSubGrupo = a.CódSubGrupProc
+        SUM(a.QTDAPR) AS qtd, SUM(a.VALAPR) AS valor, MIN(a.CódGrupoProc) AS c1, MIN(a.CódSubGrupProc) AS c2, MIN(a.PROC_ID) AS c3 FROM sia a LEFT JOIN sia_grupo g ON g.CódGrupo = a.CódGrupoProc LEFT JOIN sia_subgrupo sg ON sg.CódSubGrupo = a.CódSubGrupProc
         LEFT JOIN sia_proc p ON p.CódProc = a.PROC_ID${aProc.sql} GROUP BY 1, 2, 3`, aProc.v),
       estabelecimentoHierarquia: consulta(`SELECT COALESCE(e."Tipo de unidade", '(Em branco)') AS n1, COALESCE(e.Estabelecimento, '(Em branco)') AS n2, SUM(a.QTDAPR) AS qtd, SUM(a.VALAPR) AS valor
         FROM sia a LEFT JOIN estab e ON e.CNES = a.CODUNI${aEstab.sql} GROUP BY 1, 2`, aEstab.v)
@@ -262,7 +262,7 @@ export const consultasMAC = {
       rejeitadas: consulta(`SELECT ${chave('r."Competência"')} AS mes, SUM(r.VAL_TOT) AS valor, COUNT(DISTINCT r.N_AIH) AS aih FROM sih_rj r${r.sql} GROUP BY 1 ORDER BY 1`, r.v),
       // Procedimento principal da AIH em um só gráfico com drill-down: grupo › sub-grupo › procedimento (quantidade de AIH e valor total).
       hierarquia: consulta(`SELECT COALESCE(g.DescGrupo, '(Em branco)') AS n1, COALESCE(sg.DescSubGrupo, '(Em branco)') AS n2, COALESCE(d.DescProc, '(Em branco)') AS n3,
-        COUNT(DISTINCT s.N_AIH) AS qtd, SUM(s.VAL_TOT) AS valor, MIN(s.PROC_REA) AS codigo FROM sih s LEFT JOIN grupo g ON g.CódGrupo = s.GrupoProc
+        COUNT(DISTINCT s.N_AIH) AS qtd, SUM(s.VAL_TOT) AS valor, MIN(s.PROC_REA) AS codigo, MIN(s.GrupoProc) AS c1, MIN(s.SubGrupoProc) AS c2, MIN(s.PROC_REA) AS c3 FROM sih s LEFT JOIN grupo g ON g.CódGrupo = s.GrupoProc
         LEFT JOIN subgrupo sg ON sg.CódSubGrupo = s.SubGrupoProc LEFT JOIN proc d ON d.CódProc = s.PROC_REA${sProc.sql} GROUP BY 1, 2, 3`, sProc.v),
       estabelecimentos: consulta(`SELECT * FROM (SELECT COALESCE(e.Estabelecimento, '(Em branco)') AS nome, COUNT(DISTINCT s.N_AIH) AS qtd, SUM(s.VAL_TOT) AS valor FROM sih s
         LEFT JOIN estab e ON e.CNES = s.CNES${sEstab.sql} GROUP BY 1) ORDER BY valor DESC NULLS LAST, nome`, sEstab.v)

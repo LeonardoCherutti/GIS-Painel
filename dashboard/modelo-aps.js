@@ -283,7 +283,7 @@ export const consultasAPS = {
       cartoes: consulta(`SELECT SUM(quantidade) AS registrados, COUNT(DISTINCT procedimento) FILTER (WHERE com_codigo) AS distintos,
         SUM(quantidade) FILTER (WHERE com_codigo) AS com_codigo, ${populacao} AS populacao FROM fato_aps_sigtap s${w.sql}`, w.valores),
       hierarquia: consulta(`SELECT COALESCE(d.grupo_desc, '(Em branco)') AS grupo, COALESCE(d.subgrupo_desc, '(Em branco)') AS subgrupo,
-        COALESCE(d.descricao, '(Em branco)') AS procedimento, MIN(s.procedimento) AS codigo, SUM(s.quantidade) AS valor
+        COALESCE(d.descricao, '(Em branco)') AS procedimento, MIN(s.procedimento) AS codigo, MIN(d.grupo) AS c1, MIN(d.subgrupo) AS c2, MIN(s.procedimento) AS c3, SUM(s.quantidade) AS valor
         FROM fato_aps_sigtap s LEFT JOIN dim_procedimento d ON d.procedimento = s.procedimento${wProc.sql} GROUP BY 1, 2, 3`, wProc.valores),
       porMes: consulta(`SELECT c.competencia AS id, c.rotulo AS nome, COALESCE(d.grupo_desc, '(Em branco)') AS serie, SUM(s.quantidade) AS valor FROM fato_aps_sigtap s
         JOIN dim_competencia_APS c ON c.competencia = s.competencia LEFT JOIN dim_procedimento d ON d.procedimento = s.procedimento${wMes.sql}

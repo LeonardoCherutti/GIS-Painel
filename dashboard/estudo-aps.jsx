@@ -316,8 +316,8 @@ export function ProcedimentosAPS({ dados: e, filtros, setFiltros, cruzar }) {
       <div className="bi-full"><G titulo="Procedimentos registrados por mês" forma="linha" classe="bi-g-alto" legenda={false} itens={barras(e.registradosMes)} {...sel('competenciaSel')}/></div>
       <div className="bi-full"><G titulo="Procedimentos da APS por mês e grupo" forma="coluna" empilhado classe="bi-g-alto" itens={serie(e.porMes)} {...sel('competenciaSel')}/></div>
       <G titulo="Procedimentos mais realizados (15)" subtitulo="Somente procedimentos com código SIGTAP." forma="barra" classe="bi-g-alto" legenda={false} itens={barras(e.topo, x => ['Código do procedimento   ' + x.codigo])} {...sel('procSel')}/>
-      <Hierarquia titulo="Procedimentos da APS por grupo, subgrupo e procedimento" linhas={hierarquia} {...trilhaNoFiltro(filtros, setFiltros, ['procGrupoSel', 'procSubSel'])} niveis={['grupo', 'subgrupo', 'procedimento']}
-        dica={ag => ag.codigo ? ['Código do procedimento   ' + ag.codigo] : undefined} classe="bi-g-alto"
+      <Hierarquia titulo="Procedimentos da APS por grupo, subgrupo e procedimento" linhas={hierarquia} {...trilhaNoFiltro(filtros, setFiltros, ['procGrupoSel', 'procSubSel'])} niveis={['grupo', 'subgrupo', 'procedimento']} codigos={['c1', 'c2', 'c3']}
+        classe="bi-g-alto"
         aoFolha={(x, o) => cruzar('procSel', x.nome, o)} selecionados={filtros.procSel}/>
     </div>
   </>;

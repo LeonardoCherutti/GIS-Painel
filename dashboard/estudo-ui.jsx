@@ -90,7 +90,8 @@ const por = (linhas, campo) => {
 // linhas: objetos com os campos de `niveis` (texto) e medidas numéricas. medida(ag) → valor do nível; dica(ag) → linhas do tooltip.
 // controle: botão extra no cabeçalho; medidaId: identifica a medida em uso (recalcula os itens quando muda).
 // No último nível, o clique vira filtro cruzado: aoFolha(item, { multiplo }); idFolha(nome, trilha) dá o id do item; selecionados ficam em evidência.
-export function Hierarquia({ titulo, subtitulo, semSubtitulo = false, linhas, niveis, medida = ag => ag.valor, dica, unidade, ordem = 'desc', classe = 'bi-g-alto bi-full', mensagemVazia, permitirZero = false, aoFolha, idFolha, selecionados, controle, medidaId, cor, espelhado, trilha: trilhaExterna, aoTrilha }) {
+const ROTULO_CODIGO = ['Código do grupo', 'Código do subgrupo', 'Código do procedimento'];
+export function Hierarquia({ titulo, subtitulo, semSubtitulo = false, linhas, niveis, medida = ag => ag.valor, dica, unidade, ordem = 'desc', classe = 'bi-g-alto bi-full', mensagemVazia, permitirZero = false, aoFolha, idFolha, selecionados, controle, medidaId, cor, espelhado, trilha: trilhaExterna, aoTrilha, codigos }) {
   // Trilha própria, ou controlada de fora (trilha + aoTrilha): assim a navegação entre os níveis vira filtro da tela.
   const [trilhaInterna, definirInterna] = useState([]);
   const trilha = trilhaExterna ?? trilhaInterna;
@@ -102,7 +103,10 @@ export function Hierarquia({ titulo, subtitulo, semSubtitulo = false, linhas, ni
     const grupos = [...por(atuais, niveis[nivel])].map(([nome, ls]) => {
       const ag = agregar(ls), valor = medida(ag);
       const id = nivel === niveis.length - 1 && idFolha ? idFolha(String(nome), trilha) : String(nome);
-      return { id, nome: String(nome), valor: valor == null || !Number.isFinite(valor) ? null : valor, dica: dica?.(ag, [...trilha, String(nome)]) };
+      // codigos: campo com o código de cada nível (grupo, subgrupo, procedimento); aparece na dica antes das demais linhas.
+      const cods = codigos?.[nivel] ? [...new Set(ls.map(l => l[codigos[nivel]]).filter(c => c != null && c !== ''))] : [];
+      const linhaCodigo = cods.length ? [ROTULO_CODIGO[nivel] + '   ' + (cods.length === 1 ? cods[0] : 'vários')] : [];
+      return { id, nome: String(nome), valor: valor == null || !Number.isFinite(valor) ? null : valor, dica: [...linhaCodigo, ...(dica?.(ag, [...trilha, String(nome)]) || [])] };
     }).filter(x => x.valor != null && (x.valor !== 0 || permitirZero));
     if (ordem === 'nome') return grupos.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
     const sinal = ordem === 'asc' ? 1 : -1;

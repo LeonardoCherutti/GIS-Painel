@@ -226,7 +226,7 @@ export function AmbulatorialMAC({ dados: e, filtros, setFiltros, opcoes, cruzar 
         qtd={plano(e.cboQtd.map(x => ({ nome: x.nome, valor: x.qtd })))} valor={plano(e.cboValor)} {...sel('cboSel')}/>
       </div>
       <Hierarquia titulo="Ranking quantitativo por procedimento" subtitulo="Grupo › Subgrupo › Procedimento." linhas={e.procedimentoHierarquia.map(x => ({ ...x, qtd: Number(x.qtd), valor: Number(x.valor) }))}
-        {...trilhaNoFiltro(filtros, setFiltros, ['siaGrupoSel', 'siaSubSel'])} niveis={['n1', 'n2', 'n3']} medida={ag => ag.qtd} dica={ag => ['Faturamento   ' + fmt(ag.valor, 'moeda')]} classe="bi-g-topo" {...folha(filtros, cruzar, 'siaProcSel')}/>
+        {...trilhaNoFiltro(filtros, setFiltros, ['siaGrupoSel', 'siaSubSel'])} niveis={['n1', 'n2', 'n3']} codigos={['c1', 'c2', 'c3']} medida={ag => ag.qtd} dica={ag => ['Faturamento   ' + fmt(ag.valor, 'moeda')]} classe="bi-g-topo" {...folha(filtros, cruzar, 'siaProcSel')}/>
       <Hierarquia titulo="Ranking valorativo por estabelecimento" subtitulo="Tipo de unidade › Estabelecimento." linhas={e.estabelecimentoHierarquia.map(x => ({ ...x, qtd: Number(x.qtd), valor: Number(x.valor) }))}
         {...trilhaNoFiltro(filtros, setFiltros, ['tipoSel'])} niveis={['n1', 'n2']} unidade="moeda" medida={ag => ag.valor} dica={ag => ['Atendimentos ambulatoriais   ' + fmt(ag.qtd)]} classe="bi-g-topo" {...folha(filtros, cruzar, 'estabSel')}/>
     </div>
@@ -260,7 +260,7 @@ export function InternacoesMAC({ dados: e, filtros, setFiltros, opcoes, cruzar }
       <G titulo="Valor dos serviços hospitalares" subtitulo="Diárias, taxas, materiais, medicamentos e exames simples (VAL_SH)." forma="linha" unidade="moeda" classe="bi-g-medio" legenda={false} itens={e.aprovadas.map(x => ({ id: x.mes, nome: rotuloPeriodo(x.mes), valor: num(x.val_sh) }))} {...sel('periodoSel')}/>
       <div className="bi-full bi-grids bi-prop-3-2">
       <HierarquiaQtdValor titulo="Procedimentos principais" subtitulo="Grupo › Sub-grupo › Procedimento principal das AIHs." linhas={e.hierarquia.map(x => ({ ...x, qtd: Number(x.qtd), valor: Number(x.valor) }))}
-        {...trilhaNoFiltro(filtros, setFiltros, ['procGrupoSel', 'procSubSel'])} niveis={['n1', 'n2', 'n3']} classe="bi-g-alto" {...folha(filtros, cruzar, 'procSel')}/>
+        {...trilhaNoFiltro(filtros, setFiltros, ['procGrupoSel', 'procSubSel'])} niveis={['n1', 'n2', 'n3']} codigos={['c1', 'c2', 'c3']} classe="bi-g-alto" {...folha(filtros, cruzar, 'procSel')}/>
       <G titulo="Ranking valorativo por estabelecimento" subtitulo="Valor total das AIHs por estabelecimento." forma="barra" unidade="moeda" classe="bi-g-alto" legenda={false}
         itens={e.estabelecimentos.map(x => ({ nome: x.nome, valor: Number(x.valor), dica: ['Quantidade de internações   ' + fmt(x.qtd)] }))} {...sel('estabSel')}/>
       </div>
