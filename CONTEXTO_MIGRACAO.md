@@ -3,6 +3,8 @@
 Compilado em 02/12/2026, ao fim de uma sessão do Claude Code no repositório `Pipelines`. Este arquivo é passagem de contexto e
 pode ser apagado quando o trabalho terminar.
 
+> Nota (10/12/2026): este documento é histórico. A publicação no GitHub Pages por GitHub Actions, prevista aqui, foi abandonada: o painel é publicado como Worker no Cloudflare (`wrangler.jsonc`) e o workflow `pages.yml` foi removido.
+
 ## 1. Objetivo
 
 Reconstruir o painel **Monitoramento** (hoje no Power BI) neste repositório, com React + Apache ECharts + DuckDB-Wasm + Parquet,
