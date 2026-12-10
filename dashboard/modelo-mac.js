@@ -113,7 +113,7 @@ function sp(f0, { ano = f0.ano, comSih = true, sem: tirar = [] } = {}) {
   porDescricao(q, 'p.GrupoProc', 'grupo', 'CódGrupo', 'DescGrupo', f.spGrupoSel);
   porDescricao(q, 'p.SubGrupoProc', 'subgrupo', 'CódSubGrupo', 'DescSubGrupo', f.spSubSel);
   if (comSih) {
-    const s = sih(f, { alias: 's2', ano, sem: ['periodoSel', 'estabSel'] });
+    const s = sih(f, { alias: 's2', ano, sem: ['periodoSel', 'estabSel', 'procedimento'] });
     if (!s.vazio) q.add(`p."Competência" IN (SELECT "Competência" FROM sih s2${s.sql})`, ...s.v);
   }
   return q;
@@ -129,7 +129,7 @@ function sia(f0, { alias = 'a', ano = f0.ano, sem: tirar = [] } = {}) {
   if (ano?.length) q.em(`year(${alias}.MVM)`, anos(ano));
   if (f.tipoProducao?.length) q.add(`${alias}.CATEND IN (SELECT CATEND FROM carater_atend WHERE " Descrição" IN (${f.tipoProducao.map(() => '?').join(',')}))`, ...f.tipoProducao);
   if (f.municipio?.length) q.add(`TRY_CAST(${alias}.MUN_RESIDENCIA AS BIGINT) IN (SELECT CO_MUNICIPIO FROM mun_sia WHERE CO_SIGLA_ESTADO || '|' || NO_MUNICIPIO IN (${f.municipio.map(() => '?').join(',')}))`, ...f.municipio);
-  porProc(q, `${alias}.PROC_ID`, f);
+  porDescricao(q, `${alias}.PROC_ID`, 'sia_proc', 'CódProc', 'DescProc', f.procedimento);
   porPeriodo(q, `${alias}.MVM`, f.periodoSel);
   porDescricao(q, `${alias}.CODUNI`, 'estab', 'CNES', 'Estabelecimento', f.estabSel);
   porDescricao(q, `${alias}.PROC_ID`, 'sia_proc', 'CódProc', 'DescProc', f.siaProcSel);
@@ -270,8 +270,8 @@ export const consultasMAC = {
   },
 
   hospitalar: f => {
-    const p = sp(f), s = sih(f);
-    const pm = sp(f, { sem: ['periodoSel'] }), sm = sih(f, { sem: ['periodoSel'] });
+    const p = sp(f), s = sih(f, { sem: ['procedimento'] });
+    const pm = sp(f, { sem: ['periodoSel'] }), sm = sih(f, { sem: ['periodoSel', 'procedimento'] });
     const pProc = sp(f, { sem: ['spProcSel', 'spGrupoSel', 'spSubSel'] });
     const chave = col => mesChave(col, f.gran);
     return {
@@ -468,6 +468,16 @@ export const consultasOpcoesMAC = () => ({
     SELECT pr.DescProc AS id, pr.DescProc AS texto, COALESCE(MIN(l.gr), '(Em branco)') AS tipo, COALESCE(MIN(l.sb), '(Em branco)') AS tipo2 FROM proc pr LEFT JOIN l ON l.d = pr.DescProc
     WHERE pr.DescProc IS NOT NULL AND pr.CódProc IN (SELECT PROC_REA FROM sih UNION SELECT PROC_ID FROM sia UNION SELECT SP_ATOPROF FROM sih_sp
     UNION SELECT PROC_REA FROM sih_comp UNION SELECT PROC_ID FROM sia_comp) GROUP BY 1 ORDER BY 1`),
+  // Grupo › Subgrupo › Procedimento de cada origem (filtro em árvore do painel de filtros): principal da AIH, SIA e atos profissionais da AIH.
+  procedimentoSih: consulta(`SELECT p.DescProc AS id, p.DescProc AS texto, COALESCE(MIN(g.DescGrupo), '(Em branco)') AS tipo, COALESCE(MIN(sg.DescSubGrupo), '(Em branco)') AS tipo2
+    FROM sih s JOIN proc p ON p.CódProc = s.PROC_REA LEFT JOIN grupo g ON g.CódGrupo = s.GrupoProc LEFT JOIN subgrupo sg ON sg.CódSubGrupo = s.SubGrupoProc
+    WHERE p.DescProc IS NOT NULL GROUP BY 1 ORDER BY 1`),
+  procedimentoSia: consulta(`SELECT p.DescProc AS id, p.DescProc AS texto, COALESCE(MIN(g.DescGrupo), '(Em branco)') AS tipo, COALESCE(MIN(sg.DescSubGrupo), '(Em branco)') AS tipo2
+    FROM sia a JOIN sia_proc p ON p.CódProc = a.PROC_ID LEFT JOIN sia_grupo g ON g.CódGrupo = a.CódGrupoProc LEFT JOIN sia_subgrupo sg ON sg.CódSubGrupo = a.CódSubGrupProc
+    WHERE p.DescProc IS NOT NULL GROUP BY 1 ORDER BY 1`),
+  procedimentoSp: consulta(`SELECT d.DescProc AS id, d.DescProc AS texto, COALESCE(MIN(g.DescGrupo), '(Em branco)') AS tipo, COALESCE(MIN(sg.DescSubGrupo), '(Em branco)') AS tipo2
+    FROM sih_sp p JOIN proc d ON d.CódProc = p.SP_ATOPROF LEFT JOIN grupo g ON g.CódGrupo = p.GrupoProc LEFT JOIN subgrupo sg ON sg.CódSubGrupo = p.SubGrupoProc
+    WHERE d.DescProc IS NOT NULL GROUP BY 1 ORDER BY 1`),
   mesAlta: consulta(`SELECT "Mês da alta (texto)" AS id, "Mês da alta (texto)" AS texto FROM hist_reproc WHERE "Mês da alta (texto)" IS NOT NULL GROUP BY 1, "Mês da alta" ORDER BY "Mês da alta"`),
   erro: consulta(`SELECT Desc_ERRO AS id, Desc_ERRO AS texto FROM hist_reproc WHERE Desc_ERRO IS NOT NULL GROUP BY 1 ORDER BY 1`),
   ultimoFat: consulta(`SELECT CAST(year(MAX("Competência")) AS VARCHAR) AS id, CAST(month(MAX("Competência")) AS VARCHAR) AS texto FROM sih`),

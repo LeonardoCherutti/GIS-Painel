@@ -6,7 +6,9 @@ import { linhasArrow } from './arrow-numeros.js';
 import { sha256, lerArquivo, gravarArquivo, limparArquivos, abrirResultados } from './cache.js';
 
 // Monitoramento: 50 Parquets canônicos, nomes das tabelas = nomes dos arquivos. APS e MAC: ver estudos.js.
-const MONITORAMENTO = { pasta: 'monitoramento', tabelas: Object.fromEntries(TABELAS.map(t => [t, t])), opcionais: {}, colunas: {}, opcoes: consultasOpcoes };
+const MONITORAMENTO = { pasta: 'monitoramento', tabelas: Object.fromEntries(TABELAS.map(t => [t, t])), opcionais: {},
+  // Colunas que modelos mais antigos não trazem entram vazias: o procedimento principal do fluxo hospitalar (filtro de Regionalização e acesso).
+  colunas: { fato_fluxo: { procedimento: 'VARCHAR' } }, opcoes: consultasOpcoes };
 const configuracao = estudo => estudo === 'mon' ? MONITORAMENTO : { pasta: estudo, ...ESTUDOS[estudo] };
 
 const literal = texto => "'" + texto.replaceAll("'", "''") + "'";

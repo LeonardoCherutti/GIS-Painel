@@ -477,19 +477,21 @@ const X = {
   procGrupo: ['procGrupoSel', 'Grupo', 'cruzado'], procSub: ['procSubSel', 'Subgrupo', 'cruzado'], spGrupo: ['spGrupoSel', 'Grupo', 'cruzado'], spSub: ['spSubSel', 'Subgrupo', 'cruzado']
 };
 export const BASE = [['unidades', 'Estabelecimento'], ['tipoUnidade', 'Tipo de unidade']];
+// Filtro em árvore Grupo › Subgrupo › Procedimento (marcar um nível marca tudo o que há dentro dele). O 4º item diz de qual tabela vêm as opções.
+const PROC = origem => ['procedimento', 'Grupo, subgrupo e procedimento', 'arvore', origem];
 // Nas tabelas de detalhe, Procedimento, Ano e Erro são filtrados pelas próprias colunas; o painel fica só com o que a tabela não mostra.
 const SIH_FILTROS = BASE;
 // rota → [título, componente, consulta, campos do painel de filtros ([chave, rótulo, 'unico'?, chave das opções?]), fonte, rótulo no menu (opcional)]
 export const PAGINAS_MAC = {
   'cnes': ['CNES', CNESMAC, 'cnes', [...BASE, ['especialidadeSel', 'Especialidade', 'cruzado']], 'CNES (DATASUS)'],
   'faturamento': ['Faturamento', FaturamentoMAC, 'faturamento', [['ano', 'Ano', 'fixo'], ...BASE], 'SIA/SIH (DATASUS)'],
-  'faturamento-e-saida': ['Defasagem do faturamento · por mês de faturamento', FaturamentoSaidaMAC, 'faturamentoSaida', [['anoFat', 'Ano de faturamento', 'fixo'], ['mesFat', 'Mês de faturamento', 'fixo'], ['carater', 'Caráter de atendimento'], ['resolutividade', 'CIDs sensíveis à APS'], ...BASE], 'SIH/SUS (DATASUS)', 'Defasagem do faturamento'],
-  'saida-e-faturamento': ['Defasagem do faturamento · por mês de alta', SaidaFaturamentoMAC, 'saidaFaturamento', [['anoSaida', 'Ano de alta', 'fixo'], ['mesSaida', 'Mês de alta', 'fixo'], ['carater', 'Caráter de atendimento'], ['resolutividade', 'CIDs sensíveis à APS'], ...BASE], 'SIH/SUS (DATASUS)'],
-  'producao-ambulatorial': ['Produção Ambulatorial', AmbulatorialMAC, 'ambulatorial', [['ano', 'Ano', 'cruzado'], ['tipoProducao', 'Tipo de produção'], ['municipio', 'Município de residência do paciente', 'cruzado'], ...BASE,
+  'faturamento-e-saida': ['Defasagem do faturamento · por mês de faturamento', FaturamentoSaidaMAC, 'faturamentoSaida', [['anoFat', 'Ano de faturamento', 'fixo'], ['mesFat', 'Mês de faturamento', 'fixo'], ['carater', 'Caráter de atendimento'], ['resolutividade', 'CIDs sensíveis à APS'], PROC('procedimentoSih'), ...BASE], 'SIH/SUS (DATASUS)', 'Defasagem do faturamento'],
+  'saida-e-faturamento': ['Defasagem do faturamento · por mês de alta', SaidaFaturamentoMAC, 'saidaFaturamento', [['anoSaida', 'Ano de alta', 'fixo'], ['mesSaida', 'Mês de alta', 'fixo'], ['carater', 'Caráter de atendimento'], ['resolutividade', 'CIDs sensíveis à APS'], PROC('procedimentoSih'), ...BASE], 'SIH/SUS (DATASUS)'],
+  'producao-ambulatorial': ['Produção Ambulatorial', AmbulatorialMAC, 'ambulatorial', [['ano', 'Ano', 'cruzado'], ['tipoProducao', 'Tipo de produção'], ['municipio', 'Município de residência do paciente', 'cruzado'], PROC('procedimentoSia'), ...BASE,
     X.periodo, X.bpaC, X.sexo, X.municipio, X.uf, X.tipo, X.cbo, X.siaGrupo, X.siaSub, X.siaProc, X.estab], 'SIA/SUS (DATASUS)'],
-  'internacoes': ['Internações', InternacoesMAC, 'internacoes', [['ano', 'Ano'], ['carater', 'Caráter de atendimento'], ['leito', 'Leito'], ['resolutividade', 'CID principal sensível à Atenção Básica?', 'unico'], ['complexidade', 'Complexidade'], ...BASE,
+  'internacoes': ['Internações', InternacoesMAC, 'internacoes', [['ano', 'Ano'], ['carater', 'Caráter de atendimento'], ['leito', 'Leito'], ['resolutividade', 'CID principal sensível à Atenção Básica?', 'unico'], ['complexidade', 'Complexidade'], PROC('procedimentoSih'), ...BASE,
     X.periodo, X.procGrupo, X.procSub, X.proc, X.estab], 'SIH/SUS (DATASUS)'],
-  'producao-hospitalar': ['Produção hospitalar', HospitalarMAC, 'hospitalar', [['ano', 'Ano'], ...BASE, X.periodo, X.spGrupo, X.spSub, X.spProc], 'SIH/SUS (DATASUS)'],
+  'producao-hospitalar': ['Produção hospitalar', HospitalarMAC, 'hospitalar', [['ano', 'Ano'], PROC('procedimentoSp'), ...BASE, X.periodo, X.spGrupo, X.spSub, X.spProc], 'SIH/SUS (DATASUS)'],
   'comparativo': ['Comparativo', ComparativoMAC, 'comparativo', [['anoA', 'Ano A', 'fixo'], ['anoB', 'Ano B', 'fixo', 'ano'], X.procGrupo, X.procSub, X.proc, X.siaGrupo, X.siaSub], 'SIA/SIH (DATASUS)'],
   'taxa-de-evolucao': ['Taxa de evolução', EvolucaoMAC, 'evolucao', [['procedimento', 'Análise por procedimento', 'arvore'], ['ano', 'Ano', 'fixo'], ...BASE], 'SIA/SIH (DATASUS)'],
   'especialidades': ['Especialidades', EspecialidadesMAC, 'especialidades', [['ano', 'Ano', 'cruzado', 'anoEsp'], ...BASE, X.procGrupo, X.procSub], 'SIA/SIH (DATASUS)'],

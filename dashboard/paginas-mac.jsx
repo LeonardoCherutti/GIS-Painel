@@ -60,7 +60,7 @@ export function Hospitalar({ dados: e, mudar }) {
       <Grafico inicial="qtd" alternavel={false} unidadeFixa="taxa" tipo="linha" titulos={['Rejeição de AIH (%)']} subtitulo="AIH rejeitadas ÷ apresentadas."
         classe="bi-pair bi-middle" itens={e.rejeicao} selecionar={x => mudar('meses', x.id)}/>
       <Grafico inicial="qtd" alternavel={false} titulos={['Procedimentos mais frequentes (12 meses)']} limite={15}
-        subtitulo="Os 15 procedimentos com mais AIH aprovadas." classe="bi-full bi-last" itens={e.procedimentos} selecionar={x => mudar('procedimento', x.id)}/>
+        subtitulo="Os 15 procedimentos com mais AIH aprovadas." classe="bi-full bi-last" itens={e.procedimentos} selecionar={x => mudar('procedimento', x.nome)}/>
     </div>
   </>;
 }

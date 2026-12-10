@@ -21,9 +21,9 @@ import './style.css';
 // Segmentadores de cada página (painel de filtros): [chave do filtro, título].
 const filtrosPagina = {
   painel: [['alertaPilar','Pilar do alerta'],['alertaSeveridade','Severidade'],['indicadorPilar','Pilar do indicador']],
-  metas: [['meses','Mês']], financeiro: [['meses','Mês']], regional: [['meses','Mês']],
-  ambulatorial: [['meses','Mês'],['unidades','Estabelecimento'],['financiamento','Financiamento'],['instrumento','Instrumento de registro']],
-  hospitalar: [['meses','Mês'],['unidades','Estabelecimento'],['especialidade','Especialidade do leito'],['carater','Caráter']],
+  metas: [['meses','Mês']], financeiro: [['meses','Mês']], regional: [['meses','Mês'],['procedimento','Grupo, subgrupo e procedimento (principal da internação)','arvore','arvoreProcFluxo']],
+  ambulatorial: [['meses','Mês'],['unidades','Estabelecimento'],['financiamento','Financiamento'],['instrumento','Instrumento de registro'],['procedimento','Grupo, subgrupo e procedimento','arvore','arvoreProcSia']],
+  hospitalar: [['meses','Mês'],['unidades','Estabelecimento'],['especialidade','Especialidade do leito'],['carater','Caráter'],['procedimento','Grupo, subgrupo e procedimento (principal da internação)','arvore','arvoreProcSih']],
   aps: [['meses','Mês'],['tipoEquipe','Tipo de equipe']],
   aps_procedimentos: [['meses','Mês'],['subgrupo','Grupo e subgrupo de procedimentos','arvore']],
   cnes: [['meses','Mês'],['unidades','Estabelecimento'],['componente','Componente da mudança'],['severidade','Severidade']],
@@ -151,6 +151,8 @@ function Painel({estudo,pagina}){
   const limpar=()=>setFiltros(inicial);
   const subir=()=>setFiltros(f=>({...f,...(f.subgrupo.length?{}:{grupo:[]}),subgrupo:[],procedimento:[]}));
   const opcoes=fonte?.opcoes||{};
+  // Filtro em árvore sem opções (dados antigos, sem a coluna de procedimento) não aparece.
+  const camposVisiveis=campos.filter(c=>c[2]!=='arvore'||!c[3]||!fonte||opcoes[c[3]]?.length);
   const ativos=campos.flatMap(([chave])=>filtros[chave].map(id=>({chave,id,titulo:opcoes[chave]?.find(x=>x[0]===id)?.[1]||id})));
   const e=resultado;
   const carregando=!!e&&filtrosDoResultado!==filtros;
@@ -172,7 +174,7 @@ function Painel({estudo,pagina}){
   };
   return <article className="bi">
     <CabecalhoPagina eyebrow={eyebrow} titulo={titulo} subtitulo={estudo.titulo+' · '+estudo.uf+(referencia?'　|　'+referencia:'')}/>
-    <FiltrosPainel campos={campos} filtros={filtros} opcoesDe={([chave])=>opcoes[chave]||[]} mudarLista={(chave,lista)=>setFiltros(f=>({...f,[chave]:lista,...(chave==='unidades'&&'tipoUnidade' in f?{tipoUnidade:[]}:{}),...(chave==='subgrupo'?{grupo:[],procedimento:[]}:{})}))} ativos={ativos} limpar={limpar}
+    <FiltrosPainel campos={camposVisiveis} filtros={filtros} opcoesDe={([chave,,,origem])=>opcoes[origem||chave]||[]} mudarLista={(chave,lista)=>setFiltros(f=>({...f,[chave]:lista,...(chave==='unidades'&&'tipoUnidade' in f?{tipoUnidade:[]}:{}),...(chave==='subgrupo'?{grupo:[],procedimento:[]}:{})}))} ativos={ativos} limpar={limpar}
       escolher={([chave],id,ev)=>setFiltros(f=>({...f,[chave]:ev.ctrlKey||ev.metaKey?alternar(f[chave],id):f[chave].length===1&&f[chave][0]===id?[]:[id]}))}
       remover={x=>x.chave==='grupo'?setFiltros(f=>({...f,grupo:[],subgrupo:[],procedimento:[]})):x.chave==='subgrupo'?setFiltros(f=>({...f,subgrupo:[],procedimento:[]})):mudar(x.chave,x.id)}
       menu={<PaginasRelatorio estudo={estudo} pagina={pagina}/>}/>

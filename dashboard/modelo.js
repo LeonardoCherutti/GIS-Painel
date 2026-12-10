@@ -46,6 +46,10 @@ const porProcedimento = (alias, f) => [
   [`${alias}.procedimento IN (SELECT procedimento FROM dim_procedimento WHERE descricao`, f.procedimento, ')']
 ];
 
+// Opções do filtro em árvore Grupo › Subgrupo › Procedimento: só os procedimentos que aparecem na tabela de fatos.
+const opcoesProcedimento = (tabela, condicao = 'true') => `SELECT p.descricao AS id, p.descricao AS texto, COALESCE(MIN(p.grupo_desc), '(Em branco)') AS tipo, COALESCE(MIN(p.subgrupo_desc), '(Em branco)') AS tipo2
+  FROM dim_procedimento p WHERE p.descricao IS NOT NULL AND p.procedimento IN (SELECT t.procedimento FROM ${tabela} t WHERE ${condicao} AND t.procedimento IS NOT NULL) GROUP BY 1 ORDER BY 1`;
+
 // Cartões: MAX(valor_texto) por código em fato_indicador_resumo. `campos` = { chave: codigo }.
 function cartoesResumo(campos) {
   const colunas = Object.entries(campos).map(([chave, codigo]) => `MAX(valor_texto) FILTER (WHERE codigo = '${codigo}') AS ${chave}`).join(', ');
@@ -173,7 +177,7 @@ export function consultasHospital(f) {
   const sih = (corpo) => {
     const w = onde(['f.gestao_municipal', `f.${janela('ultimos_12_sih')}`],
       ['f.competencia', f.meses], ['f.cnes', f.unidades], ['f.especialidade', f.especialidade], ['f.carater', f.carater],
-      ['f.procedimento', f.procedimento]);
+      ...porProcedimento('f', f));
     return consulta(corpo(w.sql), w.valores);
   };
   return {
@@ -196,7 +200,9 @@ export function consultasHospital(f) {
 // ---------------------------------------------------------------- Regionalização e acesso (fato_fluxo, todas as gestões)
 export function consultasRegional(f) {
   const fluxo = (tipo, sentido, doze, medida, rotulo, juncao) => {
-    const w = onde([`f.tipo = '${tipo}'`, `f.sentido = '${sentido}'`, `f.${janela(doze)}`], ['f.competencia', f.meses]);
+    // Procedimento principal da internação: só o fluxo hospitalar tem a coluna preenchida.
+    const w = onde([`f.tipo = '${tipo}'`, `f.sentido = '${sentido}'`, `f.${janela(doze)}`], ['f.competencia', f.meses],
+      ...(tipo === 'Hospitalar' ? porProcedimento('f', f) : []));
     return consulta(`SELECT COALESCE(${rotulo}, '(Em branco)') AS nome, SUM(f.${medida}) AS qtd
       FROM fato_fluxo f ${juncao}${w.sql} GROUP BY 1`, w.valores);
   };
@@ -427,6 +433,10 @@ export function consultasOpcoes() {
     tipoEquipe: lista('SELECT DISTINCT tipo_equipe AS id, tipo_equipe AS texto FROM fato_aps_producao WHERE tipo_equipe IS NOT NULL ORDER BY 1'),
     grupo: lista('SELECT DISTINCT grupo_desc AS id, grupo_desc AS texto FROM dim_procedimento WHERE grupo_desc IS NOT NULL ORDER BY 1'),
     subgrupo: lista('SELECT subgrupo_desc AS id, subgrupo_desc AS texto, MIN(grupo_desc) AS tipo FROM dim_procedimento WHERE subgrupo_desc IS NOT NULL GROUP BY 1 ORDER BY 1'),
+    // Procedimentos (com grupo e subgrupo) de cada base, para o filtro em árvore.
+    arvoreProcSia: lista(opcoesProcedimento('fato_sia')),
+    arvoreProcSih: lista(opcoesProcedimento('fato_sih')),
+    arvoreProcFluxo: lista(opcoesProcedimento('fato_fluxo', "tipo = 'Hospitalar'")),
     componente: lista('SELECT DISTINCT categoria AS id, categoria AS texto FROM fato_cnes_mudanca WHERE categoria IS NOT NULL ORDER BY 1'),
     severidade: lista('SELECT severidade AS id, severidade AS texto FROM fato_cnes_mudanca GROUP BY severidade ORDER BY MIN(ordem_severidade)'),
     tipoUnidade: lista('SELECT DISTINCT tipo_unidade_desc AS id, tipo_unidade_desc AS texto FROM dim_estabelecimento WHERE tipo_unidade_desc IS NOT NULL ORDER BY 1'),
