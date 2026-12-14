@@ -1,7 +1,7 @@
 // Imagens coladas (Ctrl+V) na descrição de uma demanda: conversão no navegador e marcação "[Imagem #n]" no texto.
-// Mesmas regras do módulo License do fugz-collectors-hub: redimensiona para o lado maior ter no máximo 800 px e codifica em WebP com qualidade 85;
-// aqui, se ainda passar de 450 KB, a imagem é recusada (sem tentar qualidades menores).
-export const LADO_MAX = 800, QUALIDADE = 0.85, BYTES_MAX = 450 * 1024, IMAGENS_MAX = 20;
+// Redimensiona para o lado maior ter no máximo 800 px e codifica em WebP com qualidade máxima (100);
+// se ainda passar de 450 KB, a imagem é recusada (sem tentar qualidades menores).
+export const LADO_MAX = 800, QUALIDADE = 1, BYTES_MAX = 450 * 1024, IMAGENS_MAX = 20;
 
 export const etiqueta = n => `[Imagem #${n}]`;
 export const urlImagem = (demandaId, n) => `/dados/tools/imagens/${demandaId}-${n}.webp`;
