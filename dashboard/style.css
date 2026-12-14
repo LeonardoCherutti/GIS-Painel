@@ -781,6 +781,7 @@ body.bi-aberto #rodape{display:none}
 /* ---------- Módulo SIGTAP (dashboard/sigtap) ---------- */
 .sg{--sg-cor:var(--ambar,#f2a431)}
 .sg .bi-conteudo{display:grid;gap:1rem}
+.sg-estado-corpo{display:grid;gap:1rem;min-width:0}
 .sg-visualmente-oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .sg-estado{padding:2rem 1rem;text-align:center;color:var(--ink-2)}
 .sg-estado.sg-erro,.sg-erro{color:var(--c-alerta)}
@@ -809,10 +810,11 @@ body.bi-aberto #rodape{display:none}
 /* filtros e buscas */
 .sg-filtros{display:flex;flex-wrap:wrap;gap:.75rem;align-items:flex-end}
 .sg-filtro{display:grid;gap:.3rem;min-width:min(190px,100%);flex:1 1 190px;font-size:.78rem;color:var(--ink-2);font-weight:600}
-.sg-filtro-largo{flex:2 1 320px}
+.sg-filtros .sg-filtro-largo{flex:2 1 320px}
+.sg-filtro:not(.sg-filtros *){flex:none;align-self:stretch}
 .sg-filtro :is(input,select){width:100%;padding:.6rem .75rem;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-size:.9rem;font-weight:400}
 .sg-filtro :is(input,select):focus{outline:2px solid var(--accent);outline-offset:1px}
-.sg-busca-simples{margin-bottom:.4rem}
+.sg-filtro.sg-busca-simples{flex:none;align-self:stretch;margin:0 0 .4rem}
 .sg-limpar{align-self:flex-end}
 .sg-busca{position:relative;width:min(760px,100%);margin:0 auto}
 .sg-busca-campo{display:flex;align-items:center;gap:.6rem;padding:.25rem 1rem;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:var(--shadow)}

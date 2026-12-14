@@ -41,7 +41,7 @@ export function Estado({ carregando, erro, vazio, textoVazio = 'Nenhum resultado
   if (erro) return <div className="sg-estado sg-erro" role="alert">Não foi possível consultar a tabela: {erro}</div>;
   if (carregando && !children) return <div className="sg-estado" role="status">Consultando a tabela SIGTAP…</div>;
   if (vazio) return <div className="bi-panel-empty">{textoVazio}</div>;
-  return <div aria-busy={carregando || undefined} className={carregando ? 'sg-atualizando' : undefined}>{children}</div>;
+  return <div aria-busy={carregando || undefined} className={'sg-estado-corpo' + (carregando ? ' sg-atualizando' : '')}>{children}</div>;
 }
 
 export const Codigo = ({ c, tela = 'procedimento' }) => <a className="sg-codigo" href={rota(tela, c)}>{tela === 'cid' ? formatarCid(c) : formatarCodigo(c)}</a>;
