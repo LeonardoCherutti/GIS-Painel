@@ -1,5 +1,5 @@
 // Tela Demandas (ferramenta): tarefas de prospecção de estudos e de correção do painel, com status e responsáveis.
-// Rotas: #/demandas (lista) · #/demandas/nova · #/demandas/editar/<id>. Dados: /api/demandas (R2, tools/demandas.json), /api/usuarios (D1) e tools/municipios.parquet (R2).
+// Rotas: #/demandas (lista) · #/demandas/ver/<id> (lista com o detalhe aberto) · #/demandas/nova · #/demandas/editar/<id>. Dados: /api/demandas (R2, tools/demandas.json), /api/usuarios (D1) e tools/municipios.parquet (R2).
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { CabecalhoPagina } from '../painel-ui.jsx';
 import { Cartoes, Seletor } from '../ui.jsx';
@@ -13,6 +13,7 @@ import { TIPOS, PRIORIDADES, STATUS, estaAberta, atrasada, rotuloTipo, rotuloPri
 const URL_MUNICIPIOS = '/dados/tools/municipios.parquet';
 const lerRota = () => {
   const [, , acao, id] = location.hash.split('?')[0].split('/');
+  if (acao === 'ver' && /^\d+$/.test(id || '')) return { tela: 'lista', ver: Number(id) }; // vindo do sino de notificações: abre o detalhe
   return acao === 'nova' ? { tela: 'nova' } : acao === 'editar' && /^\d+$/.test(id || '') ? { tela: 'editar', id: Number(id) } : { tela: 'lista' };
 };
 const irPara = hash => { location.hash = hash; };
@@ -151,6 +152,13 @@ export function ModuloDemandas() {
     carregarMunicipios(URL_MUNICIPIOS, ctrl.signal).then(m => definirMunicipios(m), e => { if (!ctrl.signal.aborted) definirMunicipios({ erro: e.message || String(e) }); });
     return () => ctrl.abort();
   }, []);
+
+  useEffect(() => {
+    if (!onde.ver || !dados) return;
+    const alvo = dados.demandas.find(d => d.id === onde.ver);
+    history.replaceState(null, '', '#/demandas'); definirOnde({ tela: 'lista' });
+    if (alvo) abrirDetalhe(alvo); else definirAviso({ tipo: 'erro', texto: `A demanda #${onde.ver} não existe mais.` });
+  }, [onde.ver, dados]);
 
   const nomeDe = useMemo(() => { const m = new Map((dados?.usuarios || []).map(u => [u.id, u.nome])); return id => m.get(id) ?? `Usuário ${id}`; }, [dados?.usuarios]);
   const rotuloDoMunicipio = useCallback(id => rotuloMunicipio(municipios.porId, id), [municipios.porId]);

@@ -1,6 +1,6 @@
 // Worker do GIS Painel: login, sessão, proxy autenticado do R2 (/dados/*) e entrega do painel (assets) só para quem está logado.
 import { assinar, sessaoDe, cookieSessao, cookieLimpo, criarHash, verificarSenha } from './auth.js';
-import { validar, listar as listarDemandas, criar as criarDemanda, editar as editarDemanda, excluir as excluirDemanda, mudarStatus, ehErroDemanda } from './demandas.js';
+import { validar, listar as listarDemandas, criar as criarDemanda, editar as editarDemanda, excluir as excluirDemanda, mudarStatus, notificacoes as notificacoesDe, marcarVistas, ehErroDemanda } from './demandas.js';
 
 const SEGURANCA = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY' };
 const resposta = (dados, status = 200, extra = {}) => new Response(JSON.stringify(dados), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...SEGURANCA, ...extra } });
@@ -69,6 +69,21 @@ async function demandas(req, env, sessao) {
   }
 }
 
+// Sino do cabeçalho: demandas direcionadas a quem está logado e o que ainda não foi visualizado.
+async function notificacoes(req, env, sessao) {
+  if (!await contaValida(env, sessao)) return resposta({ erro: 'Sessão inválida.' }, 401, { 'Set-Cookie': cookieLimpo() });
+  if (req.method === 'GET') {
+    const n = await notificacoesDe(env, sessao.u), ids = [...new Set(n.itens.map(i => i.por))];
+    const nomes = ids.length ? (await env.DB.prepare(`SELECT id, nome FROM usuarios WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all()).results : [];
+    const porId = new Map(nomes.map(u => [u.id, u.nome]));
+    return resposta({ ...n, itens: n.itens.map(i => ({ ...i, por: porId.get(i.por) ?? 'Alguém da equipe' })) });
+  }
+  let corpo;
+  try { corpo = await req.json(); } catch { return resposta({ erro: 'Requisição inválida.' }, 400); }
+  try { await marcarVistas(env, sessao.u, corpo.ate); return resposta({ ok: true }); }
+  catch (erro) { if (ehErroDemanda(erro)) return resposta({ erro: erro.message }, erro.status); throw erro; }
+}
+
 // Nomes dos usuários do painel (para escolher membros e mostrar quem criou). Só id e nome; inativos entram marcados para resolver demandas antigas.
 async function usuarios(env) {
   const { results } = await env.DB.prepare('SELECT id, nome, ativo FROM usuarios ORDER BY nome COLLATE NOCASE').all();
@@ -122,6 +137,7 @@ export default {
         if (!sessao) return resposta({ erro: 'Não autenticado.' }, 401);
         if (url.pathname === '/api/me' && req.method === 'GET') return await contaValida(env, sessao) ? resposta({ email: sessao.e, nome: sessao.n }) : resposta({ erro: 'Sessão inválida.' }, 401, { 'Set-Cookie': cookieLimpo() });
         if (url.pathname === '/api/senha' && req.method === 'POST') return await trocarSenha(req, env, sessao);
+        if (url.pathname === '/api/notificacoes' && (req.method === 'GET' || req.method === 'POST')) return await notificacoes(req, env, sessao);
         if (url.pathname === '/api/usuarios' && req.method === 'GET') return await contaValida(env, sessao) ? await usuarios(env) : resposta({ erro: 'Sessão inválida.' }, 401, { 'Set-Cookie': cookieLimpo() });
         if (url.pathname === '/api/demandas' && (req.method === 'GET' || req.method === 'POST')) return await demandas(req, env, sessao);
         return resposta({ erro: 'Não encontrado.' }, 404);

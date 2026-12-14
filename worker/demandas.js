@@ -111,6 +111,34 @@ export const excluir = (env, id, usuario) => atualizar(env, doc => {
   return doc.demandas.splice(i, 1)[0];
 });
 
+// Notificações: demandas direcionadas à pessoa (campo membros). É "nova" quando outra pessoa criou ou mexeu depois da última visualização,
+// guardada por usuário em doc.vistas[usuario] (carimbo "visto até"). Textos prontos para o sino do cabeçalho, que não carrega o catálogo de rótulos.
+const ROTULO_STATUS = { a_fazer: 'A fazer', em_andamento: 'Em andamento', aguardando_retorno: 'Aguardando retorno', em_revisao: 'Em revisão', concluida: 'Concluída', cancelada: 'Cancelada' };
+const ROTULO_MODELO = { aps: 'APS', mac: 'MAC', mon: 'Monitoramento' };
+export const LIMITE_NOTIFICACOES = 50;
+
+export async function notificacoes(env, usuario) {
+  const { doc } = await lerDocumento(env), visto = doc.vistas?.[usuario] || '';
+  const minhas = doc.demandas.filter(d => d.membros?.includes(usuario)).sort((a, b) => b.atualizado_em.localeCompare(a.atualizado_em));
+  const itens = minhas.slice(0, LIMITE_NOTIFICACOES).map(d => ({
+    id: d.id, tipo: d.tipo, prioridade: d.prioridade, status: ROTULO_STATUS[d.status] ?? d.status,
+    titulo: d.tipo === 'desenvolvimento' ? d.titulo : `Estudo ${d.modelos.map(m => ROTULO_MODELO[m] ?? m).join(', ')} · ${d.municipios.length} ${d.municipios.length === 1 ? 'município' : 'municípios'}`,
+    por: d.atualizado_por, criada: d.criado_em === d.atualizado_em, em: d.atualizado_em,
+    nova: d.atualizado_por !== usuario && d.atualizado_em > visto
+  }));
+  const novas = minhas.filter(d => d.atualizado_por !== usuario && d.atualizado_em > visto).length;
+  return { itens, novas, ate: minhas.reduce((m, d) => d.atualizado_em > m ? d.atualizado_em : m, '') };
+}
+
+// Marca como vistas as notificações até `ate` (carimbo do item mais recente que a tela chegou a carregar; nunca recua).
+export const marcarVistas = async (env, usuario, ate) => {
+  if (typeof ate !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(ate)) falhar('Carimbo inválido.');
+  return await atualizar(env, doc => {
+    doc.vistas ??= {};
+    if (!((doc.vistas[usuario] || '') >= ate)) doc.vistas[usuario] = ate;
+  });
+};
+
 export const mudarStatus = (env, id, status, usuario) => atualizar(env, doc => {
   if (!STATUS.includes(status)) falhar('Status inválido.');
   const d = doc.demandas.find(x => x.id === id);

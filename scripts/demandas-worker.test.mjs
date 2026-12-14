@@ -1,7 +1,7 @@
 // Regras das demandas no Worker: validação dos campos e gravação no R2 com controle de concorrência (R2 simulado em memória).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validar, criar, editar, excluir, mudarStatus, listar, ehErroDemanda } from '../worker/demandas.js';
+import { validar, criar, editar, excluir, notificacoes, marcarVistas, mudarStatus, listar, ehErroDemanda } from '../worker/demandas.js';
 
 function bucketFalso({ conflitos = 0 } = {}) {
   let corpo = null, versao = 0, restantes = conflitos;
@@ -85,4 +85,23 @@ test('excluir: só quem criou; número não é reaproveitado', async () => {
   assert.equal((await excluir(env, 1, 1)).id, 1);
   assert.deepEqual((await listar(env)).map(d => d.id), [2]);
   assert.equal((await criar(env, validar(prospeccao, ativos), 1)).id, 3);
+});
+
+test('notificações: só as direcionadas a mim, novas até eu visualizar; mudança de outra pessoa reabre', async () => {
+  const env = { BUCKET: bucketFalso() };
+  await criar(env, validar({ ...prospeccao, membros: [1, 2] }, ativos), 3);       // #1: direcionada a 1 e 2, criada por 3
+  await criar(env, validar({ ...prospeccao, membros: [1] }, ativos), 1);          // #2: criada e direcionada a mim mesmo
+  await criar(env, validar(desenvolvimento, ativos), 3);                           // #3: desenvolvimento, sem membros
+  let n = await notificacoes(env, 1);
+  assert.deepEqual(n.itens.map(i => [i.id, i.nova]).sort(), [[1, true], [2, false]]);
+  assert.equal(n.novas, 1);
+  await assert.rejects(marcarVistas(env, 1, 'ontem'), e => e.status === 400);
+  await marcarVistas(env, 1, n.ate);
+  assert.equal((await notificacoes(env, 1)).novas, 0);
+  assert.equal((await notificacoes(env, 2)).novas, 1, 'visualizar é por pessoa');
+  await new Promise(r => setTimeout(r, 1100)); // os carimbos têm resolução de segundo
+  await mudarStatus(env, 1, 'em_andamento', 3);
+  n = await notificacoes(env, 1);
+  assert.equal(n.novas, 1);
+  assert.equal(n.itens.find(i => i.id === 1).status, 'Em andamento');
 });
