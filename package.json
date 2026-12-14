@@ -11,11 +11,15 @@
     "landing:deploy": "node scripts/landing.mjs --build && node node_modules/wrangler/bin/wrangler.js deploy -c wrangler.site.jsonc",
     "fumaca": "node scripts/fumaca.mjs",
     "fumaca:aps": "node scripts/fumaca-estudo.mjs aps && node scripts/fumaca-render.mjs aps",
-    "fumaca:mac": "node scripts/fumaca-estudo.mjs mac && node scripts/fumaca-render.mjs mac"
+    "fumaca:mac": "node scripts/fumaca-estudo.mjs mac && node scripts/fumaca-render.mjs mac",
+    "fumaca:sigtap": "node scripts/fumaca-sigtap.mjs",
+    "test:sigtap": "node --test scripts/sigtap-regras.test.mjs",
+    "test:demandas": "node --test scripts/demandas-catalogo.test.mjs scripts/demandas-worker.test.mjs"
   },
   "dependencies": {
     "@duckdb/duckdb-wasm": "1.29.0",
     "echarts": "5.6.0",
+    "hyparquet": "1.35.1",
     "react": "18.3.1",
     "react-dom": "18.3.1"
   },

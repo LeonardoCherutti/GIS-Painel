@@ -15,6 +15,8 @@ import { mes, alternar } from './ui.jsx';
 import { CabecalhoPagina, FiltrosPainel } from './painel-ui.jsx';
 import { useAlturaLivre } from './altura-livre.js';
 import { PainelEstudo } from './estudo.jsx';
+import { ModuloSigtap } from './sigtap/modulo.jsx';
+import { ModuloDemandas } from './demandas/modulo.jsx';
 import { TabelaAvancada } from './tabela-avancada.jsx';
 import './style.css';
 
@@ -187,6 +189,8 @@ export function montar(alvo,estudo,caminho){
   const subtela = location.hash.split('/')[3];
   const pagina = !subtela || subtela === 'inicio' ? 'inicio' : subtela === 'painel' ? 'painel' : subtela === 'metas' ? 'metas' : subtela === 'aps-procedimentos' ? 'aps_procedimentos' : subtela === 'aps' ? 'aps' : subtela === 'financeiro' ? 'financeiro' : subtela === 'regional' ? 'regional' : subtela === 'hospitalar' ? 'hospitalar' : subtela === 'cnes' ? 'cnes' : subtela === 'reprocessamentos' ? 'reprocessamentos' : subtela === 'detalhe-sih' ? 'detalhe_sih' : subtela === 'detalhe-sia' ? 'detalhe_sia' : subtela === 'detalhe-servicos' ? 'detalhe_servicos' : subtela === 'detalhe-reprocessamentos' ? 'detalhe_reproc' : 'ambulatorial';
   const [, tipo] = location.hash.split('/');
+  if (tipo === 'demandas') { document.body.classList.add('bi-aberto'); const raiz = createRoot(alvo); raiz.render(<ModuloDemandas/>); return () => { document.body.classList.remove('bi-aberto'); raiz.unmount(); }; }
+  if (tipo === 'sigtap') { document.body.classList.add('bi-aberto'); const raiz = createRoot(alvo); raiz.render(<ModuloSigtap/>); return () => { document.body.classList.remove('bi-aberto'); raiz.unmount(); }; }
   if (tipo === 'aps' || tipo === 'mac') { document.body.classList.add('bi-aberto'); const raiz = createRoot(alvo); raiz.render(<PainelEstudo tipo={tipo} estudo={estudo} subtela={subtela}/>); return () => { document.body.classList.remove('bi-aberto'); raiz.unmount(); }; }
   document.body.classList.add('bi-aberto');const root=createRoot(alvo);root.render(<Painel estudo={estudo} caminho={caminho} pagina={pagina}/>);return ()=>{document.body.classList.remove('bi-aberto');root.unmount();};
 }

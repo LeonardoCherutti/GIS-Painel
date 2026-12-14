@@ -12,6 +12,26 @@ Use Node.js 22 ou superior. Na raiz, execute `npm ci` e `npm run build`. Sirva a
 
 Os dados são os 50 Parquets canônicos do Monitoramento, hospedados no R2 (`python scripts/enviar_r2.py <ibge6>` envia a pasta do município e gera o `manifest.json`). O navegador baixa os arquivos, confere tamanho e sha256 e consulta com DuckDB-Wasm. `npm run fumaca` executa as consultas de todas as páginas no DuckDB nativo e `npm run paridade` compara com o gabarito do Power BI.
 
+## Tabela SIGTAP (Ferramentas)
+
+Módulo nativo em `dashboard/sigtap/` (rota `#/sigtap`): busca geral, consulta de procedimentos com filtros, ficha do procedimento,
+CID, OPME, compatibilidade, CBO, habilitações e incrementos, TUSS e o simulador de faturamento (AIH: principal = SH+SP e OPME = SH;
+APAC: principal = SA e OPME = SA; sem incrementos, diárias nem secundários no total). Os dados são os Parquets de `sigtap/nacional/`
+no R2, gerados pelo app Pipelines (*Atualizar SIGTAP*) só com a competência vigente. As regras de cálculo ficam em
+`dashboard/sigtap/regras.js` (`npm run test:sigtap`); `npm run fumaca:sigtap -- <pasta dos Parquets>` executa todas as consultas no
+DuckDB nativo e confere valores da tabela oficial. Envio manual: `python scripts/enviar_r2.py --estudo sigtap nacional`.
+
+## Demandas (Ferramentas)
+
+Tela `#/demandas` (código em `dashboard/demandas/`): cadastro, edição, visualização e status (A fazer, Em andamento, Aguardando retorno, Em revisão, Concluída, Cancelada) de demandas da equipe, em duas variantes: **Prospecção** (modelo de estudo, municípios, prioridade, prazo e membros) e **Desenvolvimento** (painel, título, tela › aba, gráfico, descrição e prioridade).
+Qualquer pessoa logada vê e altera as demandas. Dados no R2 (bucket do painel), em `tools/`:
+
+- `tools/demandas.json`: criado pelo Worker no primeiro cadastro (`/api/demandas`, `worker/demandas.js`). É JSON, e não Parquet: são poucas centenas de registros reescritos a cada alteração e o Worker não grava Parquet. A gravação é condicional ao ETag, para dois cadastros simultâneos não se sobrescreverem.
+- `tools/municipios.parquet`: lista de UFs e municípios do dropdown. Gere com `python scripts/gerar_municipios.py` (IBGE; saída em `saida-r2/tools/`) e envie manualmente ao R2. Sem o arquivo, o campo Município mostra o erro.
+- Nomes dos membros vêm do D1 (`/api/usuarios`, só id e nome).
+
+O catálogo de painéis › telas › abas › gráficos do formulário de Desenvolvimento está em `dashboard/demandas/catalogo.js` e precisa acompanhar a navegação; `npm run test:demandas` acusa título de gráfico que deixou de existir no código.
+
 ## Disponibilidade de CNES e reprocessamentos
 
 Os painéis não usam números copiados dos prints. Eles consultam somente os Parquets listados em `dados/mon-421150/ativo.json`. Hoje esse pacote contém SIA/SIH e uma tabela agregada de AIHs rejeitadas, mas não contém as séries de capacidade e movimentação do CNES, nem o motivo de rejeição, o identificador individual da AIH ou o desfecho do reprocessamento. Por isso, esses campos são exibidos como indisponíveis, e não preenchidos com valores de exemplo ou zeros presumidos.

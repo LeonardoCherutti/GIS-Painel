@@ -1,10 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 const semAcento = t => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const SEM_TIPO = '(Sem tipo)';
 
 // Árvore de seleção: itens { id, texto, caminho: [nível 1, nível 2, …] } → nós { rotulo, filhos } e folhas { id, rotulo }, em ordem alfabética.
-export function construirArvore(itens) {
+export function construirArvore(itens, ordenar = true) {
   const nova = () => ({ sub: new Map(), folhas: [] }), raiz = nova();
   for (const { id, texto, caminho } of itens) {
     let no = raiz;
@@ -12,18 +13,18 @@ export function construirArvore(itens) {
     no.folhas.push({ id, rotulo: texto ?? id });
   }
   const ordem = (a, b) => String(a.rotulo).localeCompare(String(b.rotulo), 'pt-BR');
-  const converter = no => [...[...no.sub].map(([rotulo, n]) => ({ rotulo, filhos: converter(n) })), ...no.folhas].sort(ordem);
+  const converter = no => { const lista = [...[...no.sub].map(([rotulo, n]) => ({ rotulo, filhos: converter(n) })), ...no.folhas]; return ordenar ? lista.sort(ordem) : lista; };
   return converter(raiz);
 }
 const ehFolha = no => no.id !== undefined;
 const folhasDe = (no, acc = []) => { if (ehFolha(no)) acc.push(no); else no.filhos.forEach(f => folhasDe(f, acc)); return acc; };
 // Opções das consultas ([id, texto, nível 1, nível 2…]) → árvore.
-const arvoreDasOpcoes = opcoes => construirArvore(opcoes.map(([id, texto, ...caminho]) => ({ id, texto, caminho })));
+const arvoreDasOpcoes = (opcoes, ordenar) => construirArvore(opcoes.map(([id, texto, ...caminho]) => ({ id, texto, caminho })), ordenar);
 
 // Texto da seleção: nada = "Todos"; um só = o nome; senão, pelo primeiro nível: "TIPO: Todos" (tudo do tipo) ou "TIPO: n".
 // Se só há níveis inteiros, um único "Todos" no fim: "TIPO 1, TIPO 2: Todos".
-export function resumoSelecao(selecionados, arvore) {
-  if (!selecionados.length) return 'Todos';
+export function resumoSelecao(selecionados, arvore, vazio = 'Todos') {
+  if (!selecionados.length) return vazio;
   const marcados = new Set(selecionados);
   if (selecionados.length === 1) { for (const no of arvore) { const x = folhasDe(no).find(y => y.id === selecionados[0]); if (x) return x.rotulo; } return String(selecionados[0]); }
   const partes = [];
@@ -54,7 +55,8 @@ function podar(no, q) {
 }
 
 // Lista composta em árvore (qualquer profundidade): seleção múltipla, marcação parcial e busca.
-function ListaComposta({ arvore, valor, aoMudar, placeholder }) {
+// paisSelecionaveis=false: só as folhas têm caixa de seleção; o nível de cima só agrupa (abre e fecha) e mostra quantas folhas estão marcadas.
+function ListaComposta({ arvore, valor, aoMudar, placeholder, paisSelecionaveis = true }) {
   const [busca, definirBusca] = useState(''), [abertos, definirAbertos] = useState({}), campo = useRef(null);
   useEffect(() => { campo.current?.focus(); }, []);
   const q = semAcento(busca.trim()), marcados = useMemo(() => new Set(valor), [valor]);
@@ -69,8 +71,11 @@ function ListaComposta({ arvore, valor, aoMudar, placeholder }) {
       <div className="bi-est-tipo-linha">
         <button type="button" className={'bi-est-seta' + (aberto ? ' aberta' : '')} aria-expanded={aberto} aria-label={(aberto ? 'Recolher ' : 'Expandir ') + no.rotulo}
           onClick={() => definirAbertos(a => ({ ...a, [chave]: !aberto }))}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6z"/></svg></button>
-        <CaixaTipo titulo={no.rotulo} marcada={n === todas.length} parcial={n > 0} aoAlternar={() => alternar(todas)}>
-          <span className="bi-est-nome">{no.rotulo}</span><span className="bi-est-conta">{n ? `${n}/` : ''}{total}</span></CaixaTipo>
+        {paisSelecionaveis
+          ? <CaixaTipo titulo={no.rotulo} marcada={n === todas.length} parcial={n > 0} aoAlternar={() => alternar(todas)}>
+            <span className="bi-est-nome">{no.rotulo}</span><span className="bi-est-conta">{n ? `${n}/` : ''}{total}</span></CaixaTipo>
+          : <button type="button" className="bi-est-tipo-rotulo bi-est-grupo" title={no.rotulo} onClick={() => definirAbertos(a => ({ ...a, [chave]: !aberto }))}>
+            <span className="bi-est-nome">{no.rotulo}</span><span className="bi-est-conta">{n ? `${n}/` : ''}{total}</span></button>}
       </div>
       {aberto && <div className="bi-est-filhos">{no.filhos.map(f => desenhar(f, chave))}</div>}
     </div>;
@@ -111,21 +116,44 @@ export function CartaoEstabelecimento({ nome, quantidade, pares, valor, aoMudar,
   </div>;
 }
 
+// Posição de uma lista flutuante (position: fixed) presa a `ref`: abre embaixo e, se faltar espaço, para cima. Acompanha rolagem e redimensionamento.
+// Serve a listas dentro de contêineres com rolagem (modal), que cortariam uma lista absoluta.
+export function useFlutuante(ativo, ref) {
+  const [pos, definirPos] = useState(null);
+  useLayoutEffect(() => {
+    if (!ativo) { definirPos(null); return; }
+    const ajustar = () => {
+      const r = ref.current.getBoundingClientRect(), abaixo = innerHeight - r.bottom - 12, acima = r.top - 12, p = abaixo >= 280 || abaixo >= acima;
+      definirPos({ left: r.left, width: r.width, ...(p ? { top: r.bottom + 3 } : { bottom: innerHeight - r.top + 3 }), maxHeight: Math.max(160, p ? abaixo : acima) });
+    };
+    ajustar();
+    addEventListener('resize', ajustar); addEventListener('scroll', ajustar, true);
+    return () => { removeEventListener('resize', ajustar); removeEventListener('scroll', ajustar, true); };
+  }, [ativo]);
+  return pos;
+}
+
 // Filtro em árvore dos painéis de filtro (Tipo de unidade › Estabelecimento, Grupo › Subgrupo › Procedimento): botão que mostra o resumo da seleção e abre a lista por cima, sem mudar a altura do painel.
 // opcoes: [id, texto, nível 1, nível 2…] como vêm das consultas de opções. A seleção guarda os ids das folhas; marcar um nível marca tudo o que há dentro dele.
-export function SeletorHierarquico({ opcoes, valor, aoMudar, placeholder = 'Buscar…' }) {
-  const [aberto, abrir] = useState(false), raiz = useRef(null);
-  const arvore = useMemo(() => arvoreDasOpcoes(opcoes), [opcoes]);
+// Props opcionais: resumoDe(valor) = texto do botão com seleção (padrão: resumo por nível); ordenar=false mantém a ordem das opções; paisSelecionaveis=false (ver ListaComposta); vazio = texto do botão sem seleção.
+export function SeletorHierarquico({ opcoes, valor, aoMudar, placeholder = 'Buscar…', ordenar = true, paisSelecionaveis = true, vazio = 'Todos', resumoDe, id, ariaLabel, flutuante = false }) {
+  const [aberto, abrir] = useState(false), raiz = useRef(null), painel = useRef(null);
+  const pos = useFlutuante(aberto && flutuante, raiz);
+  const arvore = useMemo(() => arvoreDasOpcoes(opcoes, ordenar), [opcoes, ordenar]);
   useEffect(() => {
     if (!aberto) return;
-    const fora = e => { if (!raiz.current?.contains(e.target)) abrir(false); };
+    const fora = e => { if (!raiz.current?.contains(e.target) && !painel.current?.contains(e.target)) abrir(false); };
     const tecla = e => { if (e.key === 'Escape') { e.stopPropagation(); abrir(false); } };
     document.addEventListener('pointerdown', fora); document.addEventListener('keydown', tecla, true);
     return () => { document.removeEventListener('pointerdown', fora); document.removeEventListener('keydown', tecla, true); };
   }, [aberto]);
-  const resumo = resumoSelecao(valor, arvore);
+  const resumo = (valor.length && resumoDe?.(valor)) || resumoSelecao(valor, arvore, vazio);
   return <div ref={raiz} className="bi-est-seletor">
-    <button type="button" className="bi-est-botao" aria-expanded={aberto} title={resumo} onClick={() => abrir(a => !a)}><span>{resumo}</span></button>
-    {aberto && <div className="bi-est-painel"><ListaComposta arvore={arvore} valor={valor} aoMudar={aoMudar} placeholder={placeholder}/></div>}
+    <button type="button" id={id} aria-label={ariaLabel} className="bi-est-botao" aria-expanded={aberto} title={resumo} onClick={() => abrir(a => !a)}><span>{resumo}</span></button>
+    {aberto && (() => {
+      const lista = <ListaComposta arvore={arvore} valor={valor} aoMudar={aoMudar} placeholder={placeholder} paisSelecionaveis={paisSelecionaveis}/>;
+      if (!flutuante) return <div className="bi-est-painel">{lista}</div>;
+      return pos && createPortal(<div ref={painel} className="bi-est-painel bi-est-flutuante" style={pos}>{lista}</div>, raiz.current.closest('.bi') || document.body);
+    })()}
   </div>;
 }

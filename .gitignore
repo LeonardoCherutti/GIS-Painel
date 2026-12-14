@@ -14,3 +14,6 @@ dist-dev/
 .dev.vars
 .wrangler/
 dist-site/
+
+# Saida de scripts (arquivos para enviar ao R2 manualmente)
+/saida-r2/

@@ -104,7 +104,8 @@ h1{font-size:clamp(28px,4vw,40px);line-height:1.1;letter-spacing:-.03em;font-wei
 .card:hover{transform:translateY(-3px);box-shadow:var(--shadow-h);border-color:color-mix(in srgb,var(--cor,var(--accent)) 45%,var(--line))}
 .card:focus-visible,.btn:focus-visible,.chip:focus-visible,.tema:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .tipo{--cor:var(--c-aps);min-height:236px}
-.tipo[data-t=mac]{--cor:var(--c-mac)}.tipo[data-t=hosp]{--cor:var(--c-hosp)}.tipo[data-t=mon]{--cor:var(--c-mon)}
+.tipo[data-t=mac]{--cor:var(--c-mac)}.tipo[data-t=hosp]{--cor:var(--c-hosp)}.tipo[data-t=mon]{--cor:var(--c-mon)}.tipo[data-t=sigtap],.tipo[data-t=demandas]{--cor:var(--ambar);min-height:0}
+.secao-ferramentas{margin-top:38px}.secao-ferramentas .eyebrow{margin-bottom:0}
 .tipo::after{content:"";position:absolute;right:-60px;top:-60px;width:180px;height:180px;border-radius:50%;
   background:radial-gradient(circle,color-mix(in srgb,var(--cor) 16%,transparent),transparent 70%);pointer-events:none}
 .sigla{align-self:flex-start;font-size:12px;font-weight:700;letter-spacing:.08em;padding:5px 10px;border-radius:999px;
@@ -212,7 +213,8 @@ function crumbs(partes){
   // Na tela inicial só haveria o próprio "Início": a trilha fica vazia.
   $('#crumbs').innerHTML = partes.length < 2 ? '' : partes.map((p,i) => {
     const ult = i === partes.length-1;
-    return (i? ICO.chev : '') + (ult ? `<span class="atual">${esc(p.t)}</span>` : `<button data-go="${p.h}">${esc(p.t)}</button>`);
+    // Último item com destino (ferramentas) continua sendo botão: leva à tela inicial da ferramenta.
+    return (i? ICO.chev : '') + (ult && !p.h ? `<span class="atual">${esc(p.t)}</span>` : `<button${ult ? ' class="atual" aria-current="page"' : ''} data-go="${p.h}">${esc(p.t)}</button>`);
   }).join('');
 }
 
@@ -234,7 +236,18 @@ function telaTipos(){
         <span class="sigla">${esc(t.sigla)}</span>
         <h2>${esc(t.nome)}</h2><p>${esc(t.descricao)}</p>
         <div class="rodape"><span class="n"><b>${t.estudos.length}</b>${unidade(t, t.estudos.length)}</span><span class="seta">${ICO.seta}</span></div>
-      </button>`).join('')}</div></section>`;
+      </button>`).join('')}</div>
+    <div class="secao-ferramentas"><div class="eyebrow">Ferramentas</div>
+      <div class="grade1"><button class="card tipo" data-t="sigtap" data-go="#/sigtap">
+        <span class="sigla">SIGTAP</span>
+        <h2>Tabela SIGTAP</h2><p>Consulta da Tabela Unificada do SUS na competência vigente e simulador de faturamento de procedimento com OPME na AIH e na APAC.</p>
+        <div class="rodape"><span class="n">Procedimentos, OPME, CID, CBO, habilitações e TUSS</span><span class="seta">${ICO.seta}</span></div>
+      </button>
+      <button class="card tipo" data-t="demandas" data-go="#/demandas">
+        <span class="sigla">DEMANDAS</span>
+        <h2>Demandas</h2><p>Cadastro e acompanhamento das tarefas da equipe: prospecção de novos estudos e correções dos painéis.</p>
+        <div class="rodape"><span class="n">Prospecção, desenvolvimento, prioridade e status</span><span class="seta">${ICO.seta}</span></div>
+      </button></div></div></section>`;
 }
 
 /* Camada 2: estudos gerados */
@@ -315,12 +328,23 @@ function telaBI(id, eid){
   $('#app').innerHTML = `<section class="tela"><p>O painel deste estudo ainda não está disponível.</p></section>`;
 }
 
+/* Ferramentas (SIGTAP e Demandas): um módulo só cada, com rotas internas (#/sigtap/<tela>/…, #/demandas/…) tratadas por ele mesmo sem remontar. */
+const FERRAMENTAS = { sigtap: 'Tabela SIGTAP', demandas: 'Demandas' };
+let ferramentaAberta = null;
+function telaFerramenta(id){
+  crumbs([{t:'Início',h:'#/'},{t:FERRAMENTAS[id],h:'#/'+id}]);
+  ferramentaAberta = id;
+  abrirNativo({ id, titulo: FERRAMENTAS[id] });
+}
+
 function rota(){
+  const [, id, eid] = location.hash.split('/');
+  if (Object.hasOwn(FERRAMENTAS, id) && ferramentaAberta === id) return;
   desmontarPainel?.();
   desmontarPainel = undefined;
-  const [, id, eid] = location.hash.split('/');
-  document.body.classList.toggle('largo', !!eid);
-  if(!id) telaTipos(); else if(!eid) telaEstudos(id); else telaBI(id, decodeURIComponent(eid));
+  ferramentaAberta = null;
+  document.body.classList.toggle('largo', !!eid || Object.hasOwn(FERRAMENTAS, id));
+  if(Object.hasOwn(FERRAMENTAS, id)) telaFerramenta(id); else if(!id) telaTipos(); else if(!eid) telaEstudos(id); else telaBI(id, decodeURIComponent(eid));
   scrollTo(0,0);
 }
 document.addEventListener('click', ev => {

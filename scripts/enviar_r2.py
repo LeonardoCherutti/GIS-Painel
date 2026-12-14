@@ -4,6 +4,7 @@ Uso:
   python scripts/enviar_r2.py 421150 [--dry-run]                       # monitoramento (padrao), exige os 50 parquets
   python scripts/enviar_r2.py --estudo aps 292370 [--dry-run]          # parquets que o modelo le (sem os 5 nao lidos; pula pastas de versao antiga)
   python scripts/enviar_r2.py --estudo mac --todos [--dry-run]         # so powerbi_typed/*.parquet citados em sources.json
+  python scripts/enviar_r2.py --estudo sigtap nacional [--dry-run]     # Tabela SIGTAP (nacional): tratados/sigtap/nacional/*.parquet
   --origem PASTA   raiz dos dados tratados (padrao: G:/Meu Drive/TABWIN/Dados-SUS/tratados)
 
 Variaveis de ambiente (nunca no repositorio):
@@ -43,13 +44,14 @@ def sha256(p: Path) -> str:
 
 
 def municipios(estudo: str, raiz: Path) -> dict:
-    """ibge6 -> pasta de origem. aps: <ibge6>/ ; mac: MAC_<ibge6>_<hash>/ ; monitoramento: <ibge6>/."""
+    """ibge6 -> pasta de origem. aps: <ibge6>/ ; mac: MAC_<ibge6>_<hash>/ ; monitoramento: <ibge6>/ ; sigtap: nacional/ (gerada pelo Pipelines, comum/sigtap.py)."""
     base = raiz / estudo
     if not base.is_dir():
         sys.exit(f"Pasta nao encontrada: {base}")
     achados = {}
     for pasta in sorted(p for p in base.iterdir() if p.is_dir()):
-        m = re.fullmatch(r"MAC_(\d{6})_[0-9a-f]+", pasta.name) if estudo == "mac" else re.fullmatch(r"(\d{6})", pasta.name)
+        m = (re.fullmatch(r"MAC_(\d{6})_[0-9a-f]+", pasta.name) if estudo == "mac" else re.fullmatch(r"(nacional)", pasta.name)
+             if estudo == "sigtap" else re.fullmatch(r"(\d{6})", pasta.name))
         if not m:
             continue
         if m.group(1) in achados:
@@ -122,7 +124,7 @@ def enviar(estudo, ibge6, pasta, dry, s3, bucket):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("ibge6", nargs="*")
-    ap.add_argument("--estudo", choices=["monitoramento", "aps", "mac"], default="monitoramento")
+    ap.add_argument("--estudo", choices=["monitoramento", "aps", "mac", "sigtap"], default="monitoramento")
     ap.add_argument("--todos", action="store_true", help="todos os municipios do estudo")
     ap.add_argument("--origem", default=RAIZ, help="raiz dos dados tratados (contem aps/, mac/, monitoramento/)")
     ap.add_argument("--incluir-incompativeis", action="store_true", help="aps: envia tambem pastas de versao antiga do pipeline")

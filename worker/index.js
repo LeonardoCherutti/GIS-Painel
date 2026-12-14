@@ -1,5 +1,6 @@
 // Worker do GIS Painel: login, sessão, proxy autenticado do R2 (/dados/*) e entrega do painel (assets) só para quem está logado.
 import { assinar, sessaoDe, cookieSessao, cookieLimpo, criarHash, verificarSenha } from './auth.js';
+import { validar, listar as listarDemandas, criar as criarDemanda, editar as editarDemanda, excluir as excluirDemanda, mudarStatus, ehErroDemanda } from './demandas.js';
 
 const SEGURANCA = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY' };
 const resposta = (dados, status = 200, extra = {}) => new Response(JSON.stringify(dados), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...SEGURANCA, ...extra } });
@@ -48,7 +49,33 @@ async function trocarSenha(req, env, sessao) {
   return resposta({ ok: true }, 200, { 'Set-Cookie': cookieSessao(token) });
 }
 
-const CHAVE_VALIDA = /^(monitoramento|aps|mac)\/[A-Za-z0-9_.\-\/]+$/;
+// Demandas: lista, cadastro, edição e troca de status (gravação no R2, ver demandas.js). Qualquer pessoa logada vê e altera.
+async function demandas(req, env, sessao) {
+  if (!await contaValida(env, sessao)) return resposta({ erro: 'Sessão inválida.' }, 401, { 'Set-Cookie': cookieLimpo() });
+  if (req.method === 'GET') return resposta({ demandas: await listarDemandas(env), eu: sessao.u });
+  let corpo;
+  try { corpo = await req.json(); } catch { return resposta({ erro: 'Requisição inválida.' }, 400); }
+  try {
+    if (corpo.acao === 'status') return resposta({ ok: true, demanda: await mudarStatus(env, Number(corpo.id), corpo.status, sessao.u) });
+    if (corpo.acao === 'excluir') return resposta({ ok: true, id: (await excluirDemanda(env, Number(corpo.id), sessao.u)).id });
+    if (corpo.acao !== 'criar' && corpo.acao !== 'editar') return resposta({ erro: 'Ação inválida.' }, 400);
+    const ativos = (await env.DB.prepare('SELECT id FROM usuarios WHERE ativo = 1').all()).results.map(u => u.id);
+    const campos = validar(corpo.demanda, ativos);
+    const demanda = corpo.acao === 'criar' ? await criarDemanda(env, campos, sessao.u) : await editarDemanda(env, Number(corpo.id), campos, sessao.u);
+    return resposta({ ok: true, demanda });
+  } catch (erro) {
+    if (ehErroDemanda(erro)) return resposta({ erro: erro.message }, erro.status);
+    throw erro;
+  }
+}
+
+// Nomes dos usuários do painel (para escolher membros e mostrar quem criou). Só id e nome; inativos entram marcados para resolver demandas antigas.
+async function usuarios(env) {
+  const { results } = await env.DB.prepare('SELECT id, nome, ativo FROM usuarios ORDER BY nome COLLATE NOCASE').all();
+  return resposta({ usuarios: results.map(u => ({ id: u.id, nome: u.nome, ativo: !!u.ativo })) });
+}
+
+const CHAVE_VALIDA = /^(monitoramento|aps|mac|sigtap|tools)\/[A-Za-z0-9_.\-\/]+$/;
 
 async function dados(req, env, url, sessao) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return resposta({ erro: 'Método não permitido.' }, 405, { Allow: 'GET, HEAD' });
@@ -95,6 +122,8 @@ export default {
         if (!sessao) return resposta({ erro: 'Não autenticado.' }, 401);
         if (url.pathname === '/api/me' && req.method === 'GET') return await contaValida(env, sessao) ? resposta({ email: sessao.e, nome: sessao.n }) : resposta({ erro: 'Sessão inválida.' }, 401, { 'Set-Cookie': cookieLimpo() });
         if (url.pathname === '/api/senha' && req.method === 'POST') return await trocarSenha(req, env, sessao);
+        if (url.pathname === '/api/usuarios' && req.method === 'GET') return await contaValida(env, sessao) ? await usuarios(env) : resposta({ erro: 'Sessão inválida.' }, 401, { 'Set-Cookie': cookieLimpo() });
+        if (url.pathname === '/api/demandas' && (req.method === 'GET' || req.method === 'POST')) return await demandas(req, env, sessao);
         return resposta({ erro: 'Não encontrado.' }, 404);
       }
       if (PUBLICOS.has(url.pathname)) return env.ASSETS.fetch(req);
