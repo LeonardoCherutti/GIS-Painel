@@ -999,8 +999,8 @@ body.bi-aberto #rodape{display:none}
 .dm-anexo{display:flex;align-items:center;gap:.5rem;padding:.25rem .6rem .25rem .25rem;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:.8rem;color:var(--ink-2)}
 .dm-anexo img{width:2.4rem;height:2.4rem;object-fit:cover;border-radius:6px}
 .dm-anexo-tirar{position:absolute;top:-6px;right:-6px;width:1.2rem;height:1.2rem;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);font-size:.85rem;line-height:1}
-.dm-visualizador{width:min(1100px,100%);max-height:min(94dvh,900px);display:flex;flex-direction:column}
-.dm-vis-palco{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;gap:.5rem;height:min(60dvh,620px)}
+.dm-visualizador{width:90vw;max-width:none;max-height:94dvh;display:flex;flex-direction:column}
+.dm-vis-palco{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;gap:.5rem;height:min(66dvh,820px)}
 .dm-vis-palco img{flex:1 1 auto;min-width:0;max-width:100%;max-height:100%;object-fit:contain;border-radius:8px}
 .dm-vis-seta{flex:none;width:2.4rem;height:2.4rem;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:1.5rem;line-height:1}
 .dm-vis-seta:disabled{opacity:.35;cursor:default}

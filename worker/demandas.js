@@ -85,7 +85,7 @@ async function atualizar(env, alterar) {
   falhar('Outra pessoa estava salvando ao mesmo tempo. Tente de novo.', 409);
 }
 
-// Imagens coladas na descrição (variante Desenvolvimento): cada uma é um WebP já convertido no navegador (lado maior ≤ 800 px, qualidade 100),
+// Imagens coladas na descrição (variante Desenvolvimento): cada uma é um WebP já convertido no navegador (lado maior ≤ 1600 px, qualidade 85),
 // guardado em tools/imagens/<demanda>-<n>.webp e citado no texto como "[Imagem #n]". O Worker confere tamanho e formato; a demanda lista em
 // `imagens` só as que ainda aparecem no texto.
 export const IMAGEM_MAX_BYTES = 450 * 1024, IMAGENS_MAX = 20;
