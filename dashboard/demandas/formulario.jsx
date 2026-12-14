@@ -6,6 +6,8 @@ import { SeletorHierarquico, useFlutuante } from '../cartao-estabelecimento.jsx'
 import { folhasDeTela, graficosDe, resumirTelas } from './catalogo.js';
 import { TIPOS, MODELOS, PRIORIDADES, hojeIso } from './rotulos.js';
 import { criarDemanda, editarDemanda } from './api.js';
+import { converter, paraBase64, etiqueta, numerosNoTexto, urlImagem, ErroImagem, IMAGENS_MAX } from './imagens.js';
+import { Visualizador } from './visualizador.jsx';
 
 const semAcento = t => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const vazia = eu => ({ tipo: 'prospeccao', modelos: [], municipios: [], prioridade: '', prazo: '', membros: [eu], titulo: '', descricao: '', telas: [], graficos: [] });
@@ -60,7 +62,7 @@ function MultiLista({ rotulo, opcoes, valor, aoMudar, vazio }) {
   </div>;
 }
 
-export function Formulario({ demanda, eu, usuarios, municipios, aoSalvar, aoCancelar }) {
+export function Formulario({ demanda, eu, usuarios, municipios, aoSalvar, aoCancelar, aoAviso }) {
   const edicao = !!demanda;
   const [f, definir] = useState(() => demanda ? doRegistro(demanda) : vazia(eu)), [erros, definirErros] = useState({}), [aviso, definirAviso] = useState(''), [enviando, enviar] = useState(false);
   const prospeccao = f.tipo === 'prospeccao';
@@ -92,11 +94,44 @@ export function Formulario({ demanda, eu, usuarios, municipios, aoSalvar, aoCanc
     definirErros(e);
     return !Object.keys(e).length;
   }
+  // Imagens da descrição: as já salvas (demanda.imagens) e as coladas nesta edição (novas: n → { blob, url }).
+  const [novas, definirNovas] = useState({}), [vendo, ver] = useState(null), campoDescricao = useRef(null);
+  const salvas = demanda?.imagens || [];
+  const novasRef = useRef(novas); novasRef.current = novas;
+  useEffect(() => () => Object.values(novasRef.current).forEach(i => URL.revokeObjectURL(i.url)), []);
+  const noTexto = useMemo(() => numerosNoTexto(f.descricao).filter(n => novas[n] || salvas.includes(n)), [f.descricao, novas, salvas]);
+  const imagensDoTexto = noTexto.map(n => ({ n, url: novas[n]?.url ?? urlImagem(demanda.id, n) }));
+
+  async function colar(ev) {
+    const arquivos = [...(ev.clipboardData?.files || [])].filter(a => a.type.startsWith('image/'));
+    if (!arquivos.length) return; // texto comum cola normalmente
+    ev.preventDefault();
+    const campo = ev.currentTarget, de = campo.selectionStart, ate = campo.selectionEnd;
+    let proximo = Math.max(0, ...salvas, ...Object.keys(novas).map(Number), ...numerosNoTexto(f.descricao)), texto = '', adicionadas = {};
+    for (const arquivo of arquivos) {
+      if (noTexto.length + Object.keys(adicionadas).length >= IMAGENS_MAX) { aoAviso?.({ tipo: 'erro', texto: `Limite de ${IMAGENS_MAX} imagens por demanda.` }); break; }
+      try {
+        const { blob } = await converter(arquivo);
+        proximo += 1; adicionadas[proximo] = { blob, url: URL.createObjectURL(blob) }; texto += etiqueta(proximo) + ' ';
+      } catch (e) { aoAviso?.({ tipo: 'erro', texto: e instanceof ErroImagem ? e.message : 'Não foi possível processar a imagem colada.' }); }
+    }
+    if (!texto) return;
+    definirNovas(x => ({ ...x, ...adicionadas }));
+    definir(x => { const d = x.descricao, nova = d.slice(0, de) + texto + d.slice(ate); return nova.length > 4000 ? x : { ...x, descricao: nova }; });
+    requestAnimationFrame(() => { campo.focus(); campo.setSelectionRange(de + texto.length, de + texto.length); });
+  }
+  const tirarImagem = n => {
+    muda('descricao')(f.descricao.split(etiqueta(n)).join('').replace(/ {2,}/g, ' '));
+    if (novas[n]) { URL.revokeObjectURL(novas[n].url); definirNovas(({ [n]: _, ...resto }) => resto); }
+  };
+
   async function salvar(ev) {
     ev.preventDefault(); definirAviso('');
     if (!conferir()) { definirAviso('Revise os campos destacados.'); return; }
     enviar(true);
-    try { aoSalvar(edicao ? await editarDemanda(demanda.id, paraEnvio(f)) : await criarDemanda(paraEnvio(f)), edicao); }
+    try {
+      const imagens = f.tipo === 'desenvolvimento' ? await Promise.all(noTexto.filter(n => novas[n]).map(async n => ({ n, dados: await paraBase64(novas[n].blob) }))) : [];
+      aoSalvar(edicao ? await editarDemanda(demanda.id, paraEnvio(f), imagens) : await criarDemanda(paraEnvio(f), imagens), edicao); }
     catch (erro) { definirAviso(erro.message || String(erro)); enviar(false); }
   }
 
@@ -134,12 +169,18 @@ export function Formulario({ demanda, eu, usuarios, municipios, aoSalvar, aoCanc
               : <p className="dm-nota">As telas escolhidas não têm gráficos cadastrados.</p>
             : <button type="button" className="bi-est-botao" disabled><span>Nenhum gráfico escolhido</span></button>}
         </Campo>
-        <Campo rotulo="Descrição" id="dm-descricao" larga erro={erros.descricao}><textarea id="dm-descricao" rows={6} maxLength={4000} value={f.descricao} onChange={e => muda('descricao')(e.target.value)}/></Campo>
+        <Campo rotulo="Descrição" id="dm-descricao" larga erro={erros.descricao}><textarea id="dm-descricao" ref={campoDescricao} rows={6} maxLength={4000} value={f.descricao} onPaste={colar} onChange={e => muda('descricao')(e.target.value)}/>
+          <small>Cole uma imagem (Ctrl+V) para inseri-la no texto como [Imagem #1]. Máximo de 450 KB por imagem, depois de convertida.</small>
+          {imagensDoTexto.length > 0 && <ul className="dm-anexos" aria-label="Imagens do texto">{imagensDoTexto.map(x => <li key={x.n}>
+            <button type="button" className="dm-anexo" onClick={() => ver(x.n)} aria-label={`Ver Imagem #${x.n}`}><img src={x.url} alt=""/><span>{etiqueta(x.n)}</span></button>
+            <button type="button" className="dm-anexo-tirar" aria-label={`Remover Imagem #${x.n}`} onClick={() => tirarImagem(x.n)}>×</button></li>)}</ul>}
+        </Campo>
       </>}
     </div>
 
     {aviso && <p className="dm-aviso" role="alert">{aviso}</p>}
     <div className="dm-acoes"><button type="button" className="btn" onClick={aoCancelar} disabled={enviando}>Cancelar</button>
       <button type="submit" className="btn pri" disabled={enviando}>{enviando ? 'Salvando…' : edicao ? 'Salvar alterações' : 'Cadastrar demanda'}</button></div>
+    {vendo != null && <Visualizador imagens={imagensDoTexto} inicial={vendo} aoFechar={() => ver(null)}/>}
   </form>;
 }

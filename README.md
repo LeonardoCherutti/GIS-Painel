@@ -27,6 +27,7 @@ Tela `#/demandas` (código em `dashboard/demandas/`): cadastro, edição, visual
 Qualquer pessoa logada vê e altera as demandas. Dados no R2 (bucket do painel), em `tools/`:
 
 - `tools/demandas.json`: criado pelo Worker no primeiro cadastro (`/api/demandas`, `worker/demandas.js`). É JSON, e não Parquet: são poucas centenas de registros reescritos a cada alteração e o Worker não grava Parquet. A gravação é condicional ao ETag, para dois cadastros simultâneos não se sobrescreverem.
+- `tools/imagens/<demanda>-<n>.webp`: imagens coladas (Ctrl+V) na descrição de demandas de Desenvolvimento, gravadas pelo Worker. O navegador converte para WebP (qualidade 85, lado maior de até 800 px) e recusa o que passar de 450 KB; o texto cita cada uma como `[Imagem #n]`.
 - `tools/municipios.parquet`: lista de UFs e municípios do dropdown. Gere com `python scripts/gerar_municipios.py` (IBGE; saída em `saida-r2/tools/`) e envie manualmente ao R2. Sem o arquivo, o campo Município mostra o erro.
 - Nomes dos membros vêm do D1 (`/api/usuarios`, só id e nome).
 

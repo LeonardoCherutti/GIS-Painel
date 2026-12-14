@@ -85,31 +85,88 @@ async function atualizar(env, alterar) {
   falhar('Outra pessoa estava salvando ao mesmo tempo. Tente de novo.', 409);
 }
 
+// Imagens coladas na descrição (variante Desenvolvimento): cada uma é um WebP já convertido no navegador (lado maior ≤ 800 px, qualidade 85),
+// guardado em tools/imagens/<demanda>-<n>.webp e citado no texto como "[Imagem #n]". O Worker confere tamanho e formato; a demanda lista em
+// `imagens` só as que ainda aparecem no texto.
+export const IMAGEM_MAX_BYTES = 450 * 1024, IMAGENS_MAX = 20;
+const ETIQUETA = /\[Imagem #(\d+)\]/g;
+export const chaveImagem = (id, n) => `tools/imagens/${id}-${n}.webp`;
+const citadas = texto => [...new Set([...String(texto ?? '').matchAll(ETIQUETA)].map(m => Number(m[1])))];
+
+export function lerImagens(entrada) {
+  if (entrada == null) return [];
+  if (!Array.isArray(entrada) || entrada.length > IMAGENS_MAX) falhar('Imagens demais na demanda.');
+  const vistos = new Set();
+  return entrada.map(i => {
+    const n = Number(i?.n);
+    if (!Number.isInteger(n) || n < 1 || n > 999 || vistos.has(n) || typeof i.dados !== 'string') falhar('Imagem inválida.');
+    vistos.add(n);
+    if (i.dados.length > Math.ceil(IMAGEM_MAX_BYTES / 3) * 4 + 4) falhar(`A Imagem #${n} passa do limite de ${IMAGEM_MAX_BYTES / 1024} KB.`);
+    let bytes;
+    try { bytes = Uint8Array.from(atob(i.dados), c => c.charCodeAt(0)); } catch { falhar(`A Imagem #${n} está corrompida.`); }
+    if (bytes.length > IMAGEM_MAX_BYTES) falhar(`A Imagem #${n} passa do limite de ${IMAGEM_MAX_BYTES / 1024} KB.`);
+    const texto = (de, ate) => String.fromCharCode(...bytes.subarray(de, ate));
+    if (bytes.length < 12 || texto(0, 4) !== 'RIFF' || texto(8, 12) !== 'WEBP') falhar(`A Imagem #${n} não é um WebP válido.`);
+    return { n, bytes };
+  });
+}
+
+const gravarImagens = (env, id, imagens) => Promise.all(imagens.map(i => env.BUCKET.put(chaveImagem(id, i.n), i.bytes, { httpMetadata: { contentType: 'image/webp', cacheControl: 'private, no-cache' } })));
+const apagarImagens = async (env, id, numeros) => { if (numeros.length) await env.BUCKET.delete(numeros.map(n => chaveImagem(id, n))); };
+
 const agora = () => new Date().toISOString().slice(0, 19) + 'Z';
 
-export const criar = (env, campos, usuario) => atualizar(env, doc => {
-  const t = agora(), demanda = { id: ++doc.seq, ...campos, status: 'a_fazer', criado_por: usuario, criado_em: t, atualizado_em: t, atualizado_por: usuario };
-  doc.demandas.push(demanda);
+export async function criar(env, campos, usuario, imagens = []) {
+  const demanda = await atualizar(env, doc => {
+    const t = agora(), nova = { id: ++doc.seq, ...campos, status: 'a_fazer', criado_por: usuario, criado_em: t, atualizado_em: t, atualizado_por: usuario };
+    const levadas = imagens.filter(i => citadas(campos.descricao).includes(i.n));
+    if (levadas.length) nova.imagens = levadas.map(i => i.n).sort((a, b) => a - b);
+    doc.demandas.push(nova);
+    return nova;
+  });
+  if (demanda.imagens) {
+    try { await gravarImagens(env, demanda.id, imagens.filter(i => demanda.imagens.includes(i.n))); }
+    catch (e) { // sem as imagens a demanda ficaria incompleta: desfaz o cadastro
+      await atualizar(env, doc => { doc.demandas = doc.demandas.filter(d => d.id !== demanda.id); }).catch(() => {});
+      falhar('Não foi possível salvar as imagens. A demanda não foi cadastrada.', 502);
+    }
+  }
   return demanda;
-});
+}
 
-export const editar = (env, id, campos, usuario) => atualizar(env, doc => {
-  const i = doc.demandas.findIndex(d => d.id === id);
-  if (i < 0) falhar('Demanda não encontrada.', 404);
-  const atual = doc.demandas[i];
-  if (atual.tipo !== campos.tipo) falhar('O tipo da demanda não pode mudar.');
-  const { id: _i, status, criado_por, criado_em } = atual;
-  doc.demandas[i] = { id, ...campos, status, criado_por, criado_em, atualizado_em: agora(), atualizado_por: usuario };
-  return doc.demandas[i];
-});
+export async function editar(env, id, campos, usuario, imagens = []) {
+  const no = citadas(campos.descricao), novas = imagens.filter(i => no.includes(i.n));
+  if (novas.length) {
+    try { await gravarImagens(env, id, novas); } catch { falhar('Não foi possível salvar as imagens.', 502); }
+  }
+  let remover = [];
+  const demanda = await atualizar(env, doc => {
+    const i = doc.demandas.findIndex(d => d.id === id);
+    if (i < 0) falhar('Demanda não encontrada.', 404);
+    const atual = doc.demandas[i];
+    if (atual.tipo !== campos.tipo) falhar('O tipo da demanda não pode mudar.');
+    const { id: _i, status, criado_por, criado_em } = atual;
+    const antes = atual.imagens || [], conhecidas = new Set([...antes, ...novas.map(n => n.n)]);
+    const ficam = no.filter(n => conhecidas.has(n)).sort((a, b) => a - b);
+    remover = antes.filter(n => !ficam.includes(n));
+    doc.demandas[i] = { id, ...campos, ...(ficam.length ? { imagens: ficam } : {}), status, criado_por, criado_em, atualizado_em: agora(), atualizado_por: usuario };
+    return doc.demandas[i];
+  });
+  await apagarImagens(env, id, remover).catch(() => {}); // sobra de arquivo não atrapalha: o texto já não cita a imagem
+  return demanda;
+}
 
 // Exclusão definitiva; só quem criou a demanda pode excluí-la. O número não é reaproveitado (seq continua).
-export const excluir = (env, id, usuario) => atualizar(env, doc => {
-  const i = doc.demandas.findIndex(d => d.id === id);
-  if (i < 0) falhar('Demanda não encontrada.', 404);
-  if (doc.demandas[i].criado_por !== usuario) falhar('Só quem criou a demanda pode excluí-la.', 403);
-  return doc.demandas.splice(i, 1)[0];
-});
+export async function excluir(env, id, usuario) {
+  const removida = await atualizar(env, doc => {
+    const i = doc.demandas.findIndex(d => d.id === id);
+    if (i < 0) falhar('Demanda não encontrada.', 404);
+    if (doc.demandas[i].criado_por !== usuario) falhar('Só quem criou a demanda pode excluí-la.', 403);
+    return doc.demandas.splice(i, 1)[0];
+  });
+  await apagarImagens(env, id, removida.imagens || []).catch(() => {});
+  return removida;
+}
 
 // Notificações: demandas direcionadas à pessoa (campo membros). É "nova" quando outra pessoa criou ou mexeu depois da última visualização,
 // guardada por usuário em doc.vistas[usuario] (carimbo "visto até"). Textos prontos para o sino do cabeçalho, que não carrega o catálogo de rótulos.

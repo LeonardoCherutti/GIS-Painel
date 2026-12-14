@@ -1,13 +1,17 @@
 // Regras das demandas no Worker: validação dos campos e gravação no R2 com controle de concorrência (R2 simulado em memória).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validar, criar, editar, excluir, notificacoes, marcarVistas, mudarStatus, listar, ehErroDemanda } from '../worker/demandas.js';
+import { lerImagens, validar, criar, editar, excluir, notificacoes, marcarVistas, mudarStatus, listar, ehErroDemanda } from '../worker/demandas.js';
 
 function bucketFalso({ conflitos = 0 } = {}) {
   let corpo = null, versao = 0, restantes = conflitos;
+  const arquivos = new Map();
   return {
+    arquivos,
+    async delete(chaves) { for (const c of [].concat(chaves)) arquivos.delete(c); },
     async get() { return corpo === null ? null : { etag: 'v' + versao, json: async () => JSON.parse(corpo) }; },
-    async put(_chave, texto, { onlyIf }) {
+    async put(chave, texto, { onlyIf, httpMetadata } = {}) {
+      if (chave.startsWith('tools/imagens/')) { arquivos.set(chave, { texto, tipo: httpMetadata?.contentType }); return {}; }
       if (restantes > 0) { restantes--; versao++; return null; } // alguém gravou no meio
       const atual = corpo === null ? null : 'v' + versao;
       if (onlyIf.etagMatches ? onlyIf.etagMatches !== atual : atual !== null) return null;
@@ -104,4 +108,35 @@ test('notificações: só as direcionadas a mim, novas até eu visualizar; mudan
   n = await notificacoes(env, 1);
   assert.equal(n.novas, 1);
   assert.equal(n.itens.find(i => i.id === 1).status, 'Em andamento');
+});
+
+const webp = bytes => { const b = new Uint8Array(bytes); b.set([...'RIFF'].map(c => c.charCodeAt(0)), 0); b.set([...'WEBP'].map(c => c.charCodeAt(0)), 8); return Buffer.from(b).toString('base64'); };
+
+test('imagens: valida formato e limite de 450 KB', () => {
+  assert.equal(lerImagens(undefined).length, 0);
+  assert.equal(lerImagens([{ n: 1, dados: webp(100) }])[0].bytes.length, 100);
+  const recusa = (e, trecho) => assert.throws(() => lerImagens(e), x => ehErroDemanda(x) && x.message.includes(trecho));
+  recusa([{ n: 1, dados: btoa('nao sou imagem, sou so texto') }], 'WebP');
+  recusa([{ n: 1, dados: webp(450 * 1024 + 1) }], 'limite');
+  recusa([{ n: 0, dados: webp(100) }], 'inválida');
+  recusa([{ n: 1, dados: webp(100) }, { n: 1, dados: webp(100) }], 'inválida');
+  assert.equal(lerImagens([{ n: 1, dados: webp(450 * 1024) }]).length, 1); // exatamente no limite passa
+});
+
+test('imagens: gravadas na criação, podadas na edição e apagadas na exclusão', async () => {
+  const env = { BUCKET: bucketFalso() };
+  const dev = texto => validar({ ...desenvolvimento, descricao: texto }, ativos);
+  const d = await criar(env, dev('Veja [Imagem #1] e [Imagem #2] e [Imagem #7]'), 1, lerImagens([{ n: 1, dados: webp(50) }, { n: 2, dados: webp(60) }, { n: 3, dados: webp(70) }]));
+  assert.deepEqual(d.imagens, [1, 2]); // #3 não é citada; #7 não foi enviada
+  assert.deepEqual([...env.BUCKET.arquivos.keys()].sort(), ['tools/imagens/1-1.webp', 'tools/imagens/1-2.webp']);
+  assert.equal(env.BUCKET.arquivos.get('tools/imagens/1-1.webp').tipo, 'image/webp');
+  const e = await editar(env, 1, dev('Só [Imagem #2] e a nova [Imagem #4]'), 2, lerImagens([{ n: 4, dados: webp(80) }]));
+  assert.deepEqual(e.imagens, [2, 4]);
+  assert.deepEqual([...env.BUCKET.arquivos.keys()].sort(), ['tools/imagens/1-2.webp', 'tools/imagens/1-4.webp']);
+  const sem = await editar(env, 1, dev('Sem imagens'), 2);
+  assert.equal('imagens' in sem, false);
+  assert.equal(env.BUCKET.arquivos.size, 0);
+  await criar(env, dev('[Imagem #1]'), 1, lerImagens([{ n: 1, dados: webp(50) }]));
+  await excluir(env, 2, 1);
+  assert.equal(env.BUCKET.arquivos.size, 0);
 });

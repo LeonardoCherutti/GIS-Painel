@@ -14,7 +14,7 @@ export async function carregarTudo() {
   const [d, u] = await Promise.all([chamar('/api/demandas'), chamar('/api/usuarios')]);
   return { demandas: d.demandas, eu: d.eu, usuarios: u.usuarios };
 }
-export const criarDemanda = demanda => enviar({ acao: 'criar', demanda }).then(r => r.demanda);
-export const editarDemanda = (id, demanda) => enviar({ acao: 'editar', id, demanda }).then(r => r.demanda);
+export const criarDemanda = (demanda, imagens = []) => enviar({ acao: 'criar', demanda, imagens }).then(r => r.demanda);
+export const editarDemanda = (id, demanda, imagens = []) => enviar({ acao: 'editar', id, demanda, imagens }).then(r => r.demanda);
 export const excluirDemanda = id => enviar({ acao: 'excluir', id });
 export const mudarStatus = (id, status) => enviar({ acao: 'status', id, status }).then(r => r.demanda);

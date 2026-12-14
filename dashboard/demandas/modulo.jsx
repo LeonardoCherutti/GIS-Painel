@@ -8,6 +8,8 @@ import { carregarTudo, mudarStatus, excluirDemanda } from './api.js';
 import { carregarMunicipios, rotuloMunicipio } from './municipios.js';
 import { resumirTelas, rotuloDoGrafico } from './catalogo.js';
 import { Formulario } from './formulario.jsx';
+import { Visualizador } from './visualizador.jsx';
+import { partirTexto, urlImagem } from './imagens.js';
 import { TIPOS, PRIORIDADES, STATUS, estaAberta, atrasada, rotuloTipo, rotuloPrioridade, rotuloStatus, rotuloModelo, dataBr, dataHoraBr, tituloDaDemanda } from './rotulos.js';
 
 const URL_MUNICIPIOS = '/dados/tools/municipios.parquet';
@@ -32,7 +34,7 @@ function SeletorStatus({ demanda, aoMudar, ocupado }) {
 }
 
 function Detalhe({ demanda: d, nomeDe, rotuloDoMunicipio, aoFechar, aoStatus, ocupado, podeExcluir, aoExcluir }) {
-  const [confirmando, confirmar] = useState(false), [excluindo, excluir] = useState(false), [falha, definirFalha] = useState('');
+  const [vendo, ver] = useState(null), [confirmando, confirmar] = useState(false), [excluindo, excluir] = useState(false), [falha, definirFalha] = useState('');
   async function excluirAgora() {
     excluir(true); definirFalha('');
     try { await aoExcluir(d); } catch (e) { definirFalha(e.message || String(e)); excluir(false); }
@@ -59,7 +61,8 @@ function Detalhe({ demanda: d, nomeDe, rotuloDoMunicipio, aoFechar, aoStatus, oc
       {d.tipo === 'desenvolvimento' && <>
         {linha('Telas', lista(d.telas && resumirTelas(d.telas)))}
         {linha('Gráficos', lista(d.graficos?.map(rotuloDoGrafico)))}
-        {linha('Descrição', <p className="dm-texto">{d.descricao}</p>)}
+        {linha('Descrição', <p className="dm-texto">{partirTexto(d.descricao, n => d.imagens?.includes(n)).map((p, k) => p.n
+          ? <button key={k} type="button" className="dm-imagem-link" onClick={() => ver(p.n)}>[Imagem #{p.n}]</button> : <React.Fragment key={k}>{p.texto}</React.Fragment>)}</p>)}
       </>}
       {linha('Criada por', `${nomeDe(d.criado_por)} em ${dataHoraBr(d.criado_em)}`)}
       {d.atualizado_em !== d.criado_em && linha('Última alteração', `${nomeDe(d.atualizado_por)} em ${dataHoraBr(d.atualizado_em)}`)}
@@ -67,13 +70,14 @@ function Detalhe({ demanda: d, nomeDe, rotuloDoMunicipio, aoFechar, aoStatus, oc
     <div className="dm-acoes">{podeExcluir && <button type="button" className="btn dm-perigo dm-esquerda" onClick={() => confirmar(true)} title="Só quem criou a demanda pode excluí-la">Excluir</button>}
       <button type="button" className="btn" onClick={aoFechar}>Fechar</button>
       <button type="button" className="btn pri" onClick={() => irPara('#/demandas/editar/' + d.id)}>Editar</button></div>
+    {vendo != null && <Visualizador imagens={d.imagens.map(n => ({ n, url: urlImagem(d.id, n) }))} inicial={vendo} aoFechar={() => ver(null)}/>}
   </Modal>;
 }
 
 // Aviso rápido de sucesso: some sozinho em poucos segundos (ou no ×) e é anunciado a leitores de tela.
 function Toast({ toast, aoFechar }) {
   useEffect(() => { if (!toast) return; const t = setTimeout(aoFechar, 4500); return () => clearTimeout(t); }, [toast]);
-  return <div className="dm-toasts" role="status" aria-live="polite">{toast && <div className="dm-toast" key={toast.chave}><span className="dm-toast-icone" aria-hidden="true">✓</span><span>{toast.texto}</span>
+  return <div className="dm-toasts" role={toast?.tipo === 'erro' ? 'alert' : 'status'} aria-live={toast?.tipo === 'erro' ? 'assertive' : 'polite'}>{toast && <div className={'dm-toast' + (toast.tipo === 'erro' ? ' dm-toast-erro' : '')} key={toast.chave}><span className="dm-toast-icone" aria-hidden="true">{toast.tipo === 'erro' ? '!' : '✓'}</span><span>{toast.texto}</span>
     <button type="button" aria-label="Fechar aviso" onClick={aoFechar}>×</button></div>}</div>;
 }
 
@@ -197,7 +201,7 @@ export function ModuloDemandas() {
     </div>
     {onde.tela !== 'lista' && <Modal titulo={emEdicao ? `Editar demanda #${emEdicao.id}` : 'Nova demanda'} aoFechar={() => irPara('#/demandas')} classe="dm-modal-form">
       <Formulario key={emEdicao?.id ?? 'nova'} demanda={emEdicao} eu={dados.eu} usuarios={dados.usuarios} municipios={municipios}
-        aoCancelar={() => irPara('#/demandas')} aoSalvar={(salva, editou) => { juntar(salva); irPara('#/demandas'); abrirDetalhe(null); definirAviso(null); definirToast({ chave: Date.now(), texto: editou ? `Demanda #${salva.id} alterada.` : `Demanda #${salva.id} cadastrada com sucesso!` }); }}/>
+        aoCancelar={() => irPara('#/demandas')} aoAviso={a => definirToast({ chave: Date.now(), ...a })} aoSalvar={(salva, editou) => { juntar(salva); irPara('#/demandas'); abrirDetalhe(null); definirAviso(null); definirToast({ chave: Date.now(), texto: editou ? `Demanda #${salva.id} alterada.` : `Demanda #${salva.id} cadastrada com sucesso!` }); }}/>
     </Modal>}
     {detalhado && onde.tela === 'lista' && <Detalhe demanda={detalhado} nomeDe={nomeDe} rotuloDoMunicipio={rotuloDoMunicipio} aoFechar={() => abrirDetalhe(null)} aoStatus={aoStatus} ocupado={ocupadas.has(detalhado.id)} podeExcluir={detalhado.criado_por === dados.eu} aoExcluir={aoExcluir}/>}
     <Toast toast={toast} aoFechar={() => definirToast(null)}/>

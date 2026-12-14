@@ -1,6 +1,6 @@
 // Worker do GIS Painel: login, sessão, proxy autenticado do R2 (/dados/*) e entrega do painel (assets) só para quem está logado.
 import { assinar, sessaoDe, cookieSessao, cookieLimpo, criarHash, verificarSenha } from './auth.js';
-import { validar, listar as listarDemandas, criar as criarDemanda, editar as editarDemanda, excluir as excluirDemanda, mudarStatus, notificacoes as notificacoesDe, marcarVistas, ehErroDemanda } from './demandas.js';
+import { validar, listar as listarDemandas, criar as criarDemanda, editar as editarDemanda, excluir as excluirDemanda, lerImagens, mudarStatus, notificacoes as notificacoesDe, marcarVistas, ehErroDemanda } from './demandas.js';
 
 const SEGURANCA = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY' };
 const resposta = (dados, status = 200, extra = {}) => new Response(JSON.stringify(dados), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...SEGURANCA, ...extra } });
@@ -61,7 +61,8 @@ async function demandas(req, env, sessao) {
     if (corpo.acao !== 'criar' && corpo.acao !== 'editar') return resposta({ erro: 'Ação inválida.' }, 400);
     const ativos = (await env.DB.prepare('SELECT id FROM usuarios WHERE ativo = 1').all()).results.map(u => u.id);
     const campos = validar(corpo.demanda, ativos);
-    const demanda = corpo.acao === 'criar' ? await criarDemanda(env, campos, sessao.u) : await editarDemanda(env, Number(corpo.id), campos, sessao.u);
+    const imagens = lerImagens(corpo.imagens);
+    const demanda = corpo.acao === 'criar' ? await criarDemanda(env, campos, sessao.u, imagens) : await editarDemanda(env, Number(corpo.id), campos, sessao.u, imagens);
     return resposta({ ok: true, demanda });
   } catch (erro) {
     if (ehErroDemanda(erro)) return resposta({ erro: erro.message }, erro.status);
