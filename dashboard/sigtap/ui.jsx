@@ -133,6 +133,6 @@ export const Ficha = ({ itens }) => <dl className="sg-ficha">{itens.filter(Boole
 export function Fonte({ classe = 'bi-credit' }) {
   const { versao } = useSigtap();
   return <p className={classe}>Fonte: Tabela Unificada do SIGTAP (DATASUS), competência {versao?.competencia ? versao.competencia.slice(4) + '/' + versao.competencia.slice(0, 4) : '—'}
-    {versao?.arquivo ? ` · arquivo ${versao.arquivo}` : ''}. Valores tabelados (não são o valor efetivamente recebido pelo estabelecimento).
+    {versao?.arquivo ? ` · ` : ''}Valores tabelados (não são o valor efetivamente recebido pelo estabelecimento).
     Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p>;
 }
