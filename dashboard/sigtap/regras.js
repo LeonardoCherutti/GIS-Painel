@@ -6,12 +6,13 @@
 // forma de cobrança do SIH e do SIA:
 //  AIH:  procedimento principal = SH + SP; OPME = SH (a OPME entra na AIH como procedimento especial, registro 04).
 //  APAC: procedimento principal = SA;      OPME = SA (a OPME entra na APAC como procedimento secundário, registro 07).
-// Incrementos de habilitação, diárias e procedimentos secundários NÃO entram na soma.
+// Procedimentos secundários (e os especiais não-OPME da AIH, como diárias) são opcionais no simulador e valem como o principal:
+// AIH = SH + SP; APAC = SA. Incrementos de habilitação NÃO entram na soma.
 export const INSTRUMENTOS = {
-  AIH: { id: 'AIH', nome: 'AIH', registroPrincipal: '03', registroOpme: '04', principal: ['vl_sh', 'vl_sp'], opme: 'vl_sh',
-    regra: 'Procedimento principal = SH + SP; OPME = SH' },
-  APAC: { id: 'APAC', nome: 'APAC', registroPrincipal: '06', registroOpme: '07', principal: ['vl_sa'], opme: 'vl_sa',
-    regra: 'Procedimento principal = SA; OPME = SA' }
+  AIH: { id: 'AIH', nome: 'AIH', registroPrincipal: '03', registroOpme: '04', registrosSecundario: ['03', '04', '05'], principal: ['vl_sh', 'vl_sp'], opme: 'vl_sh', secundario: ['vl_sh', 'vl_sp'],
+    regra: 'Procedimento principal = SH + SP; OPME = SH; secundários = SH + SP' },
+  APAC: { id: 'APAC', nome: 'APAC', registroPrincipal: '06', registroOpme: '07', registrosSecundario: ['07'], principal: ['vl_sa'], opme: 'vl_sa', secundario: ['vl_sa'],
+    regra: 'Procedimento principal = SA; OPME = SA; secundários = SA' }
 };
 const ROTULO_COMPONENTE = { vl_sh: 'SH', vl_sp: 'SP', vl_sa: 'SA' };
 
@@ -81,7 +82,15 @@ export function valorUnitarioOpme(opme, instrumento) {
   return { componente: ROTULO_COMPONENTE[regra.opme], centavos: inteiro(opme[regra.opme], regra.opme) };
 }
 
-// Limite de quantidade de uma OPME no pacote. Duas fontes na tabela:
+// Valor unitário de um procedimento secundário no instrumento: componentes e total em centavos (nulo se faltar algum).
+export function valorSecundario(procedimento, instrumento) {
+  const regra = INSTRUMENTOS[instrumento];
+  if (!regra) throw new Error('Instrumento desconhecido: ' + instrumento);
+  const componentes = regra.secundario.map(campo => ({ componente: ROTULO_COMPONENTE[campo], centavos: inteiro(procedimento[campo], campo) }));
+  return { componentes, centavos: componentes.some(c => c.centavos == null) ? null : componentes.reduce((t, c) => t + c.centavos, 0) };
+}
+
+// Limite de quantidade de uma OPME ou de um secundário no pacote. Duas fontes na tabela:
 //  - QT_PERMITIDA da compatibilidade procedimento × OPME (rl_procedimento_compativel), a "Qtd. máx." do simulador de referência;
 //  - QT_MAXIMA_EXECUCAO da própria OPME (tb_procedimento).
 // Vale o menor limite definido. Zero ou vazio = limite não definido naquela fonte (não se presume limite). Sem nenhum, não há teto.
@@ -111,7 +120,7 @@ export function excludentesAtivos(pares, excecoes, principal) {
 //  selecao: { [código da OPME]: quantidade }
 //  excludentes: [{ a, b }] já filtrados por excludentesAtivos; requisitos: [{ de, para }] (OPME `de` exige `para`, tipo 5 entre OPMEs)
 // Devolve a memória de cálculo. `valido` falso quando há erro: o total não é apresentado como resultado.
-export function calcularPacote({ competencia, procedimento, instrumento, opmesCompativeis = [], selecao = {}, excludentes = [], requisitos = [] }) {
+export function calcularPacote({ competencia, procedimento, instrumento, opmesCompativeis = [], secundariosCompativeis = [], selecao = {}, excludentes = [], requisitos = [] }) {
   const erros = [], avisos = [];
   if (!competencia) erros.push('A simulação precisa de uma competência definida.');
   const regra = INSTRUMENTOS[instrumento];
@@ -122,17 +131,20 @@ export function calcularPacote({ competencia, procedimento, instrumento, opmesCo
   const principal = { ...valorPrincipal(procedimento, instrumento), codigo: procedimento.co_procedimento, nome: procedimento.no_procedimento };
   if (principal.centavos == null) erros.push('O procedimento principal não tem valor na tabela para este instrumento.');
 
-  const porCodigo = new Map(opmesCompativeis.map(o => [o.co_procedimento, o]));
+  // OPME e secundário compartilham a seleção (códigos nunca coincidem: OPME é do grupo 07, secundário não é).
+  const porCodigo = new Map([...secundariosCompativeis.map(o => [o.co_procedimento, { ...o, tipo: 'secundario' }]),
+    ...opmesCompativeis.map(o => [o.co_procedimento, { ...o, tipo: 'opme' }])]);
   const itens = [];
   for (const [codigo, quantidade] of Object.entries(selecao)) {
-    const opme = porCodigo.get(codigo);
+    const opme = porCodigo.get(codigo), secundario = opme?.tipo === 'secundario';
     const limite = opme ? limiteOpme({ qtPermitida: opme.qt_permitida, qtMaximaOpme: opme.qt_maxima_execucao }) : { limite: null, origem: null };
-    const item = { codigo, nome: opme?.no_procedimento ?? codigo, quantidade, ...limite, componente: ROTULO_COMPONENTE[regra.opme], unitario: null, total: null, erros: [] };
+    const item = { codigo, nome: opme?.no_procedimento ?? codigo, quantidade, ...limite, tipo: opme?.tipo ?? 'opme',
+      componente: secundario ? regra.secundario.map(c => ROTULO_COMPONENTE[c]).join(' + ') : ROTULO_COMPONENTE[regra.opme], unitario: null, total: null, erros: [] };
     if (!opme) item.erros.push(`Não é compatível com o procedimento principal na ${regra.nome}.`);
     if (!Number.isSafeInteger(quantidade) || quantidade < 1) item.erros.push('A quantidade precisa ser um número inteiro maior que zero.');
     else if (limite.limite != null && quantidade > limite.limite) item.erros.push(`Quantidade acima do limite da tabela (${limite.limite}).`);
     if (opme) {
-      item.unitario = valorUnitarioOpme(opme, instrumento).centavos;
+      item.unitario = secundario ? valorSecundario(opme, instrumento).centavos : valorUnitarioOpme(opme, instrumento).centavos;
       if (item.unitario == null) item.erros.push('Sem valor na tabela para este instrumento.');
       else if (!item.erros.length) item.total = item.unitario * quantidade;
     }
@@ -144,13 +156,14 @@ export function calcularPacote({ competencia, procedimento, instrumento, opmesCo
     erros.push(`${formatarCodigo(a)} e ${formatarCodigo(b)} são excludentes na tabela (não podem ser registrados juntos).`);
   for (const { de, para } of requisitos) if (escolhidos.has(de) && !escolhidos.has(para))
     avisos.push(`${formatarCodigo(de)} exige ${formatarCodigo(para)} na tabela (compatibilidade obrigatória).`);
-  for (const o of opmesCompativeis) if (String(o.tp_compatibilidade) === '5' && !escolhidos.has(o.co_procedimento))
+  for (const o of [...opmesCompativeis, ...secundariosCompativeis]) if (String(o.tp_compatibilidade) === '5' && !escolhidos.has(o.co_procedimento))
     avisos.push(`A tabela marca ${formatarCodigo(o.co_procedimento)} (${o.no_procedimento}) como obrigatória para este procedimento.`);
 
   const valido = erros.length === 0;
-  const totalOpme = valido ? itens.reduce((s, i) => s + i.total, 0) : null;
-  return { valido, erros, avisos, competencia, instrumento, regra: regra.regra, principal, itens, totalOpme,
-    total: valido ? principal.centavos + totalOpme : null };
+  const soma = tipo => valido ? itens.filter(i => i.tipo === tipo).reduce((s, i) => s + i.total, 0) : null;
+  const totalOpme = soma('opme'), totalSecundarios = soma('secundario');
+  return { valido, erros, avisos, competencia, instrumento, regra: regra.regra, principal, itens, totalOpme, totalSecundarios,
+    total: valido ? principal.centavos + totalOpme + totalSecundarios : null };
 }
 
 // Quantidade digitada → inteiro dentro de [1, limite]. Usado pela interface para não aceitar valor acima do limite.

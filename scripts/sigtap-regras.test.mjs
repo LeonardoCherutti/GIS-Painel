@@ -168,3 +168,42 @@ test('busca reconhece código SIGTAP, CID e TUSS', () => {
   assert.equal(interpretarBusca('30912040').tuss, '30912040');
   assert.equal(interpretarBusca('angioplastia').codigoSigtap, null);
 });
+
+// ---- Procedimentos secundários: AIH = SH + SP, APAC = SA; entram no total ao lado das OPMEs.
+const SEC = (co, no, vl_sh, vl_sp, vl_sa, qt_permitida, qt_maxima_execucao, tp = '1') => ({ co_procedimento: co, no_procedimento: no, vl_sh, vl_sp, vl_sa, qt_permitida, qt_maxima_execucao, tp_compatibilidade: tp });
+const DIARIA = SEC('0802010083', 'DIARIA DE UTI', 10000, 5000, 0, 10, 9999);
+
+test('secundário na AIH vale SH + SP e entra no total', () => {
+  const r = calcularPacote({ ...base, instrumento: 'AIH', opmesCompativeis: OPME_AIH, secundariosCompativeis: [DIARIA], selecao: { '0702040150': 1, '0802010083': 3 } });
+  assert.equal(r.valido, true, r.erros.join('; '));
+  assert.equal(r.totalSecundarios, 3 * 15000);
+  assert.equal(r.totalOpme, 11989);
+  assert.equal(r.total, 157572 + 11989 + 45000);
+  assert.equal(r.itens.find(i => i.tipo === 'secundario').componente, 'SH + SP');
+});
+
+test('secundário na APAC vale só SA', () => {
+  const sec = SEC('0301010072', 'CONSULTA', 0, 0, 1000, 2, 9999);
+  const r = calcularPacote({ ...base, instrumento: 'APAC', secundariosCompativeis: [sec], selecao: { '0301010072': 2 } });
+  assert.equal(r.total, 108148 + 2000);
+});
+
+test('secundário acima do limite da compatibilidade invalida o pacote', () => {
+  const r = calcularPacote({ ...base, instrumento: 'AIH', secundariosCompativeis: [DIARIA], selecao: { '0802010083': 11 } });
+  assert.equal(r.valido, false);
+  assert.match(r.erros.join(' '), /acima do limite da tabela \(10\)/);
+  assert.equal(r.total, null);
+});
+
+test('secundários excludentes entre si invalidam o pacote', () => {
+  const b = SEC('0802010091', 'OUTRA DIARIA', 20000, 0, 0, 1, 9999);
+  const r = calcularPacote({ ...base, instrumento: 'AIH', secundariosCompativeis: [DIARIA, b], selecao: { '0802010083': 1, '0802010091': 1 }, excludentes: [{ a: '0802010083', b: '0802010091' }] });
+  assert.equal(r.valido, false);
+  assert.match(r.erros.join(' '), /excludentes/);
+});
+
+test('sem secundários o total não muda', () => {
+  const r = calcularPacote({ ...base, instrumento: 'AIH', opmesCompativeis: OPME_AIH, selecao: {} });
+  assert.equal(r.totalSecundarios, 0);
+  assert.equal(r.total, 157572);
+});

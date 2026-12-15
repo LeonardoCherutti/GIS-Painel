@@ -76,6 +76,17 @@ for (const instrumento of ['AIH', 'APAC']) {
   conferir(`pacote ${instrumento} com ${opmes.length - 1} OPMEs`, () => assert.equal(r.valido, true, r.erros.join('; ')));
   console.log(`     ${instrumento}: principal ${r.principal.centavos} + OPME ${r.totalOpme} = ${r.total}`);
 }
+const sec = s.secundarios.filter(o => o.instrumento === 'AIH');
+conferir('0406030014 tem secundários na AIH, sem OPME entre eles', () => assert.ok(sec.every(o => !o.co_procedimento.startsWith('07'))));
+const sx = await rodar('simulador 0415020069', Q.simulador('0415020069'));
+conferir('0415020069 (procedimento com muitos secundários) lista secundários e calcula SH+SP', () => {
+  const lista = sx.secundarios.filter(o => o.instrumento === 'AIH');
+  assert.ok(lista.length > 100, String(lista.length));
+  const um = lista.find(o => o.vl_sh != null && o.vl_sp != null);
+  const bx = { ...sx.base[0], registros: sx.base[0].registros.split(',') };
+  const r = calcularPacote({ competencia: v.versao[0].competencia, procedimento: bx, instrumento: 'AIH', secundariosCompativeis: [um], selecao: { [um.co_procedimento]: 1 } });
+  assert.equal(r.totalSecundarios, um.vl_sh + um.vl_sp);
+});
 conferir('excludente CVC × introdutor na AIH', () => assert.ok(s.excludentes.some(x => x.a === '0702040150' && x.b === '0702050342' && x.registro === '04')));
 const s2 = await rodar('simulador 0303010037', Q.simulador('0303010037'));
 conferir('exceção libera o par para 0303010037', () => assert.equal(excludentesAtivos(s2.excludentes.filter(x => x.registro === '04'), s2.excecoes, '0303010037').length, 0));

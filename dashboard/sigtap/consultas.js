@@ -179,6 +179,20 @@ export function simulador(codigo) {
       SELECT co_procedimento_principal AS a, co_procedimento_compativel AS b, co_registro_principal AS registro FROM rl_procedimento_compativel
       WHERE tp_compatibilidade = '2' AND co_registro_principal = co_registro_compativel AND co_registro_principal IN ('04','07')
         AND co_procedimento_principal IN (${opmesDoPrincipal}) AND co_procedimento_compativel IN (${opmesDoPrincipal})`, [codigo, codigo]),
+    // Procedimentos secundários (AIH: registros 03 e 05) e especiais não-OPME (AIH: 04, como diárias); APAC: registro 07 fora do grupo 07.
+    secundarios: consulta(`
+      SELECT CASE r.co_registro_principal WHEN '03' THEN 'AIH' WHEN '06' THEN 'APAC' END AS instrumento, min(r.co_registro_compativel) AS registro,
+        o.co_procedimento, o.no_procedimento, o.vl_sh, o.vl_sp, o.vl_sa, o.qt_maxima_execucao, max(r.qt_permitida) AS qt_permitida, min(r.tp_compatibilidade) AS tp_compatibilidade
+      FROM rl_procedimento_compativel r JOIN tb_procedimento o ON o.co_procedimento = r.co_procedimento_compativel
+      WHERE r.co_procedimento_principal = ? AND substr(r.co_procedimento_compativel,1,2) <> '07' AND r.tp_compatibilidade IN ('1','3','4','5')
+        AND ((r.co_registro_principal = '03' AND r.co_registro_compativel IN ('03','04','05')) OR (r.co_registro_principal = '06' AND r.co_registro_compativel = '07'))
+      GROUP BY ALL ORDER BY o.no_procedimento`, c),
+    excludentesSec: consulta(`
+      WITH sec AS (SELECT DISTINCT co_procedimento_compativel AS c FROM rl_procedimento_compativel WHERE co_procedimento_principal = ? AND substr(co_procedimento_compativel,1,2) <> '07'
+        AND tp_compatibilidade IN ('1','3','4','5') AND ((co_registro_principal = '03' AND co_registro_compativel IN ('03','04','05')) OR (co_registro_principal = '06' AND co_registro_compativel = '07')))
+      SELECT DISTINCT co_procedimento_principal AS a, co_procedimento_compativel AS b, co_registro_principal AS registro FROM rl_procedimento_compativel
+      WHERE tp_compatibilidade = '2' AND co_registro_principal IN ('03','04','05','07') AND co_registro_compativel IN ('03','04','05','07')
+        AND co_procedimento_principal IN (SELECT c FROM sec) AND co_procedimento_compativel IN (SELECT c FROM sec)`, c),
     excecoes: consulta(`SELECT * FROM rl_excecao_compatibilidade WHERE co_procedimento_restricao = ?`, c),
     requisitos: consulta(`
       SELECT co_procedimento_principal AS de, co_procedimento_compativel AS para, co_registro_principal AS registro FROM rl_procedimento_compativel
