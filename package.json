@@ -14,7 +14,8 @@
     "fumaca:mac": "node scripts/fumaca-estudo.mjs mac && node scripts/fumaca-render.mjs mac",
     "fumaca:sigtap": "node scripts/fumaca-sigtap.mjs",
     "test:sigtap": "node --test scripts/sigtap-regras.test.mjs",
-    "test:demandas": "node --test scripts/demandas-catalogo.test.mjs scripts/demandas-worker.test.mjs"
+    "test:demandas": "node --test scripts/demandas-catalogo.test.mjs scripts/demandas-worker.test.mjs",
+    "test:metas": "node --test scripts/metas-worker.test.mjs"
   },
   "dependencies": {
     "@duckdb/duckdb-wasm": "1.29.0",

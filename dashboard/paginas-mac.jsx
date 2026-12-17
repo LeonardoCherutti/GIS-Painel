@@ -84,11 +84,6 @@ export function Regional({ dados: e, mudar }) {
         subtitulo="Estabelecimentos de outros municípios que mais internam residentes." classe="bi-pair bi-regional-ranking" itens={e.hospitaisReferencia}/>
       <Grafico inicial="qtd" alternavel={false} tipo="saldo" titulos={['Saldo de deslocamento hospitalar']}
         subtitulo="Internações de não residentes − internações de residentes fora. Positivo: o município é referência." classe="bi-full bi-regional-saldo" itens={e.saldo} selecionar={x => mudar('meses', x.id)}/>
-      <section className="bi-box bi-full"><h2>Regulação e acesso (informado pela secretaria)</h2>
-        <p>Fila, tempo de espera e absenteísmo não estão no DATASUS: vêm do sistema de regulação, informados em valores.csv.</p>
-        <Tabela vazio="Sem indicadores de regulação e acesso informados." linhas={e.regulacao} colunas={[['indicador', 'Indicador'], ['ultimo_mes', 'Último mês'], ['valor_texto', 'Resultado'],
-          ['variacao_mensal_texto', 'Var. mensal'], ['media_12m_texto', 'Média 12 meses'], ['tendencia', 'Tendência'], ['meta_texto', 'Meta definida'], ['situacao_meta', 'Situação da meta']]}/>
-      </section>
     </div>
   </>;
 }

@@ -10,7 +10,7 @@ Use Node.js 22 ou superior. Na raiz, execute `npm ci` e `npm run build`. Sirva a
 
 ## Atualizar os dados
 
-Os dados são os 50 Parquets canônicos do Monitoramento, hospedados no R2 (`python scripts/enviar_r2.py <ibge6>` envia a pasta do município e gera o `manifest.json`). O navegador baixa os arquivos, confere tamanho e sha256 e consulta com DuckDB-Wasm. `npm run fumaca` executa as consultas de todas as páginas no DuckDB nativo e `npm run paridade` compara com o gabarito do Power BI.
+Os dados são os 48 Parquets canônicos do Monitoramento, hospedados no R2 (`python scripts/enviar_r2.py <ibge6>` envia a pasta do município e gera o `manifest.json`). O navegador baixa os arquivos, confere tamanho e sha256 e consulta com DuckDB-Wasm. `npm run fumaca` executa as consultas de todas as páginas no DuckDB nativo e `npm run paridade` compara com o gabarito do Power BI.
 
 ## Tabela SIGTAP (Ferramentas)
 
@@ -20,6 +20,14 @@ APAC: principal = SA e OPME = SA; sem incrementos, diárias nem secundários no 
 no R2, gerados pelo app Pipelines (*Atualizar SIGTAP*) só com a competência vigente. As regras de cálculo ficam em
 `dashboard/sigtap/regras.js` (`npm run test:sigtap`); `npm run fumaca:sigtap -- <pasta dos Parquets>` executa todas as consultas no
 DuckDB nativo e confere valores da tabela oficial. Envio manual: `python scripts/enviar_r2.py --estudo sigtap nacional`.
+
+## Metas e problemas do município (Monitoramento)
+
+Tela `#/mon/<município>/metas`: cadastro, edição, exclusão e estado de **problemas** e **metas**, direto no painel (descrição, setor, prioridade e prazo opcional; a meta pode ter um problema relacionado e um indicador do monitoramento). Qualquer pessoa logada vê e altera. O Pipeline não gera nem lê mais nada disso.
+
+- Tudo fica em **um único arquivo por município**: `monitoramento/<ibge6>/metas.json` no R2, na raiz da pasta do município, fora das pastas de versão dos Parquets (a publicação de dados novos não o apaga). Gravado pelo Worker (`/api/metas`, `worker/metas.js`), com gravação condicional ao ETag. Cadastro, edição, exclusão e a atualização do estado das metas reescrevem esse mesmo arquivo; nunca é criado outro. O cadastro só é aceito para município que já tem monitoramento publicado.
+- **Inferência do estado**: meta vinculada a um indicador tem o valor atual e o estado calculados pelo painel a partir do último valor do indicador (atingida quando alcança o alvo; não atingida quando o prazo vence sem alcançar; senão, em andamento). Ao abrir a tela, o painel envia os últimos valores e o Worker atualiza o `metas.json` só se algo mudou. Meta sem indicador tem estado manual e só passa sozinha a "não atingida" quando o prazo vence.
+- Testes do Worker: `npm run test:metas`.
 
 ## Demandas (Ferramentas)
 

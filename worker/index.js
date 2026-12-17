@@ -2,6 +2,8 @@
 import { assinar, sessaoDe, cookieSessao, cookieLimpo, criarHash, verificarSenha } from './auth.js';
 import { validar, listar as listarDemandas, criar as criarDemanda, editar as editarDemanda, excluir as excluirDemanda, lerImagens, mudarStatus, notificacoes as notificacoesDe, marcarVistas, ehErroDemanda } from './demandas.js';
 
+import * as metas from './metas.js';
+
 const SEGURANCA = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY' };
 const resposta = (dados, status = 200, extra = {}) => new Response(JSON.stringify(dados), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...SEGURANCA, ...extra } });
 
@@ -66,6 +68,29 @@ async function demandas(req, env, sessao) {
     return resposta({ ok: true, demanda });
   } catch (erro) {
     if (ehErroDemanda(erro)) return resposta({ erro: erro.message }, erro.status);
+    throw erro;
+  }
+}
+
+// Metas e problemas do município (monitoramento/<ibge6>/metas.json no R2, ver metas.js). Qualquer pessoa logada vê e altera.
+async function metasMunicipio(req, env, url, sessao) {
+  if (!await contaValida(env, sessao)) return resposta({ erro: 'Sessão inválida.' }, 401, { 'Set-Cookie': cookieLimpo() });
+  try {
+    if (req.method === 'GET') return resposta({ metas: await metas.ler(env, url.searchParams.get('ibge') || '') });
+    let c;
+    try { c = await req.json(); } catch { return resposta({ erro: 'Requisição inválida.' }, 400); }
+    const ibge = String(c.ibge || '');
+    const feitos = {
+      criar: () => metas.criar(env, ibge, c.tipo, c.entrada, sessao.u),
+      editar: () => metas.editar(env, ibge, c.tipo, String(c.id), c.entrada, sessao.u),
+      excluir: () => metas.excluir(env, ibge, c.tipo, String(c.id)),
+      estado: () => metas.mudarEstado(env, ibge, c.tipo, String(c.id), c.status, sessao.u),
+      sincronizar: () => metas.sincronizar(env, ibge, c.valores)
+    };
+    if (!Object.hasOwn(feitos, c.acao)) return resposta({ erro: 'Ação inválida.' }, 400);
+    return resposta({ ok: true, metas: await feitos[c.acao]() });
+  } catch (erro) {
+    if (metas.ehErroMetas(erro)) return resposta({ erro: erro.message }, erro.status);
     throw erro;
   }
 }
@@ -141,6 +166,7 @@ export default {
         if (url.pathname === '/api/notificacoes' && (req.method === 'GET' || req.method === 'POST')) return await notificacoes(req, env, sessao);
         if (url.pathname === '/api/usuarios' && req.method === 'GET') return await contaValida(env, sessao) ? await usuarios(env) : resposta({ erro: 'Sessão inválida.' }, 401, { 'Set-Cookie': cookieLimpo() });
         if (url.pathname === '/api/demandas' && (req.method === 'GET' || req.method === 'POST')) return await demandas(req, env, sessao);
+        if (url.pathname === '/api/metas' && (req.method === 'GET' || req.method === 'POST')) return await metasMunicipio(req, env, url, sessao);
         return resposta({ erro: 'Não encontrado.' }, 404);
       }
       if (PUBLICOS.has(url.pathname)) return env.ASSETS.fetch(req);

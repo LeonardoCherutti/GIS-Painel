@@ -49,7 +49,7 @@ export const PAINEIS = [
   ] },
   { id: 'mon', nome: 'Monitoramento', telas: [
     t('painel', 'Painel', ['Alertas da competência', 'Quadro de indicadores']),
-    t('metas', 'Metas e problemas', ['Problemas priorizados', 'Metas', 'Evolução do indicador e meta']),
+    t('metas', 'Metas e problemas', ['Problemas a resolver', 'Metas a atingir', 'Evolução do indicador e meta']),
     t('financeiro', 'Financiamento MAC', ['Produção MAC aprovada e teto MAC mensal', 'Utilização do teto MAC no mês (%)', 'Utilização do teto MAC em 12 meses (%)', 'Valor aprovado por componente',
       'Evolução do teto MAC', 'Composição do teto vigente', 'Repasse do FNS à MAC por mês (sem FAEC)']),
     t('ambulatorial', 'Produção ambulatorial', ['Procedimentos ambulatoriais MAC aprovados', 'Procedimentos aprovados', 'Procedimentos por ocupação', 'Procedimentos aprovados por estabelecimento (12 meses)',

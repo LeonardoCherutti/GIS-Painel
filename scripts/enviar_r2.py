@@ -1,7 +1,7 @@
 """Envia os Parquets de um estudo (monitoramento, aps ou mac) para o R2, sem transformar nada.
 
 Uso:
-  python scripts/enviar_r2.py 421150 [--dry-run]                       # monitoramento (padrao), exige os 50 parquets
+  python scripts/enviar_r2.py 421150 [--dry-run]                       # monitoramento (padrao), exige os 48 parquets
   python scripts/enviar_r2.py --estudo aps 292370 [--dry-run]          # parquets que o modelo le (sem os 5 nao lidos; pula pastas de versao antiga)
   python scripts/enviar_r2.py --estudo mac --todos [--dry-run]         # so powerbi_typed/*.parquet citados em sources.json
   python scripts/enviar_r2.py --estudo sigtap nacional [--dry-run]     # Tabela SIGTAP (nacional): tratados/sigtap/nacional/*.parquet
@@ -21,11 +21,11 @@ from pathlib import Path
 RAIZ = "G:/Meu Drive/TABWIN/Dados-SUS/tratados"
 TABELAS = """dim_carater dim_cbo dim_competencia dim_complexidade_sia dim_complexidade_sih dim_especialidade_leito
 dim_estabelecimento dim_financiamento dim_indicador dim_instrumento dim_municipio dim_municipio_destino dim_municipio_origem
-dim_problema dim_procedimento dim_quadrimestre fato_aih_reprocessamento fato_alerta fato_aps_classificacao
+dim_procedimento dim_quadrimestre fato_aih_reprocessamento fato_alerta fato_aps_classificacao
 fato_aps_cobertura_oficial fato_aps_equipe_pagamento fato_aps_plano fato_aps_producao fato_aps_sigtap fato_aps_suspensao
 fato_cnes_equipamento fato_cnes_equipe fato_cnes_estabelecimento fato_cnes_habilitacao fato_cnes_leito fato_cnes_movimento
 fato_cnes_mudanca fato_cnes_profissional fato_cnes_resumo fato_cnes_servico fato_fluxo fato_fns_repasse
-fato_indicador_mensal fato_indicador_resumo fato_mac_teto_evolucao fato_mac_teto_portaria fato_mac_teto_resumo fato_meta
+fato_indicador_mensal fato_indicador_resumo fato_mac_teto_evolucao fato_mac_teto_portaria fato_mac_teto_resumo
 fato_populacao fato_sia fato_sih fato_sih_detalhe fato_sih_rejeitada fato_sih_servico fato_sisab_validacao""".split()
 
 
@@ -62,13 +62,13 @@ def municipios(estudo: str, raiz: Path) -> dict:
 
 def listar(estudo: str, ibge6: str, pasta: Path):
     if estudo == "monitoramento":
-        assert len(TABELAS) == 50 and len(set(TABELAS)) == 50
+        assert len(TABELAS) == 48 and len(set(TABELAS)) == 48
         faltam = [t for t in TABELAS if not (pasta / f"{t}.parquet").is_file()]
         if faltam:
             sys.exit(f"{ibge6}: faltam {len(faltam)} parquets: {', '.join(faltam)}")
         extras = sorted(p.stem for p in pasta.glob("*.parquet") if p.stem not in TABELAS)
         if extras:
-            print(f"Aviso: ignorando parquets fora da lista dos 50: {', '.join(extras)}")
+            print(f"Aviso: ignorando parquets fora da lista das 48: {', '.join(extras)}")
         caminhos = [pasta / f"{t}.parquet" for t in TABELAS]
     elif estudo == "mac":
         # O modelo le so powerbi_typed/NNN.parquet; o numero muda por municipio, o mapa nome->arquivo esta em sources.json.

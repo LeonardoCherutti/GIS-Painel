@@ -9,6 +9,7 @@ import { TelaCNES } from './cnes.jsx';
 import { TelaReprocessamentos } from './reprocessamentos.jsx';
 import { TelaDetalhe, DETALHES_MON } from './detalhe.jsx';
 import { TelaMetas } from './metas.jsx';
+import { useMetas } from './metas/api.js';
 import { Ambulatorial, Hospitalar, Regional, Financeiro } from './paginas-mac.jsx';
 import { APS, ProcedimentosAPS } from './paginas-aps.jsx';
 import { mes, alternar } from './ui.jsx';
@@ -62,18 +63,19 @@ const classeTendencia = tendencia => tendencia==='Em alta' ? 'bi-variacao-alta' 
 const classeAvaliacao = valor => valor==='Melhorando' ? 'bi-variacao-alta' : valor==='Piorando' ? 'bi-variacao-queda' : valor==='Estável' ? 'bi-variacao-estavel' : 'bi-sem-dado';
 
 
-function PainelExecutivo({dados, estudo}) {
+function PainelExecutivo({dados, estudo, ibge}) {
+  const {doc:metasDoc}=useMetas(ibge);
+  const metas=metasDoc?.metas||[];
   const resumo=dados.cartoes?.[0]||{};
   const alertas=dados.alertas||[], indicadores=dados.indicadores||[];
   const emBranco=v=>v==null?'(Em branco)':v;
   const linhasAlertas=useMemo(()=>alertas.map(a=>({...a,mes_texto:a.mes||mes(a.competencia)})),[alertas]);
   const linhasIndicadores=useMemo(()=>indicadores.map(x=>({...x,ultimo_mes:x.ultimo_mes||mes(x.competencia),valor_texto:x.valor_texto||'—',variacao_mensal_texto:x.variacao_mensal_texto||'—',
-    variacao_anual_texto:x.variacao_anual_texto||'—',media_12m_texto:x.media_12m_texto||'—',tendencia:x.tendencia||'—',avaliacao:x.avaliacao||'—',meta_texto:x.meta_texto||'Sem meta',
-    situacao_meta_texto:x.meta_texto?(x.situacao_meta||''):''})),[indicadores]);
+    variacao_anual_texto:x.variacao_anual_texto||'—',media_12m_texto:x.media_12m_texto||'—',tendencia:x.tendencia||'—',avaliacao:x.avaliacao||'—'})),[indicadores]);
   const cards=[
     ['Alertas críticos',fmt(resumo.criticos),'Contagem em fato_alerta'],
     ['Alertas de atenção',fmt(resumo.atencao),'Contagem em fato_alerta'],
-    ['Metas atingidas (de)',resumo.metas?`${fmt(resumo.metas_atingidas)} de ${fmt(resumo.metas)}`:'Sem metas','Fato de metas'],
+    ['Metas atingidas (de)',!metasDoc?'…':metas.length?`${fmt(metas.filter(m=>m.status==='atingida').length)} de ${fmt(metas.length)}`:'Sem metas','Metas cadastradas no painel'],
     ['Índice de utilização do teto MAC (12 meses)',emBranco(resumo.teto),'Resumo do indicador'],
     ['Produção MAC aprovada (ambulatorial + hospitalar)',emBranco(resumo.producao),'Resumo do indicador'],
     ['Cobertura da Atenção Primária (publicada)',emBranco(resumo.cobertura),'Resumo do indicador']
@@ -88,15 +90,15 @@ function PainelExecutivo({dados, estudo}) {
           : <div className="bi-panel-empty">Não há alertas registrados na tabela fato_alerta.</div>}
       </section>
       <section className="bi-box bi-full bi-panel-indicators"><h2>Quadro de indicadores</h2>
-        <p>Resultados, comparações, tendência, avaliação e metas conforme os campos prontos do resumo publicado.</p>
+        <p>Resultados, comparações, tendência e avaliação conforme os campos prontos do resumo publicado.</p>
         {indicadores.length ? <TabelaAvancada nome="Quadro de indicadores" linhas={linhasIndicadores}
           classeCelula={(campo,x)=>campo==='valor_texto'?(x.valor_texto?'':'bi-sem-dado'):campo==='variacao_mensal_texto'?classeVariacao(x.variacao_mensal,x.unidade):campo==='variacao_anual_texto'?classeVariacao(x.variacao_anual,x.unidade)
-            :campo==='media_12m_texto'?(x.media_12m_texto?'':'bi-sem-dado'):campo==='tendencia'?classeTendencia(x.tendencia):campo==='avaliacao'?classeAvaliacao(x.avaliacao):campo==='meta_texto'?(x.meta_texto?'':'bi-sem-dado'):''}
+            :campo==='media_12m_texto'?(x.media_12m_texto?'':'bi-sem-dado'):campo==='tendencia'?classeTendencia(x.tendencia):campo==='avaliacao'?classeAvaliacao(x.avaliacao):''}
           dicaCelula={(campo,x)=>campo==='valor_texto'?unidadeValor(x.unidade):campo==='variacao_mensal_texto'?unidadeVariacao(x.unidade):campo==='variacao_anual_texto'?'Variação anual informada pelo ETL. '+unidadeVariacao(x.unidade)
             :campo==='media_12m_texto'?'Média de 12 meses informada pelo ETL. '+unidadeValor(x.unidade):undefined}
           colunas={[['pilar','Pilar',null,'texto'],['indicador','Indicador',null,'texto'],['ultimo_mes','Último mês',null,{tipo:'competencia',chave:'competencia'}],['valor_texto','Resultado',null,'texto'],
             ['variacao_mensal_texto','Var. mensal',null,{tipo:'texto',chave:'variacao_mensal'}],['variacao_anual_texto','Var. em 12 meses',null,{tipo:'texto',chave:'variacao_anual'}],['media_12m_texto','Média 12 meses',null,'texto'],
-            ['tendencia','Tendência',null,'texto'],['avaliacao','Avaliação',null,'texto'],['meta_texto','Meta definida',null,'texto'],['situacao_meta_texto','Situação da meta',null,'texto']]}/>
+            ['tendencia','Tendência',null,'texto'],['avaliacao','Avaliação',null,'texto']]}/>
           : <div className="bi-panel-empty">Não há indicadores no resumo publicado.</div>}
       </section>
     </div>
@@ -166,9 +168,9 @@ function Painel({estudo,pagina}){
   if(pagina==='inicio')return <article className="bi"><InicioMonitoramento estudo={estudo} dados={e}/></article>;
   if(!fonte)return <article className="bi"><p role="status">{progresso}</p></article>;
   const [eyebrow,titulo]=titulos[pagina];
-  const props={dados:e,filtros,setFiltros,mudar,subir,opcoes};
+  const props={dados:e,filtros,setFiltros,mudar,subir,opcoes,ibge};
   const telas={
-    painel:()=><PainelExecutivo dados={e} estudo={estudo}/>, metas:()=><TelaMetas {...props}/>, cnes:()=><TelaCNES {...props}/>,
+    painel:()=><PainelExecutivo dados={e} estudo={estudo} ibge={ibge}/>, metas:()=><TelaMetas {...props}/>, cnes:()=><TelaCNES {...props}/>,
     reprocessamentos:()=><TelaReprocessamentos {...props}/>, ambulatorial:()=><Ambulatorial {...props}/>, hospitalar:()=><Hospitalar {...props}/>,
     regional:()=><Regional {...props}/>, financeiro:()=><Financeiro {...props}/>, aps:()=><APS {...props}/>, aps_procedimentos:()=><ProcedimentosAPS {...props}/>,
     detalhe_sih:()=><TelaDetalhe fonte={fonte} estudo={estudo} pagina={pagina}/>, detalhe_sia:()=><TelaDetalhe fonte={fonte} estudo={estudo} pagina={pagina}/>,

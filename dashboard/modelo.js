@@ -4,17 +4,17 @@ import { emLista } from './sql.js';
 // Convenções do modelo reproduzidas aqui:
 //  - dim_competencia (Mês) filtra fato_indicador_mensal, fato_sia, fato_sih, fato_fluxo, fato_aps_*, fato_cnes_* (menos fato_cnes_mudanca).
 //  - dim_estabelecimento filtra fato_sia, fato_sih, fato_fluxo, fato_aih_reprocessamento, fato_sih_*, fato_cnes_* (menos movimento e resumo).
-//  - Sem relação: fato_alerta, fato_meta (só com dim_indicador), fato_indicador_resumo (só com dim_indicador), fato_cnes_mudanca, fato_mac_teto_*.
+//  - Sem relação: fato_alerta, fato_indicador_resumo (só com dim_indicador), fato_cnes_mudanca, fato_mac_teto_*.
 //  - Cartões de indicador = MAX(valor_texto) por código, texto já formatado pelo ETL; nenhum segmentador alcança fato_indicador_resumo.
 //  - CALCULATE(..., coluna = valor) substitui o filtro do segmentador naquela mesma coluna.
 
 export const TABELAS = `dim_carater dim_cbo dim_competencia dim_complexidade_sia dim_complexidade_sih dim_especialidade_leito
 dim_estabelecimento dim_financiamento dim_indicador dim_instrumento dim_municipio dim_municipio_destino dim_municipio_origem
-dim_problema dim_procedimento dim_quadrimestre fato_aih_reprocessamento fato_alerta fato_aps_classificacao
+dim_procedimento dim_quadrimestre fato_aih_reprocessamento fato_alerta fato_aps_classificacao
 fato_aps_cobertura_oficial fato_aps_equipe_pagamento fato_aps_plano fato_aps_producao fato_aps_sigtap fato_aps_suspensao
 fato_cnes_equipamento fato_cnes_equipe fato_cnes_estabelecimento fato_cnes_habilitacao fato_cnes_leito fato_cnes_movimento
 fato_cnes_mudanca fato_cnes_profissional fato_cnes_resumo fato_cnes_servico fato_fluxo fato_fns_repasse
-fato_indicador_mensal fato_indicador_resumo fato_mac_teto_evolucao fato_mac_teto_portaria fato_mac_teto_resumo fato_meta
+fato_indicador_mensal fato_indicador_resumo fato_mac_teto_evolucao fato_mac_teto_portaria fato_mac_teto_resumo
 fato_populacao fato_sia fato_sih fato_sih_detalhe fato_sih_rejeitada fato_sih_servico fato_sisab_validacao`.split(/\s+/);
 
 export const inicial = {
@@ -81,8 +81,6 @@ export function consultasPainel(f = inicial) {
     cartoes: consulta(`SELECT
       (SELECT COUNT(*) FROM fato_alerta WHERE severidade = 'Crítico'${filtroAlerta}) AS criticos,
       (SELECT COUNT(*) FROM fato_alerta WHERE severidade = 'Atenção'${filtroAlerta}) AS atencao,
-      (SELECT COUNT(*) FROM fato_meta) AS metas,
-      (SELECT COUNT(*) FROM fato_meta WHERE situacao = 'Atingida') AS metas_atingidas,
       ${codigos.map((c, i) => cartaoIndicador(c) + ' AS ' + Object.keys(CARTOES_PAINEL)[i]).join(', ')}`,
     [...pilarAlerta.valores, ...pilarAlerta.valores, ...codigos.flatMap(() => pilarIndicador.valores)]),
     // Tabela sem medida: agrupa por combinação distinta; ordenada por Severidade (ordem_severidade). O desempate não é definido pelo modelo.
@@ -92,28 +90,24 @@ export function consultasPainel(f = inicial) {
       ORDER BY ordem_severidade, pilar, titulo, competencia`, [...pilarAlerta.valores, ...severidade.valores]),
     indicadores: consulta(`SELECT DISTINCT codigo, pilar, nome AS indicador, unidade, competencia, mes AS ultimo_mes,
         valor_texto, variacao_mensal, variacao_mensal_texto, variacao_anual, variacao_anual_texto,
-        media_12m_texto, tendencia, avaliacao, meta_texto, situacao_meta, ordem
+        media_12m_texto, tendencia, avaliacao, ordem
       FROM fato_indicador_resumo${pilarIndicador.sql} ORDER BY ordem, nome`, pilarIndicador.valores)
   };
 }
 
 // ---------------------------------------------------------------- Metas e problemas
+// Problemas e metas são cadastrados no painel (metas.json no R2, ver worker/metas.js); aqui vêm só os indicadores: catálogo, série e último valor.
 export function consultasMetas(f) {
   const w = onde([], ['m.competencia', f.meses]);
   return {
-    cartoes: consulta(`SELECT (SELECT COUNT(*) FROM dim_problema) AS problemas, (SELECT COUNT(*) FROM fato_meta) AS metas,
-      (SELECT COUNT(*) FROM fato_meta WHERE situacao = 'Atingida') AS atingidas,
-      (SELECT COUNT(*) FROM fato_alerta WHERE severidade = 'Crítico') AS criticos`),
-    problemas: consulta(`SELECT id AS codigo, titulo AS problema, descricao, responsavel, situacao, indicadores
-      FROM dim_problema ORDER BY id`),
-    // fato_meta só se relaciona com dim_indicador: o segmentador Mês não a filtra.
-    metas: consulta(`SELECT problema_titulo AS problema, indicador, meta_texto AS meta_definida,
-      valor_texto AS valor_atual, mes, prazo_texto AS prazo, situacao, ordem_situacao
-      FROM fato_meta ORDER BY ordem_situacao`),
-    indicadoresDisponiveis: consulta(`SELECT codigo, nome FROM dim_indicador ORDER BY ordem, nome`),
-    // Valor = SUM(valor) do mês; Meta = MAX(fato_meta.meta) do indicador (sem filtro de mês), só nos meses com valor.
+    cartoes: consulta(`SELECT (SELECT COUNT(*) FROM fato_alerta WHERE severidade = 'Crítico') AS criticos`),
+    indicadoresDisponiveis: consulta(`SELECT codigo, nome, unidade, sentido, pilar FROM dim_indicador ORDER BY ordem, nome`),
+    // Valor mais recente de cada indicador, sem filtro de mês: é o que o painel compara com a meta para inferir o estado dela.
+    ultimos: consulta(`SELECT codigo, competencia, valor FROM (
+        SELECT codigo, competencia, valor, ROW_NUMBER() OVER (PARTITION BY codigo ORDER BY competencia DESC) AS r
+        FROM fato_indicador_mensal WHERE valor IS NOT NULL) WHERE r = 1`),
+    // Valor = SUM(valor) do mês.
     serieIndicador: consulta(`SELECT m.competencia, c.rotulo AS mes, m.codigo, SUM(m.valor) AS valor,
-      (SELECT MAX(x.meta) FROM fato_meta x WHERE x.codigo = m.codigo) AS meta,
       (SELECT MAX(r.unidade) FROM fato_indicador_resumo r WHERE r.codigo = m.codigo) AS unidade
       FROM fato_indicador_mensal m JOIN dim_competencia c ON c.competencia = m.competencia${w.sql}
       GROUP BY m.competencia, c.rotulo, c.ordem, m.codigo HAVING SUM(m.valor) IS NOT NULL ORDER BY c.ordem`, w.valores)
@@ -214,11 +208,7 @@ export function consultasRegional(f) {
     saidasHosp: fluxo('Hospitalar', SENTIDO.evasao, 'ultimos_12_sih', 'registros', 'd.rotulo', 'LEFT JOIN dim_municipio_destino d ON d.ibge6 = f.municipio_atendimento'),
     entradasHosp: fluxo('Hospitalar', SENTIDO.invasao, 'ultimos_12_sih', 'registros', 'o.rotulo', 'LEFT JOIN dim_municipio_origem o ON o.ibge6 = f.municipio_residencia'),
     saidasAmb: fluxo('Ambulatorial', SENTIDO.evasao, 'ultimos_12_sia', 'quantidade', 'd.rotulo', 'LEFT JOIN dim_municipio_destino d ON d.ibge6 = f.municipio_atendimento'),
-    hospitaisReferencia: fluxo('Hospitalar', SENTIDO.evasao, 'ultimos_12_sih', 'registros', 'e.nome', 'LEFT JOIN dim_estabelecimento e ON e.cnes = f.cnes'),
-    // Tabela com filtro fixo dimensao = 'Regulação e acesso'.
-    regulacao: consulta(`SELECT DISTINCT nome AS indicador, mes AS ultimo_mes, valor_texto, variacao_mensal_texto, media_12m_texto,
-        tendencia, meta_texto, situacao_meta, ordem
-      FROM fato_indicador_resumo WHERE dimensao = 'Regulação e acesso' ORDER BY ordem, nome`)
+    hospitaisReferencia: fluxo('Hospitalar', SENTIDO.evasao, 'ultimos_12_sih', 'registros', 'e.nome', 'LEFT JOIN dim_estabelecimento e ON e.cnes = f.cnes')
   };
 }
 
