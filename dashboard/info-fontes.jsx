@@ -3,10 +3,9 @@ import { Modal } from './estudo-ui.jsx';
 
 // Botão (só ícone) do rodapé das telas: abre o período de abrangência de cada fonte do painel e explica a defasagem da competência CNES.
 // Os períodos saem dos próprios Parquets do município (consultas abaixo), então mostram o que de fato está carregado.
-// Cada fonte é [nome, consulta | null, observação]; a consulta devolve { ini, fim } (AAAAMM ou AAAA-MM) e, opcionalmente, { extra }.
+// Só entram as fontes que o painel usa. Cada fonte é [nome, consulta | 'manifesto', observação]; a consulta devolve { ini, fim } (AAAAMM ou AAAA-MM) e, opcionalmente, { extra }.
 const periodo = (tabela, coluna, onde = '') => `SELECT CAST(MIN(${coluna}) AS VARCHAR) AS ini, CAST(MAX(${coluna}) AS VARCHAR) AS fim FROM ${tabela}${onde ? ' WHERE ' + onde : ''}`;
 const periodoMac = (tabela, coluna) => `SELECT strftime(MIN(${coluna}), '%Y-%m') AS ini, strftime(MAX(${coluna}), '%Y-%m') AS fim FROM ${tabela}`;
-const NAO_USA = 'Não é usada neste painel.';
 
 const FONTES = {
   mon: [
@@ -22,13 +21,9 @@ const FONTES = {
     ['Relatórios APS (repasses)', periodo('fato_aps_plano', 'parcela'), 'Parcelas de repasse da Atenção Primária; cada parcela é calculada com uma competência CNES anterior (ver abaixo).'],
     ['SIAPS (produção APS)', periodo('fato_aps_producao', 'competencia'), 'Produção da Atenção Primária; os meses mais recentes podem ser preliminares.'],
     ['FNS (repasses)', periodo('fato_fns_repasse', 'competencia'), 'Repasses do Fundo Nacional de Saúde ao município.'],
-    ['DATASUS', null, NAO_USA]
   ],
   mac: [
-    ['CNES', null, 'Cadastro da rede (leitos, estrutura, habilitações), sem série mensal neste painel.'],
-    ['Relatórios APS (repasses)', null, NAO_USA],
-    ['SIAPS (produção APS)', null, NAO_USA],
-    ['FNS (repasses)', null, NAO_USA],
+    ['CNES', 'manifesto', 'Cadastro da rede (leitos, estrutura, habilitações): um único instantâneo, sem série mensal.'],
     ['DATASUS · SIA', periodoMac('sia', 'MVM'), 'Produção ambulatorial.'],
     ['DATASUS · SIH', periodoMac('sih', '"Competência"'), 'Internações hospitalares.']
   ]
@@ -43,26 +38,32 @@ const meses = v => { const d = dig(v); return d.length >= 6 ? Number(d.slice(0, 
 const textoPeriodo = ({ ini, fim } = {}) => !mesAnoTexto(fim) ? 'Sem dado' : mesAnoTexto(ini) === mesAnoTexto(fim) ? mesAnoTexto(fim) : `${mesAnoTexto(ini)} a ${mesAnoTexto(fim)}`;
 
 function ConteudoFontes({ fonte, tipo }) {
+  const cnesManifesto = fonte.manifesto?.fontes?.cnes;
   const [estado, definir] = useState({ carregando: true, linhas: [], gap: null });
   useEffect(() => {
     let ativo = true;
     const rodar = async sql => { try { return (await fonte.con.executar({ sql, parametros: [] }))[0] || null; } catch { return null; } };
     (async () => {
       const linhas = [];
-      for (const [nome, sql, obs] of FONTES[tipo]) linhas.push({ nome, obs, valor: sql ? await rodar(sql) : null, usa: !!sql });
+      for (const [nome, sql, obs] of FONTES[tipo]) {
+        // 'manifesto': a competência não está nas colunas dos Parquets; o envio ao R2 a grava no manifesto (fontes.cnes).
+        const valor = sql === 'manifesto' ? (cnesManifesto ? { ini: cnesManifesto, fim: cnesManifesto } : null) : sql ? await rodar(sql) : null;
+        linhas.push({ nome, obs, valor });
+      }
       const gap = tipo === 'mac' ? null : await rodar(CONSULTA_GAP);
       if (ativo) definir({ carregando: false, linhas, gap });
     })();
     return () => { ativo = false; };
-  }, [fonte, tipo]);
+  }, [fonte, tipo, cnesManifesto]);
   const { carregando, linhas, gap } = estado;
   const cnes = linhas.find(l => l.nome === 'CNES')?.valor;
   const defasagem = gap && meses(gap.parcela) != null && meses(gap.cnes) != null ? meses(gap.parcela) - meses(gap.cnes) : null;
   return <div className="bi-info-fontes">
     {carregando ? <p role="status">Consultando os períodos…</p> : <div className="bi-table-scroll"><table>
       <thead><tr><th>Fonte</th><th>Período de abrangência</th><th>Observação</th></tr></thead>
-      <tbody>{linhas.map(l => <tr key={l.nome}><td>{l.nome}</td><td>{l.usa ? textoPeriodo(l.valor) : '—'}</td><td>{l.obs}</td></tr>)}</tbody></table></div>}
+      <tbody>{linhas.map(l => <tr key={l.nome}><td>{l.nome}</td><td>{textoPeriodo(l.valor)}</td><td>{l.obs}</td></tr>)}</tbody></table></div>}
     <h3>Defasagem da competência CNES</h3>
+    {tipo === 'mac' ? <TextoMac cnes={cnes} linhas={linhas} carregando={carregando}/> : <>
     <p>O Ministério não calcula o repasse da Atenção Primária, nem confere a produção enviada, com o CNES do próprio mês. Cada parcela de repasse usa o cadastro de uma
       competência CNES anterior (a “competência CNES” da parcela), e a validação da produção das equipes e dos profissionais também é feita contra o cadastro dessa referência,
       que fica para trás da competência mais recente do CNES.</p>
@@ -74,8 +75,23 @@ function ConteudoFontes({ fonte, tipo }) {
       <li>comparar as equipes ativas no CNES de hoje com as equipes pagas na última parcela mostra uma diferença que pode ser só defasagem, e não erro de cadastro;</li>
       <li>uma correção já feita no CNES ainda pode aparecer como pendência no repasse ou na produção até a competência de referência alcançá-la;</li>
       <li>ao analisar uma parcela, use a competência CNES que ela informa, e não a mais recente.</li>
-    </ul>
+    </ul></>}
   </div>;
+}
+
+// MAC: o cadastro CNES é um instantâneo único, e a produção (SIA/SIH) pode ir além dele.
+function TextoMac({ cnes, linhas, carregando }) {
+  if (carregando) return null;
+  const producao = ['DATASUS · SIA', 'DATASUS · SIH'].map(n => linhas.find(l => l.nome === n)?.valor?.fim).filter(Boolean);
+  const ultima = producao.length ? producao.reduce((a, b) => meses(a) >= meses(b) ? a : b) : null;
+  const cnesTexto = cnes && mesAnoTexto(cnes.fim);
+  const gap = cnesTexto && ultima ? meses(ultima) - meses(cnes.fim) : null;
+  return <>
+    <p>{cnesTexto ? <>O cadastro CNES deste estudo é o instantâneo da competência <strong>{cnesTexto}</strong>.</> : <>A competência do cadastro CNES deste estudo não foi informada no envio ao R2: reenvie o estudo pelo Pipeline para que ela apareça aqui.</>}{' '}
+      Leitos, estrutura, habilitações, serviços e a lista de estabelecimentos refletem essa competência, e não a de cada mês da produção.</p>
+    {gap != null && gap > 0 && <p className="bi-info-destaque">A produção vai até {mesAnoTexto(ultima)}, {gap} {gap === 1 ? 'mês' : 'meses'} depois do CNES usado; mudanças cadastrais posteriores a {cnesTexto} não aparecem neste painel.</p>}
+    <p>Ao cruzar produção e cadastro (por exemplo, produção de um estabelecimento ou CBO que mudou depois dessa competência), considere que o cadastro pode estar defasado em relação ao mês da produção.</p>
+  </>;
 }
 
 export function BotaoInfoFontes({ fonte, tipo }) {

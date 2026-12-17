@@ -149,9 +149,9 @@ body.bi-aberto main#app{width:100%;max-width:none;padding:0}
 .bi .bi-credit{font-size:.8rem;text-align:center;margin:.5rem 0 0}
 .bi-info-botao{display:inline-grid;place-items:center;vertical-align:middle;width:1.7rem;height:1.7rem;margin-left:.3rem;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--surface);color:var(--ink-2);cursor:pointer}
 .bi-info-botao:hover{border-color:var(--accent);color:var(--accent)}.bi-info-botao:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.bi-modal-info{width:min(52rem,100%)}.bi-info-fontes{padding:0 1.2rem 1.2rem;font-size:.88rem;line-height:1.5;overflow:auto}
+.bi-modal-info{width:min(52rem,100%)}.bi-info-fontes{text-align:left;padding:0 1.2rem 1.2rem;font-size:.88rem;line-height:1.5;overflow:auto}
 .bi-info-fontes table{width:100%;font-size:.84rem}.bi-info-fontes th,.bi-info-fontes td{text-align:left;padding:.5rem;vertical-align:top}
-.bi-info-fontes h3{margin:1.2rem 0 .4rem;font-size:1rem}.bi-info-fontes ul{margin:.3rem 0 0;padding-left:1.2rem}
+.bi-info-fontes h3{margin:1.2rem 0 .4rem;font-size:1rem;text-align:left}.bi-info-fontes ul{margin:.3rem 0 0;padding-left:1.2rem}
 .bi-info-destaque{padding:.6rem .8rem;border-radius:10px;background:var(--accent-soft);color:var(--ink);font-weight:550}
 .bi-inicio{min-height:calc(100vh - 132px);display:flex;flex-direction:column;padding:clamp(1rem,3.2vw,3rem) clamp(.25rem,2vw,1.5rem) .25rem}
 .bi-inicio-head{text-align:center;margin:0 auto clamp(2rem,6vh,4.5rem);max-width:100%}

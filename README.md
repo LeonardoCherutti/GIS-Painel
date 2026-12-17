@@ -31,7 +31,7 @@ Tela `#/mon/<município>/metas`: cadastro, edição, exclusão e estado de **pro
 
 ## Fontes de dados no rodapé
 
-Todas as telas de conteúdo dos três painéis (MAC, APS e Monitoramento) terminam com um botão de informação (só o ícone) que abre o período de abrangência de cada fonte (CNES, Relatórios APS, SIAPS, FNS e DATASUS) e explica a defasagem da competência CNES usada como referência no repasse e na validação da produção. Os períodos são lidos dos Parquets do município; no Monitoramento e na APS o modal também mostra a parcela mais recente e o CNES com que foi calculada. Código em `dashboard/info-fontes.jsx`; ao incluir uma fonte nova num painel, acrescente-a à lista `FONTES` desse arquivo.
+Todas as telas de conteúdo dos três painéis (MAC, APS e Monitoramento) terminam com um botão de informação (só o ícone) que abre o período de abrangência de cada fonte (CNES, Relatórios APS, SIAPS, FNS e DATASUS) e explica a defasagem da competência CNES usada como referência no repasse e na validação da produção. Os períodos são lidos dos Parquets do município; no Monitoramento e na APS o modal também mostra a parcela mais recente e o CNES com que foi calculada. Código em `dashboard/info-fontes.jsx`; ao incluir uma fonte nova num painel, acrescente-a à lista `FONTES` desse arquivo. No MAC, a competência do cadastro CNES (instantâneo único, sem coluna nos Parquets) vem do `manifest.json` do R2, campo `fontes.cnes`, gravado pelo envio do Pipeline (`comum/r2.py`, `fontes_de`); estudos enviados antes disso mostram o aviso para reenviar.
 
 ## Demandas (Ferramentas)
 
