@@ -74,12 +74,12 @@ function PainelExecutivo({dados, estudo, ibge}) {
   const linhasIndicadores=useMemo(()=>indicadores.map(x=>({...x,ultimo_mes:x.ultimo_mes||mes(x.competencia),valor_texto:x.valor_texto||'—',variacao_mensal_texto:x.variacao_mensal_texto||'—',
     variacao_anual_texto:x.variacao_anual_texto||'—',media_12m_texto:x.media_12m_texto||'—',tendencia:x.tendencia||'—',avaliacao:x.avaliacao||'—'})),[indicadores]);
   const cards=[
-    ['Alertas críticos',fmt(resumo.criticos),'Contagem em fato_alerta'],
-    ['Alertas de atenção',fmt(resumo.atencao),'Contagem em fato_alerta'],
-    ['Metas atingidas (de)',!metasDoc?'…':metas.length?`${fmt(metas.filter(m=>m.status==='atingida').length)} de ${fmt(metas.length)}`:'Sem metas','Metas cadastradas no painel'],
-    ['Índice de utilização do teto MAC (12 meses)',emBranco(resumo.teto),'Resumo do indicador'],
-    ['Produção MAC aprovada (ambulatorial + hospitalar)',emBranco(resumo.producao),'Resumo do indicador'],
-    ['Cobertura da Atenção Primária (publicada)',emBranco(resumo.cobertura),'Resumo do indicador']
+    ['Alertas críticos',fmt(resumo.criticos),'Pontos de maior gravidade que pedem verificação imediata'],
+    ['Alertas de atenção',fmt(resumo.atencao),'Pontos que merecem acompanhamento, menos urgentes que os críticos'],
+    ['Metas atingidas (de)',!metasDoc?'…':metas.length?`${fmt(metas.filter(m=>m.status==='atingida').length)} de ${fmt(metas.length)}`:'Sem metas','Metas cadastradas na tela Metas e problemas que já foram alcançadas'],
+    ['Índice de utilização do teto MAC (12 meses)',emBranco(resumo.teto),'Produção MAC aprovada nos últimos 12 meses em relação ao teto MAC do período'],
+    ['Produção MAC aprovada (ambulatorial + hospitalar)',emBranco(resumo.producao),'Valor aprovado no último mês com dado, na gestão municipal'],
+    ['Cobertura da Atenção Primária (publicada)',emBranco(resumo.cobertura),'Cobertura populacional publicada pelo Ministério, limitada a 100%']
   ];
   return <>
     <div className="bi-cards bi-cards-six bi-panel-cards">{cards.map(([label,value,caption])=><div className="bi-box" key={label}><strong>{compactarTextoMoeda(value)}</strong><span>{label}</span><small>{caption}</small></div>)}</div>
@@ -88,19 +88,19 @@ function PainelExecutivo({dados, estudo, ibge}) {
         <p>Pontos a verificar, ordenados pela severidade registrada na fonte.</p>
         {alertas.length ? <TabelaAvancada nome="Alertas da competência" linhas={linhasAlertas} classeCelula={(campo,l)=>campo==='severidade'?'bi-severidade bi-sev-'+String(l.severidade||'').toLowerCase():''}
           colunas={[['severidade','Severidade',null,'texto'],['pilar','Pilar',null,'texto'],['titulo','Alerta',null,'texto'],['mensagem','O que verificar',null,'texto'],['mes_texto','Mês',null,{tipo:'competencia',chave:'competencia'}]]}/>
-          : <div className="bi-panel-empty">Não há alertas registrados na tabela fato_alerta.</div>}
+          : <div className="bi-panel-empty">Não há alertas para este município na competência.</div>}
       </section>
       <section className="bi-box bi-full bi-panel-indicators"><h2>Quadro de indicadores</h2>
-        <p>Resultados, comparações, tendência e avaliação conforme os campos prontos do resumo publicado.</p>
+        <p>Resultado de cada indicador no último mês com dado, com variação, média, tendência e avaliação.</p>
         {indicadores.length ? <TabelaAvancada nome="Quadro de indicadores" linhas={linhasIndicadores}
           classeCelula={(campo,x)=>campo==='valor_texto'?(x.valor_texto?'':'bi-sem-dado'):campo==='variacao_mensal_texto'?classeVariacao(x.variacao_mensal,x.unidade):campo==='variacao_anual_texto'?classeVariacao(x.variacao_anual,x.unidade)
             :campo==='media_12m_texto'?(x.media_12m_texto?'':'bi-sem-dado'):campo==='tendencia'?classeTendencia(x.tendencia):campo==='avaliacao'?classeAvaliacao(x.avaliacao):''}
-          dicaCelula={(campo,x)=>campo==='valor_texto'?unidadeValor(x.unidade):campo==='variacao_mensal_texto'?unidadeVariacao(x.unidade):campo==='variacao_anual_texto'?'Variação anual informada pelo ETL. '+unidadeVariacao(x.unidade)
-            :campo==='media_12m_texto'?'Média de 12 meses informada pelo ETL. '+unidadeValor(x.unidade):undefined}
+          dicaCelula={(campo,x)=>campo==='valor_texto'?unidadeValor(x.unidade):campo==='variacao_mensal_texto'?unidadeVariacao(x.unidade):campo==='variacao_anual_texto'?'Variação em relação ao mesmo mês do ano anterior. '+unidadeVariacao(x.unidade)
+            :campo==='media_12m_texto'?'Média dos 12 meses anteriores ao último mês. '+unidadeValor(x.unidade):undefined}
           colunas={[['pilar','Pilar',null,'texto'],['indicador','Indicador',null,'texto'],['ultimo_mes','Último mês',null,{tipo:'competencia',chave:'competencia'}],['valor_texto','Resultado',null,'texto'],
             ['variacao_mensal_texto','Var. mensal',null,{tipo:'texto',chave:'variacao_mensal'}],['variacao_anual_texto','Var. em 12 meses',null,{tipo:'texto',chave:'variacao_anual'}],['media_12m_texto','Média 12 meses',null,'texto'],
             ['tendencia','Tendência',null,'texto'],['avaliacao','Avaliação',null,'texto']]}/>
-          : <div className="bi-panel-empty">Não há indicadores no resumo publicado.</div>}
+          : <div className="bi-panel-empty">Não há indicadores publicados para este município.</div>}
       </section>
     </div>
   </>;
