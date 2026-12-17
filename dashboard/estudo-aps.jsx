@@ -194,8 +194,14 @@ export function CoberturaEquipesAPS({ dados: e, filtros, cruzar }) {
         <G titulo="Equipes: credenciadas, homologadas e pagas" subtitulo={referencia} forma="coluna" classe="bi-g-medio" itens={equipes}
           serie={{ compactarAusentes: true, ordemSeries: ['Credenciadas', 'Homologadas', 'Pagas'] }}/>
         <div className="bi-box bi-box-tabela"><h2>Teto, CNES, pagas e saldo</h2>
-          <Tabela colunas={[['equipe', 'Tipo'], ['solicitadas', 'Solicitações', v => n(num(v))], ['teto', 'Teto', v => n(num(v))], ['cadastradas', 'CNES', v => n(num(v))], ['pagas', 'Pagas', v => n(num(v))], ['saldo', 'Saldo', v => n(num(v))]]} linhas={e.tabela || []}/>
-          <p className="bi-nota">Solicitações: pedidos de credenciamento ainda sem deferimento ou indeferimento (nº de equipes ou serviços solicitados).</p></div>
+          <Tabela colunas={[
+            ['equipe', 'Tipo', null, 'Tipo de equipe ou serviço da Atenção Primária.'],
+            ['solicitadas', 'Solicitações', v => n(num(v)), 'Pedidos de credenciamento ainda sem resposta do Ministério (situação "Solicitada"), somando as equipes ou serviços solicitados. Com solicitação pendente, o processo está correndo e o município aguarda a resposta. O tipo vem da categoria da solicitação; a de saúde bucal entra em eSB 40h porque não informa a modalidade.'],
+            ['teto', 'Teto', v => n(num(v)), 'Quantidade máxima de equipes desse tipo que o município pode ter com financiamento federal.'],
+            ['cadastradas', 'CNES', v => n(num(v)), 'Equipes ativas desse tipo no cadastro CNES, na competência de referência da parcela (indicada no gráfico ao lado).'],
+            ['pagas', 'Pagas', v => n(num(v)), 'Equipes desse tipo que receberam repasse na parcela de referência do Relatório APS.'],
+            ['saldo', 'Saldo', v => n(num(v)), 'Teto menos equipes pagas: quantas equipes desse tipo ainda podem ser pagas dentro do teto do município.']]} linhas={e.tabela || []}/>
+        </div>
       </div>
     </div>
     <div className="bi-grids">

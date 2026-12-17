@@ -68,10 +68,20 @@ export function Cartoes({ itens, classe = '' }) {
       {variacao > 0 ? '▲' : variacao < 0 ? '▼' : '■'} {Math.abs(variacao).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%</small>}</strong>{sub && <small className="bi-card-sub">{sub}</small>}{rotulo && <span>{rotulo}</span>}</div>)}</div>;
 }
 
-// Tabela simples: colunas [campo, título, formatador?]. Valores nulos aparecem em branco.
+// Título de coluna com explicação: ao passar o mouse (ou focar com o teclado) abre uma caixa junto ao título. A caixa é fixa na janela
+// (e não absoluta na tabela) para não ser cortada pela rolagem da tabela.
+function TituloColuna({ titulo, dica }) {
+  const [pos, definirPos] = useState(null);
+  if (!dica) return titulo;
+  const abrir = ev => { const r = ev.currentTarget.getBoundingClientRect(); definirPos({ top: r.bottom + 6, left: Math.max(8, Math.min(r.left, window.innerWidth - 320)) }); };
+  return <span className="bi-th-dica" tabIndex={0} onMouseEnter={abrir} onFocus={abrir} onMouseLeave={() => definirPos(null)} onBlur={() => definirPos(null)}>{titulo}
+    {pos && <span className="bi-th-hint" role="tooltip" style={pos}>{dica}</span>}</span>;
+}
+
+// Tabela simples: colunas [campo, título, formatador?, dica?]. Valores nulos aparecem em branco; `dica` explica a coluna no título.
 export function Tabela({ colunas, linhas, vazio = 'Sem registros para os filtros selecionados.', classe = '', classeCelula }) {
   if (!linhas?.length) return <div className="bi-panel-empty">{vazio}</div>;
-  return <div className={'bi-table-scroll ' + classe}><table><thead><tr>{colunas.map(([campo, titulo]) => <th key={campo}>{titulo}</th>)}</tr></thead>
+  return <div className={'bi-table-scroll ' + classe}><table><thead><tr>{colunas.map(([campo, titulo, , dica]) => <th key={campo}>{<TituloColuna titulo={titulo} dica={dica}/>}</th>)}</tr></thead>
     <tbody>{linhas.map((linha, i) => <tr key={i}>{colunas.map(([campo, , formato]) => <td key={campo} className={classeCelula?.(campo, linha)}>
       {linha[campo] == null ? '' : formato ? formato(linha[campo], linha) : linha[campo]}</td>)}</tr>)}</tbody></table></div>;
 }

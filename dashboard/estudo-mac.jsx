@@ -182,7 +182,7 @@ function ColunasAIH({ e, tituloEixo, estudo, inverter, explicacao, filtros, cruz
     </div>
     <div className="bi-grids bi-prop-aih">
       <div className="bi-aih-cartoes"><Cartoes classe="bi-cards-auto" itens={[['Total de internações', n(c.aih)]]}/><Cartoes classe="bi-cards-auto" itens={[['Valor total', moeda(c.valor)]]}/></div>
-      <QtdOuValor titulo="AIHs" subtitulo={tituloEixo} forma="coluna" classe="bi-g-medio" legenda={false}
+      <QtdOuValor titulo="AIHs" subtitulo={tituloEixo} info={false} forma="coluna" classe="bi-g-medio" legenda={false}
         qtd={linhas.map(x => ({ nome: rotuloMes(x.mes), valor: x.aih, dica: ['Valor Total AIH   ' + fmt(x.valor, 'moeda'), ...x.dicas] }))}
         valor={linhas.map(x => ({ nome: rotuloMes(x.mes), valor: x.valor, dica: x.dicas }))}/>
     </div>

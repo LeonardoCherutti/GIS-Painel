@@ -69,20 +69,22 @@ function PainelExecutivo({dados, estudo, ibge}) {
   const metas=metasDoc?.metas||[];
   const resumo=dados.cartoes?.[0]||{};
   const alertas=dados.alertas||[], indicadores=dados.indicadores||[];
-  const emBranco=v=>v==null?'(Em branco)':v;
+  // Cartão sem valor não é desenhado: vazio, "Sem dado", contagem zero ou metas ainda não carregadas/cadastradas.
+  const temValor=v=>v!=null&&v!==''&&v!=='Sem dado'&&v!=='—'&&v!=='0';
   const linhasAlertas=useMemo(()=>alertas.map(a=>({...a,mes_texto:a.mes||mes(a.competencia)})),[alertas]);
   const linhasIndicadores=useMemo(()=>indicadores.map(x=>({...x,ultimo_mes:x.ultimo_mes||mes(x.competencia),valor_texto:x.valor_texto||'—',variacao_mensal_texto:x.variacao_mensal_texto||'—',
     variacao_anual_texto:x.variacao_anual_texto||'—',media_12m_texto:x.media_12m_texto||'—',tendencia:x.tendencia||'—',avaliacao:x.avaliacao||'—'})),[indicadores]);
+  const atingidas=metas.filter(m=>m.status==='atingida').length;
   const cards=[
-    ['Alertas críticos',fmt(resumo.criticos),'Pontos de maior gravidade que pedem verificação imediata'],
-    ['Alertas de atenção',fmt(resumo.atencao),'Pontos que merecem acompanhamento, menos urgentes que os críticos'],
-    ['Metas atingidas (de)',!metasDoc?'…':metas.length?`${fmt(metas.filter(m=>m.status==='atingida').length)} de ${fmt(metas.length)}`:'Sem metas','Metas cadastradas na tela Metas e problemas que já foram alcançadas'],
-    ['Índice de utilização do teto MAC (12 meses)',emBranco(resumo.teto),'Produção MAC aprovada nos últimos 12 meses em relação ao teto MAC do período'],
-    ['Produção MAC aprovada (ambulatorial + hospitalar)',emBranco(resumo.producao),'Valor aprovado no último mês com dado, na gestão municipal'],
-    ['Cobertura da Atenção Primária (publicada)',emBranco(resumo.cobertura),'Cobertura populacional publicada pelo Ministério, limitada a 100%']
-  ];
+    ['Alertas críticos',resumo.criticos?fmt(resumo.criticos):null],
+    ['Alertas de atenção',resumo.atencao?fmt(resumo.atencao):null],
+    ['Metas atingidas (de)',metas.length?`${fmt(atingidas)} de ${fmt(metas.length)}`:null],
+    ['Índice de utilização do teto MAC (12 meses)',resumo.teto],
+    ['Produção MAC aprovada (ambulatorial + hospitalar)',resumo.producao],
+    ['Cobertura da Atenção Primária (publicada)',resumo.cobertura]
+  ].filter(([,valor])=>temValor(valor));
   return <>
-    <div className="bi-cards bi-cards-six bi-panel-cards">{cards.map(([label,value,caption])=><div className="bi-box" key={label}><strong>{compactarTextoMoeda(value)}</strong><span>{label}</span><small>{caption}</small></div>)}</div>
+    {cards.length>0&&<div className="bi-cards bi-cards-six bi-panel-cards">{cards.map(([label,value])=><div className="bi-box" key={label}><strong>{compactarTextoMoeda(value)}</strong><span>{label}</span></div>)}</div>}
     <div className="bi-grids bi-panel-grid">
       <section className="bi-box bi-full bi-panel-alerts"><h2>Alertas da competência</h2>
         <p>Pontos a verificar, ordenados pela severidade registrada na fonte.</p>

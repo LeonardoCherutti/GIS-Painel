@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { explicacaoDoGrafico } from './explicacoes.js';
 import * as echarts from 'echarts/core';
 import { LineChart, BarChart, PieChart, CustomChart } from 'echarts/charts';
 import { GridComponent, TooltipComponent, LegendComponent, TitleComponent, MarkLineComponent } from 'echarts/components';
@@ -449,7 +450,12 @@ function opcoesSerie(itens, unidade, largura, cores, cfg = {}) {
 }
 
 // selecionar(item, { multiplo }) recebe o clique (filtro cruzado; multiplo = Ctrl/Cmd pressionado). selecionados: ids (ou nomes) em evidência.
-export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, inicial = 'valor', limite, classe, selecionar, selecionados, voltar, controle, unidadeFixa, alternavel = true, mensagemVazia, serie, info }) {
+// O "i" ao lado do título, com a explicação ao passar o mouse (ou ao focar com o teclado).
+export function InfoDica({ info }) {
+  return info ? <span className="bi-info" tabIndex={0} role="note" aria-label={info}><svg viewBox="0 0 16 16" width="9" height="9" fill="currentColor" aria-hidden="true"><circle cx="8" cy="2.6" r="1.6"/><rect x="6.6" y="5.6" width="2.8" height="9" rx="1.2"/></svg><span className="bi-info-texto">{info}</span></span> : null;
+}
+
+export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, inicial = 'valor', limite, classe, selecionar, selecionados, voltar, controle, unidadeFixa, alternavel = true, mensagemVazia, serie, info: infoProprio }) {
   const ref = useRef(null), atualizar = useRef(null), atual = useRef(null);
   const [medida, setMedida] = useState(inicial);
   const moeda = medida === 'valor';
@@ -457,6 +463,8 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
   // pois "valor" como medida inicial também nomeia contagens (profissionais, AIH, procedimentos).
   const unidade = unidadeFixa || (alternavel && moeda ? 'moeda' : '');
   const titulo = titulos[alternavel && moeda ? 1 : 0];
+  // Explicação do "i": a do próprio gráfico, ou a escrita em explicacoes.js para o título.
+  const info = infoProprio ?? explicacaoDoGrafico(titulos, titulo);
   const itens = useMemo(() => dadosDaMedida(linhas, medida, tipo, limite), [linhas, medida, tipo, limite]);
   const temDados = itens.some(item => item.valor != null);
   const marcados = selecionados?.length ? new Set(selecionados.map(String)) : null;
@@ -562,7 +570,7 @@ export function Grafico({ titulos, subtitulo, tipo = 'barras', itens: linhas, in
     style={rolagem ? { minWidth: nCats * porCategoria + 28 } :
       barrasVert ? { minHeight: Math.max(230, nCats * (serie?.empilhado || serie?.piramide ? 1 : nSeries) * (serie?.piramide ? 24 : 26) + 32) } : undefined}/>;
   return <section className={'bi-box bi-chart '+classe+(carregando?' bi-chart-carregando':'')} aria-label={titulo} aria-busy={carregando||undefined}>
-    <div className="bi-chart-head"><div><h2>{titulo}{info && <span className="bi-info" tabIndex={0} role="note" aria-label={info}><svg viewBox="0 0 16 16" width="9" height="9" fill="currentColor" aria-hidden="true"><circle cx="8" cy="2.6" r="1.6"/><rect x="6.6" y="5.6" width="2.8" height="9" rx="1.2"/></svg><span className="bi-info-texto">{info}</span></span>}</h2>{subtitulo && <p>{subtitulo}</p>}</div>
+    <div className="bi-chart-head"><div><h2>{titulo}<InfoDica info={info}/></h2>{subtitulo && <p>{subtitulo}</p>}</div>
       <div className="bi-actions">{controle}{voltar && <button onClick={voltar}>Subir um nível</button>}
         {alternavel && <button aria-label={proxima + ' neste gráfico'} onClick={() => setMedida(moeda ? 'qtd' : 'valor')}>{proxima}</button>}
       </div>

@@ -67,3 +67,10 @@ Para publicar CNES e o acompanhamento completo de reprocessamentos, inclua as re
 A publicação do painel é feita no Cloudflare Workers (Worker `gis-painel`, `wrangler.jsonc`): `npm run build` gera `dist/` e `npx wrangler deploy` o publica, junto com o Worker que serve `/dados/` só a quem está logado. Não há mais publicação no GitHub Pages. `dist/`, `bi/` (exceto `bi/vendor`), `dados/` e o `index.html` da raiz não ficam no Git. O catálogo editável fica em `catalog.html`; o `index.html` é gerado pelo build.
 
 A landing institucional é outro Worker (`gis-site`, `wrangler.site.jsonc`). Ela é publicada com `npm run landing:deploy` ou, a cada push no `main` que altere `site/`, pelo workflow `.github/workflows/site.yml`, que exige os secrets `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` no repositório.
+
+## Explicações nos gráficos e nas colunas das tabelas
+
+- **Gráficos:** todo gráfico mostra um "i" ao lado do título com a explicação ao passar o mouse. O texto vem do próprio gráfico (`info`, como no de Produtividade) ou, se não houver, de `dashboard/explicacoes.js`, que busca pelo título (o sufixo "(quantidade)"/"(valor)" e o trecho depois de " · " são ignorados). Gráfico novo: acrescente o título e o texto em `explicacoes.js`.
+- **Colunas de tabela:** em `Tabela` (`ui.jsx`), o 4º item de cada coluna (`[campo, título, formatador, dica]`) é a explicação que abre ao passar o mouse pelo título da coluna.
+- **Texto para o usuário:** sem nome de tabela, de coluna do banco ou de rotina interna.
+- **Espaçamento:** blocos de gráficos e tabelas empilhados ficam a 1 rem um do outro (`.bi-grids + .bi-grids`), e o gráfico ao lado de uma tabela (`.bi-prop-3-1`) tem a mesma altura dela.

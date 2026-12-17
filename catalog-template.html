@@ -173,6 +173,9 @@ h1{font-size:clamp(28px,4vw,40px);line-height:1.1;letter-spacing:-.03em;font-wei
 body.largo main{max-width:1560px;padding:20px var(--page-gutter) 32px}
 
 footer{padding:8px 16px;text-align:center;font-size:12.5px;color:var(--ink-3)}
+footer:empty{display:none}
+/* Sem rodapé, o espaço no fim da tela inicial (tipos e ferramentas) é só o recuo de baixo: 56px → 40px evita 1–2px de rolagem */
+main:has(.grade1){padding-bottom:40px}
 @media (max-width:640px){
   :root{--page-gutter:16px}
   .crumbs{display:none}
@@ -425,7 +428,7 @@ $('#tema').onclick = () => {
 };
 // Só a data (sem a hora). Dentro de um painel, o rodapé some e a data aparece ao lado do município, abaixo do título.
 const atualizadoEm = String(DADOS.gerado_em).split(' ')[0];
-$('#rodape').textContent = `Atualizado em ${atualizadoEm}`;
+// A data fica só no dataset (os painéis de estudo a mostram no subtítulo); o rodapé do catálogo não exibe texto.
 $('#rodape').dataset.data = atualizadoEm;
 rota();
 // Conta: nome, alterar senha e sair (a sessão é um cookie HttpOnly gerido pelo Worker).

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Grafico, fmt } from './graficos.jsx';
+import { Grafico, InfoDica, fmt } from './graficos.jsx';
+import { explicacaoDoGrafico } from './explicacoes.js';
 import { Tabela } from './ui.jsx';
 import { Navbar } from './navbar.jsx';
 import { useExtraAltura } from './altura-livre.js';
@@ -201,7 +202,7 @@ export function Arvore({ titulo, subtitulo, linhas, niveis, rotulos = [], medida
       conectores.push(<path key={i + '-' + j} d={`M${x1} ${y1}C${meio} ${y1} ${meio} ${y2} ${x2} ${y2}`} className={j === prox.escolhido ? 'ativo' : ''}/>);
     });
   });
-  return <section className="bi-box bi-arvore"><div className="bi-chart-head"><div><h2>{titulo}</h2>{subtitulo && <p>{subtitulo}</p>}</div></div>
+  return <section className="bi-box bi-arvore"><div className="bi-chart-head"><div><h2>{titulo}<InfoDica info={explicacaoDoGrafico(titulo, titulo)}/></h2>{subtitulo && <p>{subtitulo}</p>}</div></div>
     {!linhas.length || total == null ? <p className="bi-empty">{vazio}</p> :
       <div className="bi-decomp" ref={rolagem}>
         <div className="bi-decomp-area" style={{ width: largura, height: altura }}>
