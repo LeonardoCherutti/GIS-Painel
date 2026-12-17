@@ -35,7 +35,7 @@ const dig = v => String(v ?? '').replace(/\D/g, '');
 // "202610" ou "2026-10" → "10/2026".
 export const mesAnoTexto = v => { const d = dig(v); return d.length >= 6 ? `${d.slice(4, 6)}/${d.slice(0, 4)}` : ''; };
 const meses = v => { const d = dig(v); return d.length >= 6 ? Number(d.slice(0, 4)) * 12 + Number(d.slice(4, 6)) : null; };
-const textoPeriodo = ({ ini, fim } = {}) => !mesAnoTexto(fim) ? 'Sem dado' : mesAnoTexto(ini) === mesAnoTexto(fim) ? mesAnoTexto(fim) : `${mesAnoTexto(ini)} a ${mesAnoTexto(fim)}`;
+const textoPeriodo = periodo => !mesAnoTexto(periodo?.fim) ? 'Sem dado' : mesAnoTexto(periodo.ini) === mesAnoTexto(periodo.fim) ? mesAnoTexto(periodo.fim) : `${mesAnoTexto(periodo.ini)} a ${mesAnoTexto(periodo.fim)}`;
 
 function ConteudoFontes({ fonte, tipo }) {
   const cnesManifesto = fonte.manifesto?.fontes?.cnes;
@@ -61,7 +61,7 @@ function ConteudoFontes({ fonte, tipo }) {
   return <div className="bi-info-fontes">
     {carregando ? <p role="status">Consultando os períodos…</p> : <div className="bi-table-scroll"><table>
       <thead><tr><th>Fonte</th><th>Período de abrangência</th><th>Observação</th></tr></thead>
-      <tbody>{linhas.map(l => <tr key={l.nome}><td>{l.nome}</td><td>{textoPeriodo(l.valor)}</td><td>{l.obs}</td></tr>)}</tbody></table></div>}
+      <tbody>{linhas.map(l => <tr key={l.nome}><td>{l.nome}</td><td>{l.valor || l.nome !== 'CNES' || tipo !== 'mac' ? textoPeriodo(l.valor) : 'Não informada no envio ao R2'}</td><td>{l.obs}</td></tr>)}</tbody></table></div>}
     <h3>Defasagem da competência CNES</h3>
     {tipo === 'mac' ? <TextoMac cnes={cnes} linhas={linhas} carregando={carregando}/> : <>
     <p>O Ministério não calcula o repasse da Atenção Primária, nem confere a produção enviada, com o CNES do próprio mês. Cada parcela de repasse usa o cadastro de uma
