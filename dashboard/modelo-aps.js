@@ -160,19 +160,20 @@ export const consultasAPS = {
           NULLIF(GREATEST(SUM(homologado), 0), 0) AS homologadas, NULLIF(GREATEST(SUM(pago), 0), 0) AS pagas, SUM(saldo_ate_teto) AS saldo
         FROM fato_aps_equipe_pagamento WHERE ultima_parcela GROUP BY 1),
       cn AS (SELECT CASE CAST(q.tipo_equipe AS VARCHAR) WHEN '70' THEN 'eSF' WHEN '71' THEN 'eSB 40h' WHEN '72' THEN 'eMulti' WHEN '73' THEN 'eCR' WHEN '74' THEN 'eAPP' WHEN '76' THEN 'eAP' END AS equipe,
-          COUNT(*) AS cnes FROM fato_cnes_equipe q JOIN dim_estabelecimento e ON e.co_unidade = q.co_unidade WHERE e.no_escopo AND q.ativa GROUP BY 1)
-      SELECT equipe, teto, credenciadas, homologadas, pagas, saldo, cadastradas FROM (
-        SELECT COALESCE(pg.equipe, cn.equipe) AS equipe, pg.teto, pg.credenciadas, pg.homologadas, pg.pagas, pg.saldo,
-          COALESCE(cn.cnes, CASE WHEN pg.equipe = 'ACS (direto)' THEN ${indicador('ACS_CNES')} END) AS cadastradas,
-          CASE WHEN COALESCE(pg.equipe, cn.equipe) LIKE 'eMulti%' THEN 'eMulti' ELSE COALESCE(pg.equipe, cn.equipe) END AS grupo
-        FROM pg FULL JOIN cn ON cn.equipe = pg.equipe WHERE COALESCE(pg.equipe, cn.equipe) IS NOT NULL)
+          COUNT(*) AS cnes FROM fato_cnes_equipe q JOIN dim_estabelecimento e ON e.co_unidade = q.co_unidade WHERE e.no_escopo AND q.ativa GROUP BY 1),
+      -- Solicitações de credenciamento sem decisão (situação "Solicitada"), por tipo de equipe. A eSB não informa a modalidade: entra em "eSB 40h".
+      sol AS (SELECT CASE WHEN c LIKE '%multi%' THEN 'eMulti' WHEN c LIKE '%prision%' OR c LIKE '%eapp%' THEN 'eAPP' WHEN c LIKE '%consult%rua%' THEN 'eCR'
+          WHEN c LIKE '%agente%' THEN 'ACS (direto)' WHEN c LIKE '%familia%' THEN 'eSF' WHEN c LIKE '%bucal%' THEN 'eSB 40h' WHEN c LIKE '%atencao primaria%' THEN 'eAP' END AS equipe,
+          SUM(COALESCE(servicos_solicitados, 0)) AS solicitadas
+        FROM (SELECT strip_accents(lower(COALESCE(categoria, ''))) AS c, servicos_solicitados FROM fato_aps_credenciamento WHERE situacao ILIKE 'solicitada%') GROUP BY 1)
+      SELECT equipe, solicitadas, teto, credenciadas, homologadas, pagas, saldo, cadastradas FROM (
+        SELECT k.equipe, NULLIF(sol.solicitadas, 0) AS solicitadas, pg.teto, pg.credenciadas, pg.homologadas, pg.pagas, pg.saldo,
+          COALESCE(cn.cnes, CASE WHEN k.equipe = 'ACS (direto)' THEN ${indicador('ACS_CNES')} END) AS cadastradas,
+          CASE WHEN k.equipe LIKE 'eMulti%' THEN 'eMulti' ELSE k.equipe END AS grupo
+        FROM (SELECT equipe FROM pg UNION SELECT equipe FROM cn UNION SELECT equipe FROM sol) k
+          LEFT JOIN pg ON pg.equipe = k.equipe LEFT JOIN cn ON cn.equipe = k.equipe LEFT JOIN sol ON sol.equipe = k.equipe WHERE k.equipe IS NOT NULL)
       -- As modalidades da eMulti ficam logo abaixo da linha total, e o grupo todo segue a ordem do teto.
       ORDER BY MAX(teto) OVER (PARTITION BY grupo) DESC NULLS LAST, grupo, (equipe <> grupo), teto DESC NULLS LAST`),
-    // Solicitações ainda sem decisão (situação "Solicitada"): nem deferidas, nem indeferidas, nem canceladas.
-    credenciamento: consulta(`SELECT COALESCE(categoria, '(Em branco)') AS nome, 'Serviços solicitados' AS serie, SUM(COALESCE(servicos_solicitados, 0)) AS valor
-      FROM fato_aps_credenciamento WHERE situacao ILIKE 'solicitada%' GROUP BY 1 HAVING SUM(COALESCE(servicos_solicitados, 0)) > 0 ORDER BY 3 DESC, 1`),
-    repasseUltima: consulta(`SELECT COALESCE(plano_orcamentario, '(Em branco)') AS nome, SUM(repasse_efetivo) AS valor FROM fato_aps_plano WHERE ultima_parcela
-      GROUP BY 1 HAVING SUM(repasse_efetivo) IS NOT NULL ORDER BY 2 DESC, 1`),
     repasseParcela: consulta(`SELECT parcela_rotulo AS nome, SUM(repasse_efetivo) + SUM(implantacao) AS valor FROM fato_aps_plano GROUP BY parcela, parcela_rotulo ORDER BY parcela`),
     // Listagem de repasses por parcela e plano orçamentário (como no Relatório APS/SIAPS): valor integral, ajuste, desconto, implantação e repasse efetivo.
     repasseLista: consulta(`SELECT parcela, competencia_cnes, COALESCE(plano_orcamentario, '(Em branco)') AS plano, esfera, valor_integral, ajuste, desconto, implantacao, repasse_efetivo

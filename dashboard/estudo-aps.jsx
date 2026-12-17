@@ -194,14 +194,11 @@ export function CoberturaEquipesAPS({ dados: e, filtros, cruzar }) {
         <G titulo="Equipes: credenciadas, homologadas e pagas" subtitulo={referencia} forma="coluna" classe="bi-g-medio" itens={equipes}
           serie={{ compactarAusentes: true, ordemSeries: ['Credenciadas', 'Homologadas', 'Pagas'] }}/>
         <div className="bi-box bi-box-tabela"><h2>Teto, CNES, pagas e saldo</h2>
-          <Tabela colunas={[['equipe', 'Tipo'], ['teto', 'Teto', v => n(num(v))], ['cadastradas', 'CNES', v => n(num(v))], ['pagas', 'Pagas', v => n(num(v))], ['saldo', 'Saldo', v => n(num(v))]]} linhas={e.tabela || []}/></div>
+          <Tabela colunas={[['equipe', 'Tipo'], ['solicitadas', 'Solicitações', v => n(num(v))], ['teto', 'Teto', v => n(num(v))], ['cadastradas', 'CNES', v => n(num(v))], ['pagas', 'Pagas', v => n(num(v))], ['saldo', 'Saldo', v => n(num(v))]]} linhas={e.tabela || []}/>
+          <p className="bi-nota">Solicitações: pedidos de credenciamento ainda sem deferimento ou indeferimento (nº de equipes ou serviços solicitados).</p></div>
       </div>
     </div>
     <div className="bi-grids">
-      {e.credenciamento?.length > 0
-        ? <G titulo="Solicitações de credenciamento pendentes" subtitulo="Serviços solicitados que ainda aguardam deferimento ou indeferimento." forma="barra" classe="bi-g-medio" itens={serie(e.credenciamento)} legenda={false}/>
-        : <div className="bi-box"><h2>Solicitações de credenciamento pendentes</h2><p className="bi-nota">Nenhuma solicitação aguardando deferimento ou indeferimento.</p></div>}
-      <G titulo="Repasse da última parcela por plano orçamentário" subtitulo={ref.parcela ? 'Parcela ' + ref.parcela + '.' : undefined} forma="barra" unidade="moeda" classe="bi-g-medio" itens={barras(e.repasseUltima)} legenda={false}/>
       <div className="bi-full"><G titulo="Repasse federal da Atenção Primária por parcela" forma="linha" unidade="moeda" classe="bi-g-medio" itens={barras(e.repasseParcela, dicaRepasse(e))} legenda={false}/></div>
     </div>
   </>;

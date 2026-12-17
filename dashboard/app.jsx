@@ -10,6 +10,7 @@ import { TelaReprocessamentos } from './reprocessamentos.jsx';
 import { TelaDetalhe, DETALHES_MON } from './detalhe.jsx';
 import { TelaMetas } from './metas.jsx';
 import { useMetas } from './metas/api.js';
+import { BotaoInfoFontes } from './info-fontes.jsx';
 import { Ambulatorial, Hospitalar, Regional, Financeiro } from './paginas-mac.jsx';
 import { APS, ProcedimentosAPS } from './paginas-aps.jsx';
 import { mes, alternar } from './ui.jsx';
@@ -183,7 +184,7 @@ function Painel({estudo,pagina}){
       remover={x=>x.chave==='grupo'?setFiltros(f=>({...f,grupo:[],subgrupo:[],procedimento:[]})):x.chave==='subgrupo'?setFiltros(f=>({...f,subgrupo:[],procedimento:[]})):mudar(x.chave,x.id)}
       menu={<PaginasRelatorio estudo={estudo} pagina={pagina}/>}/>
     {!e&&!ehDetalhe?<p role="status">Calculando indicadores…</p>:<div className="bi-conteudo" aria-busy={ocupado||carregando}><CarregandoGraficos.Provider value={carregando}>{telas[pagina]()}</CarregandoGraficos.Provider>
-      <p className="bi-credit">Fonte dos dados: {fontes[pagina]}. Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p></div>}
+      <p className="bi-credit">Fonte dos dados: {fontes[pagina]}. Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA. <BotaoInfoFontes fonte={fonte} tipo="mon"/></p></div>}
   </article>;
 }
 export function montar(alvo,estudo,caminho){

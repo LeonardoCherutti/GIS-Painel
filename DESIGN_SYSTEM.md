@@ -47,7 +47,7 @@ Também existem `--accent-2`, `--shadow` e `--shadow-h`. Raio padrão `--radius`
 - Catálogo: `.grade1` (categorias) e `.grade2` (estudos), vão de 18 px. Cards `.card` com raio `--radius`, padding de 24 px, borda `--line` e sombra `--shadow`.
 - Dashboard: `.bi-heading` (eyebrow, título e contexto "município · UF | período"), `.bi-cards` (indicadores), `.bi-grids` (duas colunas iguais, vão de 1 rem). `.bi-full` ocupa as duas colunas. Abaixo de 760 px tudo vira uma coluna.
 - Títulos informativos; subtítulo só quando esclarece recorte, unidade ou método. Sem texto decorativo.
-- Cada tela termina com `.bi-credit` (fonte dos dados e "Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.").
+- Cada tela termina com `.bi-credit` (fonte dos dados e "Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA."), seguido do botão `.bi-info-botao` (só ícone) que abre o modal de períodos das fontes e da defasagem da competência CNES (`dashboard/info-fontes.jsx`).
 
 ## Componentes
 

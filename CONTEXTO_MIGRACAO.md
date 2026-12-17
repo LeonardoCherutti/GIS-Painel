@@ -5,6 +5,8 @@ pode ser apagado quando o trabalho terminar.
 
 > Nota (10/12/2026): este documento é histórico. A publicação no GitHub Pages por GitHub Actions, prevista aqui, foi abandonada: o painel é publicado como Worker no Cloudflare (`wrangler.jsonc`) e o workflow `pages.yml` foi removido.
 
+> Nota (17/12/2026): as 50 tabelas citadas aqui passaram a 48; `dim_problema` e `fato_meta` saíram, porque metas e problemas agora são cadastrados no painel (ver `README.md`, seção "Metas e problemas do município").
+
 ## 1. Objetivo
 
 Reconstruir o painel **Monitoramento** (hoje no Power BI) neste repositório, com React + Apache ECharts + DuckDB-Wasm + Parquet,

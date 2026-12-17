@@ -29,6 +29,10 @@ Tela `#/mon/<município>/metas`: cadastro, edição, exclusão e estado de **pro
 - **Inferência do estado**: meta vinculada a um indicador tem o valor atual e o estado calculados pelo painel a partir do último valor do indicador (atingida quando alcança o alvo; não atingida quando o prazo vence sem alcançar; senão, em andamento). Ao abrir a tela, o painel envia os últimos valores e o Worker atualiza o `metas.json` só se algo mudou. Meta sem indicador tem estado manual e só passa sozinha a "não atingida" quando o prazo vence.
 - Testes do Worker: `npm run test:metas`.
 
+## Fontes de dados no rodapé
+
+Todas as telas de conteúdo dos três painéis (MAC, APS e Monitoramento) terminam com um botão de informação (só o ícone) que abre o período de abrangência de cada fonte (CNES, Relatórios APS, SIAPS, FNS e DATASUS) e explica a defasagem da competência CNES usada como referência no repasse e na validação da produção. Os períodos são lidos dos Parquets do município; no Monitoramento e na APS o modal também mostra a parcela mais recente e o CNES com que foi calculada. Código em `dashboard/info-fontes.jsx`; ao incluir uma fonte nova num painel, acrescente-a à lista `FONTES` desse arquivo.
+
 ## Demandas (Ferramentas)
 
 Tela `#/demandas` (código em `dashboard/demandas/`): cadastro, edição, visualização e status (A fazer, Em andamento, Aguardando retorno, Em revisão, Concluída, Cancelada) de demandas da equipe, em duas variantes: **Prospecção** (modelo de estudo, municípios, prioridade, prazo e membros) e **Desenvolvimento** (painel, título, tela › aba, gráfico, descrição e prioridade).

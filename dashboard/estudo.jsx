@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { BotaoInfoFontes } from './info-fontes.jsx';
 import { abrirDados, analisarEstudo } from './data.js';
 import { ESTUDOS } from './estudos.js';
 import { PAGINAS_APS, GRUPOS_APS, InicioAPS } from './estudo-aps.jsx';
@@ -171,6 +172,6 @@ export function PainelEstudo({ tipo, estudo, subtela }) {
         : <p role="status">Calculando indicadores…</p>)
       : <div className="bi-conteudo" aria-busy={ocupado || carregando}>{abasGrupo.length > 1 && <Abas rotulo={grupo[0]} opcoes={abasGrupo.map(([id, rotulo]) => [id, rotulo])} valor={abaGrupoId} aoMudar={mudarAbaGrupo}/>}
         <CarregandoGraficos.Provider value={carregando}><Pagina {...props}/></CarregandoGraficos.Provider>
-        <p className="bi-credit">Fonte dos dados: {fontes}. Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA.</p></div>}
+        <p className="bi-credit">Fonte dos dados: {fontes}. Elaboração e metodologia: GIS – Gestão Inteligente em Saúde LTDA. <BotaoInfoFontes fonte={fonte} tipo={tipo}/></p></div>}
   </article>;
 }

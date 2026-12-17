@@ -12,7 +12,7 @@ export const PAINEIS = [
     t('panorama', 'Panorama municipal', ['Percentual de cobertura', 'Estabelecimentos por tipo de unidade', 'Atendimentos individuais na Atenção Primária', 'Estrutura etária']),
     t('equipes-e-servicos', 'Equipes e serviços', undefined, [
       aba('cobertura', 'Cobertura e equipes', ['Repasses da Atenção Primária por parcela', 'Evolução do percentual de cobertura', 'Equipes: credenciadas, homologadas e pagas', 'Teto, CNES, pagas e saldo',
-        'Solicitações de credenciamento pendentes', 'Repasse da última parcela por plano orçamentário', 'Repasse federal da Atenção Primária por parcela']),
+        'Repasse federal da Atenção Primária por parcela']),
       aba('rede', 'Rede e profissionais', ['Profissionais SUS por ocupação (10 maiores)', 'Carga horária SUS semanal por ocupação (10 maiores)', 'Profissionais SUS por estabelecimento (10 maiores)', 'Equipes ativas nos estabelecimentos selecionados']),
       aba('cnes', 'Cadastro CNES', ['Serviços e classificações'])]),
     t('financiamento', 'Financiamento APS', undefined, [
