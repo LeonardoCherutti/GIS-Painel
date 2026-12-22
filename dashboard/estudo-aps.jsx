@@ -329,6 +329,7 @@ export function ProcedimentosAPS({ dados: e, filtros, setFiltros, cruzar }) {
 export function VinculoQualidadeAPS({ dados: e }) {
   const c = linhas1(e.cartoes), ref = linhas1(e.referencias), tot = linhas1(e.totalEquipes);
   // eSF e eAP: um cartão cada, com Vínculo e Qualidade. eSB e eMulti não têm Vínculo e seguem no cartão comum (c0..c5 seguem a ordem dos códigos em modelo-aps.js).
+  // Município sem o tipo de equipe não tem os indicadores dele: o cartão some (0% é resultado e continua aparecendo).
   const resumo = [['eSF', 'c0', 'c2'], ['eAP', 'c1', 'c3']], simples = [['Qualidade das eSB: Ótimo', 'c4'], ['Qualidade das eMulti: Ótimo', 'c5']];
   // Cada tipo de equipe num gráfico, lado a lado (eSF e eAP primeiro, como no SIAPS); a barra de cada quadrimestre traz as equipes válidas.
   const ORDEM = ['eSF', 'eAP', 'eSB', 'eMulti'];
@@ -340,10 +341,10 @@ export function VinculoQualidadeAPS({ dados: e }) {
   return <>
     {ref.quadrimestre && <p className="bi-nota">Classificação do quadrimestre mais recente: {ref.quadrimestre}.{tot.total != null && <> Total de {n(num(tot.total))} equipes eSF e eAP com classificação válida.</>}</p>}
     <div className="bi-cards bi-cards-auto bi-cards-equipe">
-      {resumo.map(([equipe, vinculo, qualidade]) => <div key={equipe} className="bi-box bi-box-equipe">
+      {resumo.filter(([, ...chaves]) => chaves.some(chave => c[chave] != null)).map(([equipe, vinculo, qualidade]) => <div key={equipe} className="bi-box bi-box-equipe">
         <h3>{equipe}</h3><span className="bi-card-sub">Percentual de equipes com classificação Ótimo</span>
         <dl>{[['Vínculo', vinculo], ['Qualidade', qualidade]].map(([nome, chave]) => <div key={nome}><dt>{nome}</dt><dd>{taxa(c[chave])}</dd></div>)}</dl></div>)}
-      {simples.map(([rotulo, chave]) => <div key={chave} className="bi-box"><strong>{taxa(c[chave])}</strong><span>{rotulo}</span></div>)}
+      {simples.filter(([, chave]) => c[chave] != null).map(([rotulo, chave]) => <div key={chave} className="bi-box"><strong>{taxa(c[chave])}</strong><span>{rotulo}</span></div>)}
     </div>
     <div className="bi-acoes-pagina"><BotaoModal rotulo="Ver financeiro" titulo="Financeiro da classificação">
       <p>Classificação que valeu na parcela {(e.parcela || [])[0]?.parcela || 'mais recente'} e o valor pago no componente correspondente.</p>
@@ -429,7 +430,7 @@ export const PAGINAS_APS = {
   'producao-da-aps': ['Produção da APS', ProducaoAPS, 'producao', [['tipoEquipe', 'Tipo de equipe'], ['catInd', 'Atendimentos individuais realizados por', 'unico'], ['catOdo', 'Atendimentos odontológicos realizados por', 'unico'], X.mes], 'SIAPS (produção), SISAB (validação) e Relatório APS (ACS pagos)'],
   'cnes': ['CNES', CadastroCNESAPS, 'cnes', [['unidades', 'Estabelecimento'], ['tipoUnidade', 'Tipo de unidade'], ['natureza', 'Natureza jurídica']], 'CNES (DATASUS), escopo exclusivo da APS'],
   'procedimentos-da-aps': ['Procedimentos da APS', ProcedimentosAPS, 'procedimentos', [X.mes, X.procGrupo, X.procSub, X.proc], 'SIAPS, Ficha de Procedimentos (SIGTAP)'],
-  'componentes': ['Componentes', ComponentesAPS, 'componentes', [], 'Relatório APS (componentes do pagamento)'],
+  'componentes': ['Componente fixo', ComponentesAPS, 'componentes', [], 'Relatório APS (componentes do pagamento)'],
   'vigilancia-em-saude': ['Vigilância em Saúde', VigilanciaAPS, null, [], 'SIAPS (vigilância em saúde)'],
   'assistencia-farmaceutica': ['Assistência Farmacêutica', FarmaciaAPS, null, [], 'SIAPS (assistência farmacêutica)'],
   'vinculo-e-qualidade': ['Vínculo e qualidade', VinculoQualidadeAPS, 'vinculo', [], 'Relatório APS (classificação de vínculo e qualidade)'],
@@ -441,7 +442,7 @@ export const PAGINAS_APS = {
 export const GRUPOS_APS = {
   'panorama': ['Panorama municipal', [['panorama', 'Panorama municipal', 'visao-geral']]],
   'equipes-e-servicos': ['Equipes e serviços', [['cobertura', 'Cobertura e equipes', 'cobertura-e-equipes'], ['rede', 'Rede e profissionais', 'rede-e-profissionais'], ['cnes', 'Cadastro CNES', 'cnes']]],
-  'financiamento': ['Financiamento APS', [['componentes', 'Componentes', 'componentes'], ['conformidade', 'Conformidade com a portaria', 'vinculo-e-qualidade']]],
+  'financiamento': ['Financiamento APS', [['componentes', 'Componente fixo', 'componentes'], ['conformidade', 'Qualidade', 'vinculo-e-qualidade']]],
   'producao': ['Produção e vigilância', [['producao', 'Produção da APS', 'producao-da-aps'], ['sigtap', 'Procedimentos SIGTAP', 'procedimentos-da-aps'], ['vigilancia', 'Vigilância em Saúde', 'vigilancia-em-saude'], ['farmacia', 'Assistência Farmacêutica', 'assistencia-farmaceutica']]],
   'fragilidades': ['Fragilidades', [['fragilidades', 'Fragilidades', 'fragilidades']]]
 };

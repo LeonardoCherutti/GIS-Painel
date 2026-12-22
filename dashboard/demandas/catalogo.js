@@ -16,8 +16,8 @@ export const PAINEIS = [
       aba('rede', 'Rede e profissionais', ['Profissionais SUS por ocupação (10 maiores)', 'Carga horária SUS semanal por ocupação (10 maiores)', 'Profissionais SUS por estabelecimento (10 maiores)', 'Equipes ativas nos estabelecimentos selecionados']),
       aba('cnes', 'Cadastro CNES', ['Serviços e classificações'])]),
     t('financiamento', 'Financiamento APS', undefined, [
-      aba('componentes', 'Componentes', ['Repasse da última parcela por componente', 'Repasse por componente em cada parcela', 'Outras fontes federais: emendas, SAMU e vigilância em saúde']),
-      aba('conformidade', 'Conformidade com a portaria', ['Vínculo e Acompanhamento Territorial', 'Vínculo por dimensão', 'Qualidade das equipes', 'Qualidade: percentual de equipes Ótimo por indicador (último quadrimestre)'])]),
+      aba('componentes', 'Componente fixo', ['Repasse da última parcela por componente', 'Repasse por componente em cada parcela', 'Outras fontes federais: emendas, SAMU e vigilância em saúde']),
+      aba('conformidade', 'Qualidade', ['Vínculo e Acompanhamento Territorial', 'Vínculo por dimensão', 'Qualidade das equipes', 'Qualidade: percentual de equipes Ótimo por indicador (último quadrimestre)'])]),
     t('producao', 'Produção e vigilância', undefined, [
       aba('producao', 'Produção da APS', ['Produtividade: Média diária de atendimentos e média diária esperada', 'Visitas domiciliares por mês', 'Atendimentos individuais por mês e tipo de equipe',
         'Atendimentos odontológicos por mês e tipo de equipe', 'Atividades coletivas por mês e tipo de equipe', 'Qualidade dos dados enviados ao SISAB']),
