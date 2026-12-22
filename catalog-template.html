@@ -350,6 +350,8 @@ async function abrirNativo(estudo){
 
 function telaBI(id, eid){
   const t = tipo(id); const e = t && t.estudos.find(x => x.id === eid);
+  // Link direto para um estudo novo: espera a lista do R2 antes de desistir.
+  if(!e && t && !listaDoR2) return aguardandoLista = true, $('#app').innerHTML = `<section class="tela"><p role="status">Abrindo o painel…</p></section>`;
   if(!e) return location.hash = '#/' + (t ? id : '');
   crumbs([{t:'Início',h:'#/'},{t:t.nome,h:'#/'+id},{t:e.titulo}]);
   if (nativos[e.id]) return abrirNativo(e);
@@ -382,6 +384,28 @@ document.addEventListener('keydown', ev => {
   if(ev.key==='Enter' && ev.target.matches('.est')) location.hash = ev.target.dataset.go;
 });
 addEventListener('hashchange', rota);
+
+/* Estudos publicados no R2 (/api/estudos). A lista fixa em DADOS só complementa os cartões (alertas, nº de estabelecimentos,
+   data da primeira publicação); município novo entra por aqui. Consultada ao abrir o catálogo e ao voltar para as listas. */
+let listaDoR2 = false, aguardandoLista = false;
+async function atualizarEstudos(){
+  let novos = 0;
+  try {
+    const r = await fetch('/api/estudos', { cache: 'no-store' });
+    if (r.ok) for (const { tipo: id, ...e } of (await r.json()).estudos) {
+      const t = tipo(id); if (!t) continue;
+      nativos[e.id] = e.ibge;
+      if (!t.estudos.some(x => x.id === e.id)) { t.estudos.push(e); novos++; }
+    }
+  } catch(erro) { console.error('Falha ao listar os estudos:', erro); }
+  const esperando = aguardandoLista;
+  listaDoR2 = true; aguardandoLista = false;
+  const [, id, eid] = location.hash.split('/');
+  if (Object.hasOwn(FERRAMENTAS, id)) return;
+  // Redesenha a lista quando entrou estudo, ou o link direto que aguardava a resposta.
+  if (eid ? esperando : novos) rota();
+}
+addEventListener('hashchange', () => { if (!location.hash.split('/')[2]) atualizarEstudos(); });
 addEventListener('scroll', () => $('#topo').classList.toggle('rolou', scrollY>4), {passive:true});
 
 /* Contexto no cabeçalho: quando a rolagem cobre o título da tela, a trilha passa a mostrar a tela e a aba atuais */
@@ -431,6 +455,7 @@ const atualizadoEm = String(DADOS.gerado_em).split(' ')[0];
 // A data fica só no dataset (os painéis de estudo a mostram no subtítulo); o rodapé do catálogo não exibe texto.
 $('#rodape').dataset.data = atualizadoEm;
 rota();
+atualizarEstudos();
 // Conta: nome, alterar senha e sair (a sessão é um cookie HttpOnly gerido pelo Worker).
 (async () => {
   try {

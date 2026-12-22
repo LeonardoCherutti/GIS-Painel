@@ -3,6 +3,7 @@ import { assinar, sessaoDe, cookieSessao, cookieLimpo, criarHash, verificarSenha
 import { validar, listar as listarDemandas, criar as criarDemanda, editar as editarDemanda, excluir as excluirDemanda, lerImagens, mudarStatus, notificacoes as notificacoesDe, marcarVistas, ehErroDemanda } from './demandas.js';
 
 import * as metas from './metas.js';
+import { listarEstudos } from './estudos.js';
 
 const SEGURANCA = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY' };
 const resposta = (dados, status = 200, extra = {}) => new Response(JSON.stringify(dados), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...SEGURANCA, ...extra } });
@@ -164,6 +165,7 @@ export default {
         if (url.pathname === '/api/me' && req.method === 'GET') return await contaValida(env, sessao) ? resposta({ email: sessao.e, nome: sessao.n }) : resposta({ erro: 'Sessão inválida.' }, 401, { 'Set-Cookie': cookieLimpo() });
         if (url.pathname === '/api/senha' && req.method === 'POST') return await trocarSenha(req, env, sessao);
         if (url.pathname === '/api/notificacoes' && (req.method === 'GET' || req.method === 'POST')) return await notificacoes(req, env, sessao);
+        if (url.pathname === '/api/estudos' && req.method === 'GET') return await contaValida(env, sessao) ? resposta({ estudos: await listarEstudos(env) }) : resposta({ erro: 'Sessão inválida.' }, 401, { 'Set-Cookie': cookieLimpo() });
         if (url.pathname === '/api/usuarios' && req.method === 'GET') return await contaValida(env, sessao) ? await usuarios(env) : resposta({ erro: 'Sessão inválida.' }, 401, { 'Set-Cookie': cookieLimpo() });
         if (url.pathname === '/api/demandas' && (req.method === 'GET' || req.method === 'POST')) return await demandas(req, env, sessao);
         if (url.pathname === '/api/metas' && (req.method === 'GET' || req.method === 'POST')) return await metasMunicipio(req, env, url, sessao);
